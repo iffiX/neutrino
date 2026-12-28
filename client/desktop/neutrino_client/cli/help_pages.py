@@ -105,8 +105,9 @@ Take the Include line out of ~/.ssh/config. Neutrino's own file stays.""",
     "ssh proxy": """Usage: nclient ssh proxy [<account>@]<machine>[.nt]
 
 For ssh's ProxyCommand: join standard input and output to the account's SSH
-server on that machine. The configuration writes ProxyCommand nclient ssh proxy %r@%h,
-so it receives "account@machine.nt": the .nt is taken off; with no account
+server on that machine. The configuration writes
+ProxyCommand <nclient> ssh proxy %r@%h, <nclient> the installed program's
+full path, so it receives "account@machine.nt": the .nt is taken off; with no account
 the first enabled one is used. The client must be running. Rarely typed by hand.
 
   machine      the machine's name, with or without .nt

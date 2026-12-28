@@ -3,9 +3,10 @@
 Every program that reads an SSH configuration reaches a machine's SSH
 server through the client: the client writes one block per machine that
 has an ``ssh`` entry this client is allowed, across every hub, whose
-``ProxyCommand`` is ``nclient ssh proxy``. A machine's host is the machine
-part of its apps' local names, followed by ``.nt``; two hubs holding a
-machine of one slug give each ``<machine>.<hub>.nt``. ``User`` is the
+``ProxyCommand`` is ``nclient ssh proxy``, ``nclient`` named by the
+installed program's absolute path. A machine's host is the machine part
+of its apps' local names, followed by ``.nt``; two hubs holding a machine
+of one slug give each ``<machine>.<hub>.nt``. ``User`` is the
 machine's first ``ssh`` entry's account. Each account's key is read with
 the entry's ``service`` frame when the entries change, the entry's
 ``account_key_fingerprint`` among them, written to
@@ -32,8 +33,11 @@ that machine is not listed.
 # client still imports on Python 3.9.
 from __future__ import annotations
 
+import ntpath
 import os
+import posixpath
 import re
+import shlex
 import shutil
 import threading
 
@@ -59,6 +63,9 @@ SSH_INCLUDE_LINE = "Include ~/.ssh/neutrino_config"
 # The command a block's ProxyCommand runs, by system.
 SSH_PROXY_PROGRAM = "nclient"
 SSH_PROXY_PROGRAM_WINDOWS = "nclient.exe"
+# The mark ssh expands its tokens at, and how a literal one is written.
+SSH_TOKEN_MARK = "%"
+SSH_TOKEN_MARK_LITERAL = "%%"
 SSH_APP_ID_PREFIX = "ssh_server_"
 # The local names' suffix, and what the slug rule keeps.
 SSH_LOCAL_NAME_SUFFIX = ".localhost"
@@ -239,6 +246,31 @@ def key_path(home: str, host: str, account: str) -> str:
     return os.path.join(home, SSH_DIR_NAME, SSH_KEYS_DIR_NAME, f"{host}_{account}")
 
 
+def proxy_command_program(programs: list, *, is_windows: bool) -> str:
+    """The program a block's ``ProxyCommand`` runs, as one word of the line.
+
+    Args:
+        programs: The installed client's own program files, empty in a
+            checkout.
+        is_windows: Whether the program is ``nclient.exe`` and the line is
+            read by Windows' OpenSSH.
+
+    Returns:
+        The absolute path of the installed ``nclient`` quoted for the
+        system, each ``%`` doubled; the bare name when none is installed.
+    """
+    name = SSH_PROXY_PROGRAM_WINDOWS if is_windows else SSH_PROXY_PROGRAM
+    base_name = ntpath.basename if is_windows else posixpath.basename
+    paths = [program for program in programs if base_name(program) == name]
+    if not paths:
+        return name
+    if is_windows:
+        quoted = f'"{paths[0]}"'
+    else:
+        quoted = shlex.quote(paths[0])
+    return quoted.replace(SSH_TOKEN_MARK, SSH_TOKEN_MARK_LITERAL)
+
+
 def config_block(host: str, accounts: list, proxy_program: str) -> str:
     """One machine's blocks of ``~/.ssh/neutrino_config``.
 
@@ -249,7 +281,7 @@ def config_block(host: str, accounts: list, proxy_program: str) -> str:
         host: The machine's host, without ``.nt``.
         accounts: The machine's accounts, the first the one ``ssh`` logs in
             as when it names none.
-        proxy_program: ``nclient``, or ``nclient.exe`` on Windows.
+        proxy_program: The program as :func:`proxy_command_program` writes it.
 
     Returns:
         The ``Host`` block, then one ``Match`` block per account naming that
@@ -392,7 +424,7 @@ class SshConfigWriter:
         home: str,
         open_service=None,
         restrict_file=None,
-        is_windows: bool = False,
+        proxy_program: str = SSH_PROXY_PROGRAM,
         log=print,
         on_change=None,
         start_thread=None,
@@ -405,7 +437,8 @@ class SshConfigWriter:
                 reads none.
             restrict_file: ``restrict_file(path)`` leaves a key file to this
                 person alone where the mode bits do not; None does nothing.
-            is_windows: Whether ``ProxyCommand`` names ``nclient.exe``.
+            proxy_program: The program ``ProxyCommand`` runs, as
+                :func:`proxy_command_program` writes it.
             log: Callable used for progress messages.
             on_change: Called after the configuration or the Include line
                 changed; None for nobody listening.
@@ -415,9 +448,7 @@ class SshConfigWriter:
         self._home = home
         self._open_service = open_service if open_service is not None else _no_material
         self._restrict_file = restrict_file if restrict_file is not None else _nobody
-        self._proxy_program = (
-            SSH_PROXY_PROGRAM_WINDOWS if is_windows else SSH_PROXY_PROGRAM
-        )
+        self._proxy_program = proxy_program
         self._log = log
         self._on_change = on_change if on_change is not None else _nobody
         self._start_thread = start_thread if start_thread is not None else _in_thread

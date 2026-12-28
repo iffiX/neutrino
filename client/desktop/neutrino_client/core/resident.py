@@ -114,6 +114,7 @@ from neutrino_client.services.ssh import (
     jump_refusal,
     jump_via,
     keep_forwards,
+    proxy_command_program,
     ssh_machines,
 )
 from neutrino_client.services.ssh_forward import (
@@ -342,7 +343,10 @@ class ClientResident:
             home=self.platform.home(),
             open_service=self.open_service,
             restrict_file=self.platform.restrict_to_person,
-            is_windows=self.platform.os_name == "windows",
+            proxy_program=proxy_command_program(
+                self.platform.client_programs(),
+                is_windows=self.platform.os_name == "windows",
+            ),
             log=log,
             on_change=self.notify,
         )

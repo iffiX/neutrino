@@ -17,10 +17,15 @@ block after the machines' blocks, ``User`` only with an account,
 ``IdentityFile`` only with a key file, and ``ProxyJump`` its machine's
 ``<machine>.nt``, which ``ssh -G`` reads as written; a jump host whose
 machine no hub lists writes no block, and a change of the jump hosts alone
-rewrites the file.
+rewrites the file. ``ProxyCommand`` names the installed ``nclient`` by its
+absolute path, quoted for each system and a path with a space among them,
+and the bare name in a checkout. ``ssh -G`` reads a program in a folder
+with a space as written, and the shell ``ssh`` runs it with runs it on a
+``PATH`` that holds no ``nclient``.
 """
 
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -34,6 +39,7 @@ from neutrino_client.services.ssh import (
     jump_block,
     jump_refusal,
     keep_forwards,
+    proxy_command_program,
 )
 
 MATERIAL = {"private_key": "key", "host_key": "ssh-ed25519 AAAA"}  # scan: allow
@@ -586,3 +592,108 @@ def test_ssh_reads_a_jump_host_as_written(tmp_path):
     assert plain["proxyjump"] == "lab.nt"
     assert plain["user"] != "alice"
     assert resolved(writer.config_path, "lab.nt")["user"] == "lab"
+
+
+# --- the program ProxyCommand runs ---
+
+LINUX_NCLIENT = "/opt/neutrino/client/nclient"
+DARWIN_NCLIENT = "/Applications/Neutrino Client.app/Contents/MacOS/nclient"
+WINDOWS_NCLIENT = "C:\\Program Files\\Neutrino\\client\\nclient.exe"
+WINDOWS_NCLIENTW = "C:\\Program Files\\Neutrino\\client\\nclientw.exe"
+
+
+def proxy_line(writer: SshConfigWriter) -> str:
+    """The ``ProxyCommand`` line of the one machine the writer wrote."""
+    with open(writer.config_path, encoding="utf-8") as stream:
+        lines = [line for line in stream if "ProxyCommand" in line]
+    assert len(lines) == 1
+    return lines[0].rstrip("\n")
+
+
+def written_with_program(tmp_path, proxy_program: str) -> SshConfigWriter:
+    writer = SshConfigWriter(
+        home=str(tmp_path),
+        open_service=instance_keys,
+        log=str,
+        proxy_program=proxy_program,
+        start_thread=run_inline,
+    )
+    writer.refresh(**lab_machine())
+    return writer
+
+
+@pytest.mark.parametrize(
+    ("programs", "is_windows", "line"),
+    [
+        (
+            [LINUX_NCLIENT],
+            False,
+            '    ProxyCommand /opt/neutrino/client/nclient ssh proxy "%r@%h"',
+        ),
+        (
+            [DARWIN_NCLIENT],
+            False,
+            "    ProxyCommand '/Applications/Neutrino Client.app/Contents/MacOS/nclient'"
+            ' ssh proxy "%r@%h"',
+        ),
+        (
+            [WINDOWS_NCLIENT, WINDOWS_NCLIENTW],
+            True,
+            '    ProxyCommand "C:\\Program Files\\Neutrino\\client\\nclient.exe"'
+            ' ssh proxy "%r@%h"',
+        ),
+        ([], False, '    ProxyCommand nclient ssh proxy "%r@%h"'),
+        ([], True, '    ProxyCommand nclient.exe ssh proxy "%r@%h"'),
+        ([WINDOWS_NCLIENTW], True, '    ProxyCommand nclient.exe ssh proxy "%r@%h"'),
+    ],
+    ids=["linux", "macos", "windows", "checkout", "windows_checkout", "windowed_only"],
+)
+def test_proxycommand_names_the_installed_nclient_by_its_absolute_path(
+    tmp_path, programs, is_windows, line
+):
+    program = proxy_command_program(programs, is_windows=is_windows)
+
+    assert proxy_line(written_with_program(tmp_path, program)) == line
+
+
+def test_a_percent_in_the_program_path_is_written_doubled():
+    assert proxy_command_program(["/opt/a%b/nclient"], is_windows=False) == (
+        "/opt/a%%b/nclient"
+    )
+    assert proxy_command_program(["C:\\a%b c\\nclient.exe"], is_windows=True) == (
+        '"C:\\a%%b c\\nclient.exe"'
+    )
+
+
+def expanded(command: str, account: str, host: str) -> str:
+    """A ``ProxyCommand`` with ``%r``, ``%h`` and ``%%`` expanded as ``ssh`` expands them."""
+    tokens = {"r": account, "h": host, "%": "%"}
+    pieces = re.split(r"%(.)", command)
+    for index in range(1, len(pieces), 2):
+        pieces[index] = tokens[pieces[index]]
+    return "".join(pieces)
+
+
+@pytest.mark.skipif(shutil.which("ssh") is None, reason="no ssh on this machine")
+@pytest.mark.skipif(os.name == "nt", reason="the line runs through a POSIX shell")
+def test_ssh_reads_a_program_in_a_folder_with_a_space_and_its_shell_runs_it(tmp_path):
+    folder = tmp_path / "Neutrino Client.app" / "Contents" / "MacOS"
+    folder.mkdir(parents=True)
+    called = tmp_path / "called"
+    program = folder / "nclient"
+    program.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{called}"\n')
+    program.chmod(0o755)
+    writer = written_with_program(
+        tmp_path / "home", proxy_command_program([str(program)], is_windows=False)
+    )
+
+    command = resolved(writer.config_path, "lab@lab.nt")["proxycommand"]
+    subprocess.run(
+        ["/bin/sh", "-c", "exec " + expanded(command, "lab", "lab.nt")],
+        stdin=subprocess.DEVNULL,
+        timeout=30,
+        check=True,
+        env={"PATH": "/bin:/usr/bin"},
+    )
+
+    assert called.read_text().splitlines() == ["ssh", "proxy", "lab@lab.nt"]
