@@ -1034,9 +1034,10 @@ split: on the left a vertical, scrollable list of the machine's modules, the
 rows `GET /api/agent/module` marks `is_shown`, the first one picked when the
 page opens and the picked one kept in the address as `?module=`, each
 row the module's icon (`images/icons/modules/<module>.svg`, the generic glyph
-for a module without one), its title and its state dot, with a warning sign
-in the warn tone left of the dot on a row that reads `is_obsolete`, labelled
-`ui.modules.obsolete`, and a warning triangle in the error tone left of
+for a module without one), its title and its state dot, with a circle
+holding an exclamation mark in the warn tone left of the dot on a row that
+reads `is_obsolete`, labelled `ui.modules.obsolete` (the tab's Obsolete chip
+carries the same circle), and a warning triangle in the error tone left of
 the dot on a row whose `conflict` is not null, labelled
 `ui.modules.conflict_mark`, and under it **+ Add module**, a
 bordered button as wide as the list; on the right the picked module's tab.

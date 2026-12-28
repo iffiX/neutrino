@@ -150,6 +150,7 @@ def test_the_list_marks_a_conflict_and_an_obsolete_module():
         'aria-label={t("ui.modules.conflict_mark")} > '
         '<Icon name="alert" size={13} />'
     ) in text
+    assert text.count('<Icon name="alert_circle"') == 2
     css = source(COMPONENTS_DIR / "machine_modules.css")
     assert (
         ".modules_list_row_conflict { display: inline-flex; flex: none; "

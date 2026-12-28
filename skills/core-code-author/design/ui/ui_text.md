@@ -496,7 +496,7 @@ where they fit.
 | `ui.modules.forward_only`, the chip of a module whose data moves forward only | Upgrade only | 只能升级 |
 | `ui.modules.capability_cli`, `ui.modules.capability_network_app`, `ui.modules.capability_desktop`, the words of the capability chip of a module's tab and of a catalog card | Command line, Network app, Desktop | 命令行、网络应用、桌面端 |
 | `ui.modules.no_digest`, the chip of a module a file of which has no publisher's digest | No digest | 无校验值 |
-| `ui.modules.obsolete`, the chip of a module no longer supported, its catalog card's tag and the label of its warning sign in the module list | Obsolete | 不再支持 |
+| `ui.modules.obsolete`, the chip of a module no longer supported, its catalog card's tag and the label of its circled mark in the module list | Obsolete | 不再支持 |
 | `ui.modules.log_title` | Log · last 200 lines | 日志 · 最后 200 行 |
 | `ui.modules.config_title` | Configuration | 配置 |
 | `ui.modules.enabled_accounts` | Enabled accounts | 启用的账户 |

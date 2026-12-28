@@ -1403,7 +1403,7 @@ interface ModuleListRowProps {
 }
 
 /** One row of the module list: the module's glyph, its title and a dot, and
- * left of the dot the warning sign of a module no longer supported and the
+ * left of the dot the circled mark of a module no longer supported and the
  * red warning sign of a module with a person's conflicting copy. */
 function ModuleListRow({ row, isOn, onSelect }: ModuleListRowProps) {
   const title = moduleTitle(row.name, row.title);
@@ -1432,7 +1432,7 @@ function ModuleListRow({ row, isOn, onSelect }: ModuleListRowProps) {
           title={t("ui.modules.obsolete")}
           aria-label={t("ui.modules.obsolete")}
         >
-          <Icon name="alert" size={13} />
+          <Icon name="alert_circle" size={13} />
         </span>
       )}
       {row.conflict !== null && (
@@ -1470,7 +1470,10 @@ function ModuleChips({ row }: { row: DeviceModuleView }) {
         <span className="badge">{t("ui.modules.no_digest")}</span>
       )}
       {row.is_obsolete && (
-        <span className="badge badge--warn">{t("ui.modules.obsolete")}</span>
+        <span className="badge badge--warn">
+          <Icon name="alert_circle" size={11} />
+          {t("ui.modules.obsolete")}
+        </span>
       )}
     </>
   );
