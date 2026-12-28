@@ -8,7 +8,7 @@ render+apply makes it live.
 
 This page is the operator's guide to those files. The engineering rules about
 *how code reads* `config/` live in
-[standard/design/general/architecture.md](../design/general/architecture.md).
+[design/general/architecture.md](../design/general/architecture.md).
 
 On an installed hub `config/` is `/etc/neutrino/hub` on Linux,
 `/Library/Application Support/Neutrino/hub/config` on macOS and
@@ -46,7 +46,7 @@ password and is turned on for one client at a time.
 | `config/devices/<id>/accounts.json` | none | yes: `default_account`, the machine's default account, empty while it has none, and the machine's available accounts, each `{account, login_id, share_path, shell_path, tool_configs}`, `login_id` naming the vault login of a Windows account and `tool_configs` its AI tools rows ([../design/agent/accounts.md](../design/agent/accounts.md), "Available accounts") |
 | `config/devices/<id>/terminal.json` | none | no: the Terminal module's enabled accounts, `{accounts: [{account}]}`; absent enables none |
 | `config/devices/<id>/samba.json` | none | yes: the file share's enabled accounts and each one's SMB password, sealed under the vault's data key, and `shares`, the folder shares, each `{name, path, accounts}` ([../design/protocol.md](../design/protocol.md), "The account layer in the state") |
-| `config/devices/<id>/code_server.json`, `cloudcli.json`, `codeg.json`, `dsh.json`, `codebuddy_code.json`, `siyuan.json` | none | yes: each module's enabled accounts and the secrets it generated for each, SiYuan's access code and SiYuan's and DeepSeek Harness's gateway keys among them, sealed under the vault's data key ([../design/protocol.md](../design/protocol.md), "The account layer in the state") |
+| `config/devices/<id>/vs_codium.json`, `code_server.json`, `cloudcli.json`, `codeg.json`, `dsh.json`, `codebuddy_code.json`, `kimi_code.json`, `openidea.json`, `siyuan.json` | none | yes: each module's enabled accounts and the secrets it generated for each, SiYuan's access code and SiYuan's and DeepSeek Harness's gateway keys among them, sealed under the vault's data key ([../design/protocol.md](../design/protocol.md), "The account layer in the state") |
 | `config/devices/<id>/remote_desktop.json` | none | no: the Remote desktop module's `{is_enabled}`; absent is off |
 | `config/devices/<id>/ollama.json` | none | no: the Ollama module's settings, `{keep_alive, context_length, gpus}`, absent for `30m`, 65536 and every GPU, and `kept_models`, the models the person loaded, which the hub loads again after a restart ([../design/agent/modules/ollama.md](../design/agent/modules/ollama.md)) |
 | `config/devices/<id>/comfyui.json` | none | yes: the ComfyUI module's forwarder token secret, sealed under the vault's data key, and its settings, `{torch_build, idle_unload}`: `torch_build` the PyTorch build the hub picked at **Install** or the person chose, absent on a Mac, and `idle_unload` absent for `30m`; its ports are the agent's ([../design/agent/modules/comfyui.md](../design/agent/modules/comfyui.md), "The settings are the hub's") |
@@ -54,6 +54,8 @@ password and is turned on for one client at a time.
 | `config/devices/<id>/<module>.json` of a container module that uses the AI gateway | none | yes: the module's gateway key on that device, sealed under the vault's data key |
 | `config/devices/<id>/hermes_webui.json` | none | yes: the Hermes WebUI module's token secret, the webui's password and its gateway key, each sealed under the vault's data key; its port is the agent's ([../design/agent/modules/hermes_webui.md](../design/agent/modules/hermes_webui.md)) |
 | `config/devices/<id>/ayakaleaf.json` | none | yes: the Ayakaleaf module's token secret, its administrator's password, the app's session and invitation secrets and its gateway key, each sealed under the vault's data key; its model is the default account's `ayakaleaf` row, and its port is the agent's ([../design/agent/modules/ayakaleaf.md](../design/agent/modules/ayakaleaf.md)) |
+| `config/devices/<id>/astrbot.json` | none | yes: the AstrBot module's token secret, its dashboard user's password and its gateway key, each sealed under the vault's data key ([../design/agent/modules/astrbot.md](../design/agent/modules/astrbot.md)) |
+| `config/devices/<id>/ssh_server.json` | none | yes: the SSH server module's enabled accounts, each with the private half of its key sealed under the vault's data key ([../design/agent/modules/ssh_server.md](../design/agent/modules/ssh_server.md)) |
 | `config/devices/<id>/vscode.json` | none | yes: the VS Code module's enabled accounts, each with its connection token sealed under the vault's data key, and `terms_accepted_at` |
 | `config/ai/providers.json` | `providers.example.json` | no — keys live in the vault |
 | `config/ai/context_lengths.json` | `context_lengths.example.json` | no: the context lengths a person set on the AI page, `{lengths: {<name>: <tokens>}}` by served name, absent or empty while every name has its default ([../design/hub_components/ai.md](../design/hub_components/ai.md), "Each model's context length") |
@@ -69,6 +71,8 @@ password and is turned on for one client at a time.
 | `config/overlay/sakurafrp.json`, `config/overlay/openfrp.json`, `config/overlay/chmlfrp.json` | `sakurafrp.example.json`, `openfrp.example.json`, `chmlfrp.example.json` | yes: each frp vendor's `credential`, SakuraFrp's access key, OpenFrp's `Authorization` or ChmlFrp's refresh token, sealed, beside `is_enabled` and the picked tunnel's `tunnel_id`, `node_name`, `local_port`, `public_host` and `public_port` ([../design/hub_components/network.md](../design/hub_components/network.md), "SakuraFrp, OpenFrp and ChmlFrp") |
 | `config/overlay/frps.json` | `frps.example.json` | yes: the own frp server's `token`, sealed, beside `is_enabled`, `host`, `server_port`, `public_port` and `is_tls_enabled` ([../design/hub_components/network.md](../design/hub_components/network.md), "The own frp server") |
 | `config/overlay/cloudflare.json` | `cloudflare.example.json` | yes: Cloudflare Tunnel's API `token` and the `tunnel_token`, both sealed, beside `is_enabled`, `account_id`, `zone`, `zone_id`, `subdomain`, `tunnel_id`, `tunnel_name` and `record_id` ([../design/hub_components/network.md](../design/hub_components/network.md), "Cloudflare Tunnel") |
+| `config/overlay/routes.json` | `routes.example.json` | no: each virtual network's `is_routes_accepted`, the switch **Try to accept this network's routes** ([../design/hub_components/network.md](../design/hub_components/network.md), "Two overlays at once") |
+| `config/services/declared.json` | `declared.example.json` | no: `apps`, the apps declared on the Services page ([../design/protocol.md](../design/protocol.md), `/api/hub/service`) |
 | `config/credentials/vault.json` | `vault.example.json` | yes — every sealed secret |
 | `config/devices/packages/*` | — | no (build artifacts, just large) |
 
@@ -196,7 +200,7 @@ Each `*.example.json` is annotated field-by-field. The load-bearing ones:
   of them; `is_enabled` states which ones the hub may pick as the exit. A node
   whose reference does not resolve is dropped from the rendered config.
 - **`routing.json`** — `is_geoip_split_enabled` (default `true`: CN domains/IPs
-  go direct, everything else through JustMySocks), `is_local_proxy_enabled`
+  go direct, everything else through the proxy), `is_local_proxy_enabled`
   (the gateway's own traffic through the proxy, default `false`; setup given
   exit nodes turns it on in `server` mode unless its answers say `is_local:
   false`), and the

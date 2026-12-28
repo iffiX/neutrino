@@ -47,10 +47,10 @@ class ChannelSocketClient(private val socket: WebSocket) {
   named after their one concept: `LinkParsing.kt`.
 - Directories use `under_score`, like the rest of the repository
   ([layout.md](layout.md)). A package segment is the directory
-  name: `io.github.iffix.neutrino.overlay_driver`.
+  name: `io.github.iffix.neutrino.overlay`.
 - No grab-bag files or directories: no `Utils.kt`, no `common/`.
 - Non-configurable constants live in one `Constants.kt` per Gradle module,
-  as `const val` in capitals with the domain prefix: `CHANNEL_PING_SECONDS`.
+  as `const val` in capitals with the domain prefix: `CLIENT_SETTINGS_FILE_NAME`.
 
 ## Naming
 
