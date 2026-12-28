@@ -56,6 +56,7 @@ only the key the hub made for you and no password.
   config       the ssh configuration for other programs
   proxy        for ProxyCommand; not typed by hand
   jump         hosts outside the hubs, reached through a machine
+  forward      ports of a machine or its network, reached on 127.0.0.1
 
 Example: nclient ssh open lab-gpu""",
     "ssh list": """Usage: nclient ssh list
@@ -149,6 +150,62 @@ Example: nclient ssh jump edit gpu1 --port 2222""",
 Remove a jump host and its block.
 
 Example: nclient ssh jump remove gpu1""",
+    "ssh forward": """Usage: nclient ssh forward <command>
+
+Port forwards: a port of a machine, or of a host its network reaches, carried
+to 127.0.0.1 on this computer through the machine's SSH server or a jump host.
+Each running forward is one ssh process the client starts, and starts again
+when it ends. A forward whose machine or jump host is gone stops, and cannot
+start until it is back.
+
+  list         each forward, where it reaches, its way and its state
+  add          add a forward, stopped
+  edit         change a forward
+  start        start a forward
+  stop         stop a forward
+  remove       remove a forward
+
+Example: nclient ssh forward add jupyter 8888 8888 --via lab-server""",
+    "ssh forward list": """Usage: nclient ssh forward list
+
+One line per forward: its name, <host>:<port> -> 127.0.0.1:<local port>, the
+machine or the jump host it goes through, and its state: running, stopped, or
+why it fails.""",
+    "ssh forward add": """Usage: nclient ssh forward add <name> <local port> <target port> --via <machine|jump host> [--host <host>] [--account <account>] [--autostart on|off]
+
+Add a forward, stopped.
+
+  name         letters, digits, . - _
+  local port   the port on 127.0.0.1, 1024 to 65535
+  target port  the port it reaches, 1 to 65535
+  --via        a jump host by its name, or a machine with ssh, with or without .nt
+  --host       the host it reaches from there; 127.0.0.1, the default, is the machine itself
+  --account    the machine's account; its default account when not given
+  --autostart  whether it starts when the client starts, off when not given
+
+Example: nclient ssh forward add jupyter 8888 8888 --via lab-server
+         nclient ssh forward add grafana 3000 3000 --via login --host 10.8.0.21""",
+    "ssh forward edit": """Usage: nclient ssh forward edit <name> [--name <name>] [--local-port <port>] [--host <host>] [--port <port>] [--via <machine|jump host>] [--account <account>] [--autostart on|off]
+
+Change a forward; what is not named stays. A running forward starts again with
+the change.
+
+Example: nclient ssh forward edit jupyter --local-port 8889""",
+    "ssh forward start": """Usage: nclient ssh forward start <name>
+
+Start a forward. One whose machine or jump host is gone is refused.
+
+Example: nclient ssh forward start jupyter""",
+    "ssh forward stop": """Usage: nclient ssh forward stop <name>
+
+Stop a forward: its ssh ends and it is not started again.
+
+Example: nclient ssh forward stop jupyter""",
+    "ssh forward remove": """Usage: nclient ssh forward remove <name>
+
+Remove a forward; a running one stops first.
+
+Example: nclient ssh forward remove jupyter""",
     "hub": """Usage: nclient hub <command> [arguments]
 
 The hubs you joined.

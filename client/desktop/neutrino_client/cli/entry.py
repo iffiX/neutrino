@@ -7,6 +7,7 @@ follow the window's pages, with the program itself and ``ssh`` above them:
     nclient gui | quit
     nclient ssh list | open | config show|install|uninstall | proxy
     nclient ssh jump list | add | edit | remove
+    nclient ssh forward list | add | edit | start | stop | remove
     nclient hub list | join | leave | open
     nclient app list | open | stop | set
     nclient ai show | set
@@ -179,6 +180,11 @@ def main() -> int:
         if run is None:
             levels["ssh jump"].print_help()
             return 2
+    if arguments.command == "ssh" and verb == "forward":
+        run = DISPATCH.get(("ssh forward", arguments.forward_verb))
+        if run is None:
+            levels["ssh forward"].print_help()
+            return 2
     return run(arguments, hub_name, command or [])
 
 
@@ -230,6 +236,31 @@ def _parser():
     jump_edit.add_argument("--account", default=None)
     jump_edit.add_argument("--key", default=None)
     _leaf(jump_verbs, "ssh jump", "remove", has_hub=False).add_argument("name")
+    forward_parser = _leaf(verbs, "ssh", "forward")
+    levels["ssh forward"] = forward_parser
+    forward_verbs = forward_parser.add_subparsers(dest="forward_verb")
+    _leaf(forward_verbs, "ssh forward", "list")
+    forward_add = _leaf(forward_verbs, "ssh forward", "add")
+    forward_add.add_argument("name")
+    forward_add.add_argument("local_port", type=int)
+    forward_add.add_argument("target_port", type=int)
+    forward_add.add_argument("--via", required=True)
+    forward_add.add_argument("--host", default=ssh.SSH_FORWARD_TARGET_DEFAULT)
+    forward_add.add_argument("--account", default="")
+    forward_add.add_argument("--autostart", choices=SWITCH_VALUES, default="off")
+    forward_edit = _leaf(forward_verbs, "ssh forward", "edit")
+    forward_edit.add_argument("name")
+    forward_edit.add_argument("--name", dest="new_name", default=None)
+    forward_edit.add_argument("--local-port", type=int, default=None)
+    forward_edit.add_argument("--host", default=None)
+    forward_edit.add_argument("--port", type=int, default=None)
+    forward_edit.add_argument("--via", default=None)
+    forward_edit.add_argument("--account", default=None)
+    forward_edit.add_argument("--autostart", choices=SWITCH_VALUES, default=None)
+    for forward_press in ssh.SSH_FORWARD_PRESSES:
+        _leaf(forward_verbs, "ssh forward", forward_press, has_hub=False).add_argument(
+            "name"
+        )
 
     hub_parser = _group(commands, levels, "hub")
     verbs = hub_parser.add_subparsers(dest="verb")
@@ -392,6 +423,40 @@ def _run_ssh_jump_edit(arguments, hub_name: str, command: list) -> int:
 
 def _run_ssh_jump_remove(arguments, hub_name: str, command: list) -> int:
     return ssh.main_jump_remove(arguments.name)
+
+
+def _run_ssh_forward_list(arguments, hub_name: str, command: list) -> int:
+    return ssh.main_forward_list(hub=hub_name)
+
+
+def _run_ssh_forward_add(arguments, hub_name: str, command: list) -> int:
+    return ssh.main_forward_add(
+        arguments.name,
+        arguments.local_port,
+        arguments.target_port,
+        via=arguments.via,
+        host=arguments.host,
+        account=arguments.account,
+        is_autostart=bool(_switch(arguments.autostart)),
+        hub=hub_name,
+    )
+
+
+def _run_ssh_forward_edit(arguments, hub_name: str, command: list) -> int:
+    changes = {
+        "name": arguments.new_name,
+        "local_port": arguments.local_port,
+        "host": arguments.host,
+        "port": arguments.port,
+        "via": arguments.via,
+        "account": arguments.account,
+        "is_autostart": _switch(arguments.autostart),
+    }
+    return ssh.main_forward_edit(arguments.name, changes, hub=hub_name)
+
+
+def _run_ssh_forward_press(arguments, hub_name: str, command: list) -> int:
+    return ssh.main_forward_press(arguments.forward_verb, arguments.name)
 
 
 def _run_ssh_config_show(arguments, hub_name: str, command: list) -> int:
@@ -564,6 +629,12 @@ DISPATCH = {
     ("ssh jump", "add"): _run_ssh_jump_add,
     ("ssh jump", "edit"): _run_ssh_jump_edit,
     ("ssh jump", "remove"): _run_ssh_jump_remove,
+    ("ssh forward", "list"): _run_ssh_forward_list,
+    ("ssh forward", "add"): _run_ssh_forward_add,
+    ("ssh forward", "edit"): _run_ssh_forward_edit,
+    ("ssh forward", "start"): _run_ssh_forward_press,
+    ("ssh forward", "stop"): _run_ssh_forward_press,
+    ("ssh forward", "remove"): _run_ssh_forward_press,
     ("hub", "list"): _run_hub_list,
     ("hub", "join"): _run_hub_join,
     ("hub", "leave"): _run_hub_leave,

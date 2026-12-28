@@ -267,3 +267,127 @@ def test_jump_add_through_a_machine_with_no_ssh_lists_the_ones_there_are(
 def test_jump_remove_posts_the_name(running):
     assert ssh.main_jump_remove("gpu1") == 0
     assert running.posts("/api/ssh/jump/remove") == [{"name": "gpu1"}]
+
+
+JUPYTER = {
+    "name": "jupyter",
+    "local_port": 8888,
+    "target_host": "127.0.0.1",
+    "target_port": 8888,
+    "via_kind": "machine",
+    "via_hub_id": "h1",
+    "via_device_id": "d1",
+    "via_account": "iris",
+    "via_jump": "",
+    "is_autostart": False,
+}
+
+
+def test_forward_list_prints_each_forward_its_way_and_its_state(running, capsys):
+    running.state["ssh_jump_hosts"] = [GPU1]
+    running.state["ssh_forwards"] = [
+        dict(JUPYTER, state="running", code="", params={}),
+        dict(
+            JUPYTER,
+            name="pg",
+            local_port=5432,
+            target_port=5432,
+            state="failing",
+            code="ssh_forward_port_in_use",
+            params={"port": 5432},
+        ),
+        dict(
+            JUPYTER,
+            name="web",
+            local_port=8080,
+            target_host="10.0.0.5",
+            target_port=80,
+            via_kind="jump",
+            via_hub_id="",
+            via_device_id="",
+            via_account="",
+            via_jump="gpu1",
+            state="stopped",
+            code="",
+            params={},
+        ),
+        dict(JUPYTER, name="old", via_jump="gone", via_kind="jump", state="stopped"),
+    ]
+
+    assert ssh.main_forward_list() == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "jupyter  lab-gpu.nt:8888 -> 127.0.0.1:8888  iris@lab-gpu.nt  running",
+        "pg       lab-gpu.nt:5432 -> 127.0.0.1:5432  iris@lab-gpu.nt  local port 5432 is in use",
+        "web      10.0.0.5:80 -> 127.0.0.1:8080      gpu1             stopped",
+        "old      127.0.0.1:8888 -> 127.0.0.1:8888   gone             the jump host gone is gone",
+    ]
+
+
+def test_forward_add_names_a_machine_with_its_default_account(running):
+    assert ssh.main_forward_add("jupyter", 8888, 8888, via="lab-gpu") == 0
+    assert running.posts("/api/ssh/forward/set") == [dict(JUPYTER, original="")]
+
+
+def test_forward_add_takes_a_jump_host_by_its_name_first(running):
+    running.state["ssh_jump_hosts"] = [GPU1]
+
+    assert (
+        ssh.main_forward_add(
+            "web", 8080, 80, via="gpu1", host="10.0.0.5", is_autostart=True
+        )
+        == 0
+    )
+    assert running.posts("/api/ssh/forward/set") == [
+        dict(
+            JUPYTER,
+            name="web",
+            local_port=8080,
+            target_host="10.0.0.5",
+            target_port=80,
+            via_kind="jump",
+            via_hub_id="",
+            via_device_id="",
+            via_account="",
+            via_jump="gpu1",
+            is_autostart=True,
+            original="",
+        )
+    ]
+
+
+def test_forward_edit_changes_only_what_it_is_given(running):
+    running.state["ssh_forwards"] = [dict(JUPYTER, state="stopped")]
+
+    assert (
+        ssh.main_forward_edit(
+            "jupyter", {"local_port": 8889, "account": "lab", "name": None}
+        )
+        == 0
+    )
+    assert running.posts("/api/ssh/forward/set") == [
+        dict(JUPYTER, local_port=8889, via_account="lab", original="jupyter")
+    ]
+
+
+def test_forward_edit_naming_nothing_or_no_forward_is_refused(running, capsys):
+    assert ssh.main_forward_edit("jupyter", {"local_port": None}) == 1
+    assert ssh.main_forward_edit("gpu9", {"local_port": 9000}) == 1
+    err = capsys.readouterr().err
+    assert "name at least one of" in err
+    assert "no port forward is named gpu9" in err
+
+
+@pytest.mark.parametrize("verb", ["start", "stop", "remove"])
+def test_forward_presses_post_the_name(running, verb):
+    assert ssh.main_forward_press(verb, "jupyter") == 0
+    assert running.posts(f"/api/ssh/forward/{verb}") == [{"name": "jupyter"}]
+
+
+def test_forward_start_of_one_whose_way_is_gone_is_refused(running, capsys):
+    running.answers["/api/ssh/forward/start"] = lambda body: (
+        400,
+        {"code": "ssh_forward_via_gone", "params": {}},
+    )
+
+    assert ssh.main_forward_press("start", "jupyter") == 1
+    assert "the machine it goes through is gone" in capsys.readouterr().err

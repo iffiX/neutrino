@@ -1595,10 +1595,11 @@ def test_every_button_wears_one_of_the_four_looks():
         "openConfigDialog",
         "openBrowser",
         "openJumpDialog",
+        "openForwardDialog",
     ):
         assert "cancel.className = 'ghost';" in body_of(name), name
     assert "bulk.className = 'ghost';" in body_of("aiToolsBlock")
-    assert PAGE_JS.count("'ghost'") == 8
+    assert PAGE_JS.count("'ghost'") == 9
 
 
 def test_every_save_that_commits_a_dialog_or_the_settings_card_glows():
@@ -1609,9 +1610,10 @@ def test_every_save_that_commits_a_dialog_or_the_settings_card_glows():
         "drawSettings",
         "openConfigDialog",
         "openJumpDialog",
+        "openForwardDialog",
     ):
         assert "save.className = 'commit';" in body_of(name), name
-    assert PAGE_JS.count("'commit'") == 6
+    assert PAGE_JS.count("'commit'") == 7
     assert "box-shadow: var(--shadow-commit);" in css_rule(
         "button.commit:not(:disabled)"
     )
@@ -3500,6 +3502,53 @@ def test_the_ssh_page_stands_above_settings_with_the_jump_hosts_then_the_machine
     ] == [("SSH", "SSH"), ("Jump hosts", "跳转主机")]
 
 
+def test_the_port_forwards_card_stands_between_the_jump_hosts_and_the_machines():
+    page = body_of("drawSsh")
+    assert (
+        page.index("jumpHostsCard(state)")
+        < page.index("forwardsCard(state)")
+        < page.index("sshMachinesCard(state)")
+    )
+    card = body_of("forwardsCard")
+    assert "card.appendChild(cardHeader(t('ui.ssh.forwards'), add));" in card
+    assert "add.disabled = sshMachines(state).length === 0;" in card
+    assert "emptyRow" not in card
+    row = body_of("forwardRow")
+    assert (
+        "far: forwardFar(forward, way), local: LOOPBACK_SERVER + ':' + forward.local_port,"
+        in row
+    )
+    assert "actions: [edit, toggle, remove]," in row
+    assert "armedButton('forward:' + forward.name" in row
+    assert "if (isOn) toggle.className = 'danger';" in row
+    assert "toggle.disabled = !isOn && !!gone;" in row
+    assert "reason: toggle.disabled ? t('ui.reason.forward_gone') : ''," in row
+    dialog = body_of("openForwardDialog")
+    fields = [
+        dialog.index(f"['{name}'")
+        for name in ("via", "target_host", "target_port", "local_port", "name")
+    ]
+    assert fields == sorted(fields)
+    assert dialog.index("['name'") < dialog.index("t('ui.ssh.forward_autostart')")
+    assert "target_host: draft.target_host.trim() || LOOPBACK_SERVER," in dialog
+    far = body_of("forwardFar")
+    assert "forward.target_host === LOOPBACK_SERVER && name" in far
+    assert "isPortField(localPort)" in dialog
+    assert "save.disabled = !!wrong || !isFilled() || !isDirty;" in dialog
+    assert [
+        (EN_WORDS[key], CATALOGS["zh-CN"][key])
+        for key in (
+            "ui.ssh.forwards",
+            "ui.ssh.forward_autostart",
+            "ui.ssh.forward_line",
+        )
+    ] == [
+        ("Port forwards", "端口转发"),
+        ("Start when the client starts", "随客户端启动"),
+        ("{far} → this computer {local}", "{far} → 本机 {local}"),
+    ]
+
+
 def test_about_is_the_panels_card_of_two_groups_with_no_page_of_its_own():
     about = body_of("aboutSection")
     assert "card.appendChild(cardHeader(t('ui.about')));" in about
@@ -3800,7 +3849,7 @@ def test_every_forms_button_row_is_one_row_at_the_bottom_right():
     """N54: Save and Cancel, Choose this folder: one style on every page."""
     actions = PAGE_CSS.split(".form_actions {")[1].split("}")[0]
     assert "justify-content: flex-end" in actions
-    assert PAGE_JS.count("actions.className = 'form_actions';") == 9
+    assert PAGE_JS.count("actions.className = 'form_actions';") == 10
     assert "actions.className = 'row';" not in PAGE_JS
     assert "actions.style.marginTop" not in PAGE_JS
 

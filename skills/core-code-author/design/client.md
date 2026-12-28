@@ -43,7 +43,7 @@ The document has these parts:
 | `language`, `theme`, `terminal_font_size`, `is_overlay_routes_wanted`, `is_ssh_include_enabled` | the client's own settings, at the top level; `is_overlay_routes_wanted` (false until the person turns it on) on a desktop and on Android ("The subnet routes"), and `is_ssh_include_enabled` on a desktop alone ("SSH for other programs") |
 | `overlay_routes` | on a desktop: null while the routes switch is off, no network is on, or its routes are not read; else `is_routes_accepted`, `state` (`accepted` or `held`), `accepted[]` and `overlaps[]`, each `{route, network, name}` ("The subnet routes") |
 | `join_link_serial` | on a desktop alone: how many `neutrino://enroll/` links the system handed the client since its start ("The Hubs page"); never the link |
-| `ssh_machines[]`, `ssh_jump_hosts[]` | on a desktop alone ("The SSH page"): one row per machine with an `ssh` entry, `hub_id`, `device_id`, `name`, `host` (without `.nt`), `is_healthy` (false while the hub reports an account's entry unhealthy) and `accounts[]` (`account`, `local_port`, `key_file` the full path of the account's key file, the default first); and one row per jump host, `name`, `host`, `port`, `account`, `key_file`, `via_hub_id` and `via_device_id`, in the order they were added |
+| `ssh_machines[]`, `ssh_jump_hosts[]`, `ssh_forwards[]` | on a desktop alone ("The SSH page"): one row per machine with an `ssh` entry, `hub_id`, `device_id`, `name`, `host` (without `.nt`), `is_healthy` (false while the hub reports an account's entry unhealthy) and `accounts[]` (`account`, `local_port`, `key_file` the full path of the account's key file, the default first); one row per jump host, `name`, `host`, `port`, `account`, `key_file`, `via_hub_id` and `via_device_id`, in the order they were added; and one row per port forward, its fields, `state`, `code` and `params`, in the order they were added |
 | `client_update` | `version` (the newest client when it is newer than this one, else empty), `job` (empty, `checking` or `updating`), `checked_at` (when the last check ended; null before the first) and `last_error`; on a desktop and on Android ("The Settings page") |
 
 `apps[].job`, `services[].job`, `hubs[].jobs` and `client_update.job` are
@@ -1328,7 +1328,7 @@ drop. On a phone the viewer page keeps its session through a rotation.
 ## The SSH page
 
 The desktop client's **SSH** page (`ui.panel_ssh`) stands under the rule
-above **Settings**. It holds two cards, each with the card header's bold
+above **Settings**. It holds three cards, each with the card header's bold
 title, as the Settings page's cards wear it.
 
 The first card, **Jump hosts** (`ui.ssh.jump_hosts`, 跳转主机), lists the
@@ -1343,7 +1343,33 @@ hub lists keeps its row, its dot amber and its state line `ui.ssh.via_gone`,
 and writes no block. With no jump host the card holds its header and **Add**
 alone.
 
-The second card, **Machines** (`ui.ssh.machines`), holds the switch **SSH
+The second card, **Port forwards** (`ui.ssh.forwards`, 端口转发), lists
+the local ports this client carries to a host and a port through a machine
+with SSH or through a jump host, such as a notebook server on the machine
+itself or a web page on its network. **Add** sits at the right of its
+header, disabled with `ui.reason.jump_no_machine` while no machine has an
+`ssh` entry. Each forward is a row: its name, then the mono line
+`ui.ssh.forward_line`, the far side first and this computer last:
+`<target host>:<target port> → this computer 127.0.0.1:<local port>`
+(`→ 本机 127.0.0.1:<local port>`), the target host written as
+`<machine>.nt` or the jump host's name when it is `127.0.0.1`, and an IPv6
+target host in brackets, then the way it goes through: `ui.ssh.via` (`via
+<machine>.nt · <hub>`, the machine written `<account>@<machine>.nt` when it
+has more than one account with an `ssh` entry) or `ui.ssh.via_jump` (`via
+<jump host>`). Its dot is green while it runs, grey while it is stopped and
+amber while it fails, the state line then naming the failure, such as
+`ssh_forward_port_in_use {port}`. A forward whose way is gone is drawn as a
+jump host whose machine is gone: it keeps its row, its dot amber and its
+state line `ui.ssh.jump_gone` for a jump host deleted, `ui.ssh.via_gone` for
+a machine, or a jump host's machine, that no connected hub lists with the
+account; it is stopped, and **Start** is disabled with
+`ui.reason.forward_gone`. Its buttons: **Edit**, then **Start**
+(`ui.ssh.start`) while it is stopped or **Stop** (`ui.ssh.stop`) while it
+runs or fails, then **Delete**, armed on the first press. A refused press
+writes its code's wording on the row's error line. With no forward the card
+holds its header and **Add** alone.
+
+The third card, **Machines** (`ui.ssh.machines`), holds the switch **SSH
 programs reach the machines** (`ui.settings.ssh_include`) and its hint,
 which act at once with no **Save**, then one row per machine with an `ssh`
 entry, as `nclient ssh list` prints them: its name, `ui.machine_provided_by`,
@@ -1367,6 +1393,56 @@ value it does not take is named on the reason line above the buttons.
 | A jump host keeps its machine by `via_hub_id` and `via_device_id`, and the block names the machine's host as the configuration names it then. A save whose machine no connected hub lists is refused `ssh_jump_via_unknown`. | A machine's host changes to `<machine>.<hub>.nt` when a second hub lists a machine of the same slug. |
 | A machine a jump host goes through runs agent 0.7.2 or later, whose SSH server forwards a `direct-tcpip` channel to any address ([agent/modules/ssh_server.md](agent/modules/ssh_server.md)). | `ProxyJump` opens such a channel to the far host from the machine. |
 | The page posts `/api/ssh/jump/set {original, name, host, port, account, key_file, via_hub_id, via_device_id}`, an empty `original` adding and a name changing the jump host of that name, refused `ssh_jump_unknown {name}` for a name no jump host has, and `/api/ssh/jump/remove {name}`; each answers the whole state. The switch posts `/api/settings/set {is_ssh_include_enabled}`. | One route per press, as every page's. |
+
+A forward's **Add** and **Edit** open one dialog, its title
+`ui.ssh.forward_add_title` or `ui.ssh.forward_edit_title` with the forward's
+name beside it. Its fields, in order, the far side first: **Via**, a picker
+of each account of each machine of the third card, as the row's via line
+names it, then each jump host by its name; **Target host**, its hint the
+machine's `<machine>.nt` or the jump host's name, which an empty field
+reaches as `127.0.0.1`; **Target port**; **Local port** (本机端口);
+**Name**; and the switch **Start when the client starts**
+(`ui.ssh.forward_autostart`). No field names the local address. **Save**
+acts once every field but the target host is given and the form differs
+from what it opened on; the first value it does not take is named
+on the reason line above the buttons. A forward a save adds is stopped, and
+one it changes keeps running or stopped as it was.
+
+A running forward is one system `ssh` process the resident starts, with
+no shell and, on Windows, no window:
+
+```text
+ssh -N -F ~/.ssh/neutrino_config -o ExitOnForwardFailure=yes
+    -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o BatchMode=yes
+    -L 127.0.0.1:<local port>:<target host>:<target port>
+    <account>@<machine>.nt | <jump host>
+```
+
+Its errors go to `ssh_forward_<name>.log` in the client's log directory,
+written again at each start. Start, Stop, Edit and Delete act on the
+resident's one thread that watches every forward, which also looks at each
+process every second.
+
+| State | When | Code |
+| --- | --- | --- |
+| `running` | started, and its `ssh` runs | none |
+| `stopped` | never started, or Stop, or its way gone | none |
+| `failing` | started, and its `ssh` cannot start or ended | `ssh_forward_port_in_use {port}`: the probe of "The local port table" finds the port held before the start, or `ssh` says so as it ends; `ssh_forward_ssh_missing`: the search path finds no `ssh`; `ssh_forward_denied` or `ssh_forward_host_key`: the last line `ssh` wrote names the refused login or the key; `ssh_forward_exited {detail}`: any other end, `{detail}` that line |
+
+| Rule | Reason |
+| --- | --- |
+| A failing forward starts again after 5 s, then 10, 20, 40 and 60 s, and every 60 s after, while it stays started; a run of 60 s or more starts the waits over. Stop ends its process and every wait. | A machine that sleeps or a hub that restarts comes back by itself, and a forward that cannot start does not run `ssh` in a loop. |
+| A forward whose machine leaves every connected hub's `ssh` entries, whose account the machine no longer lists, or whose jump host is deleted or loses its machine, is stopped: its process ends and nothing retries. **Start** and `nclient ssh forward start` are refused `ssh_forward_via_gone` or `ssh_forward_jump_gone {name}` until the way is back, and a way back starts nothing. | A client that loses the `ssh` grant loses what the grant reached, and a forward that comes back by itself would reach a machine whose grant came back for another purpose. |
+| A forward with **Start when the client starts** starts at the client's start once its way is there, since the hubs answer after the client starts. | The person asked for it to run whenever the client runs. |
+| The resident ends every forward's process when it shuts down. A child started by the watching thread gets `SIGTERM` from the kernel when the resident ends on Linux (`PR_SET_PDEATHSIG`), and on Windows it is in the resident's kill-on-close job. On macOS a crashed resident's `ssh` ends when its `ProxyCommand`, `nclient ssh proxy`, loses the resident. | A crashed resident leaves no `ssh` holding a port. The parent-death signal follows the thread that started the child, so one thread that lives as long as the resident starts them all. |
+
+| Rule | Reason |
+| --- | --- |
+| A forward listens on `127.0.0.1` alone. | A machine's private port reaches this computer's own programs alone. |
+| A forward goes through a machine's `ssh` entry, or through a jump host, which goes through one. | The hub lists an `ssh` entry only while it grants this client `ssh` on that machine, so a client without the SSH server's grant reaches nothing a machine alone reaches. |
+| A forward's name is letters, digits, `.`, `-` and `_`, and no other forward has it; its local port is 1024 to 65535 and no other forward holds it; its target host holds no space, `@` or quote; its target port is 1 to 65535. The page names the first value it does not take with `ui.reason.forward_name_shape`, `ui.reason.forward_name_taken`, `ui.reason.port_range`, `ui.reason.port_taken`, `ui.reason.jump_host_shape` or `ui.reason.jump_port_range`. | The local port follows the local port table's range ("The local port table"), and a host is one word of an SSH line, as a jump host's is. |
+| The client keeps the forwards in its store, and its state carries `ssh_forwards[]`, each `{name, local_port, target_host, target_port, via_kind, via_hub_id, via_device_id, via_account, via_jump, is_autostart, state, code, params}`: `via_kind` `machine` with the machine and its account, or `jump` with the jump host's name; `state` `running`, `stopped` or `failing`, and `code` and `params` the failure while it fails. | One state document draws every page ("One state, pushed"). |
+| The page posts `/api/ssh/forward/set {original, name, local_port, target_host, target_port, via_kind, via_hub_id, via_device_id, via_account, via_jump, is_autostart}`, an empty `original` adding and a name changing the forward of that name, `/api/ssh/forward/remove {name}`, `/api/ssh/forward/start {name}` and `/api/ssh/forward/stop {name}`; each answers the whole state. A save is refused `ssh_forward_invalid {field}`, `ssh_forward_name_taken {name}`, `ssh_forward_port_taken {port}`, `ssh_forward_via_unknown` for a machine no connected hub lists with that account, or `ssh_forward_jump_unknown {name}`; a name no forward has is refused `ssh_forward_unknown {name}` on every route. `nclient ssh forward list`, `add`, `edit`, `start`, `stop` and `remove` post the same routes. | One route per press, and the codes of the jump hosts' routes. |
 
 ## SSH for other programs
 
@@ -1432,6 +1508,10 @@ follow the window's pages, with the program itself and `ssh` above them:
 | `ssh jump add <name> <host> --via <machine> [--port <port>] [--account <account>] [--key <file>]` | adds a jump host, as **Add** does; `--via` names a machine as `ssh list` prints it, with or without `.nt`, and `--port` is 22 when not given | 0, 1 for a refusal |
 | `ssh jump edit <name> [--name <name>] [--host <host>] [--port <port>] [--via <machine>] [--account <account>] [--key <file>]` | changes a jump host, as **Edit** does: what is not named stays, and an empty `--account` or `--key` takes it out | 0, 1 for a refusal |
 | `ssh jump remove <name>` | removes a jump host and its block, as **Delete** does | 0, 1 for a refusal |
+| `ssh forward list` | prints each port forward: its name, `<host>:<port> -> 127.0.0.1:<local port>`, the machine or the jump host it goes through, and its state, a failure or a gone way in its code's words ("The SSH page") | 0 |
+| `ssh forward add <name> <local port> <target port> --via <machine\|jump host> [--host <host>] [--account <account>] [--autostart on\|off]` | adds a port forward, stopped, as **Add** does; `--via` names a jump host by its name first, then a machine as `ssh list` prints it; `--host` is `127.0.0.1`, the machine or the jump host itself, and `--account` the machine's default account, when not given | 0, 1 for a refusal |
+| `ssh forward edit <name> [--name <name>] [--local-port <port>] [--host <host>] [--port <port>] [--via <machine\|jump host>] [--account <account>] [--autostart on\|off]` | changes a port forward, as **Edit** does: what is not named stays | 0, 1 for a refusal |
+| `ssh forward start <name>`, `ssh forward stop <name>`, `ssh forward remove <name>` | as **Start**, **Stop** and **Delete** do | 0, 1 for a refusal |
 | `hub list` | prints each hub: its name, its connection, the way it is reached, and the round trip | 0 |
 | `hub join <link>` | joins a hub with a link, as **Join a hub** does | 0, 1 for a refusal |
 | `hub leave <hub> [--yes]` | leaves a hub, as **Leave** does, after a `[y/N]` question that `--yes` answers | 0, 1 for a refusal |

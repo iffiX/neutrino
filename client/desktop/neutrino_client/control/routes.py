@@ -37,6 +37,12 @@ SSH_PROXY_ROUTE = "/api/ssh/proxy"
 TERMINAL_PERSIST_FLAGS = ("is_persistent", "is_shared")
 # The header a 101 names the terminal in.
 TERMINAL_HEADER = "X-Neutrino-Terminal"
+# The routes of a port forward's presses, by the resident's method each calls.
+SSH_FORWARD_PRESSES = {
+    "/api/ssh/forward/remove": "remove_ssh_forward",
+    "/api/ssh/forward/start": "start_ssh_forward",
+    "/api/ssh/forward/stop": "stop_ssh_forward",
+}
 # How long the answer is given to reach the caller before the process ends.
 QUIT_ANSWER_GRACE_S = 0.3
 
@@ -59,7 +65,8 @@ def state_payload(resident) -> dict:
         sessions they list as ``terminals`` ``{machines, sessions}``, each
         stamped with its ``hub_id``, the notices above the hubs, the
         Update card's ``client_update``, the machines with SSH as
-        ``ssh_machines``, the jump hosts as ``ssh_jump_hosts``, how many
+        ``ssh_machines``, the jump hosts as ``ssh_jump_hosts``, the port
+        forwards and their states as ``ssh_forwards``, how many
         join links the system handed over as ``join_link_serial``, then
         every handler's state; no
         token, password or network secret is in it, the join link itself
@@ -82,6 +89,7 @@ def state_payload(resident) -> dict:
         "overlay_routes": resident.overlay_routes(),
         "ssh_machines": resident.ssh_machine_rows(),
         "ssh_jump_hosts": resident.ssh_jump_hosts(),
+        "ssh_forwards": resident.ssh_forward_rows(),
         "is_connected": resident.is_connected(),
         "exit_hub_id": resident.exit_hub_id(),
         "hubs": resident.hubs(),
@@ -164,6 +172,11 @@ def dispatch(method: str, path: str, body: "dict | None", resident):
                 resident,
                 resident.remove_ssh_jump_host(str(payload.get("name", "") or "")),
             )
+        if route == "/api/ssh/forward/set":
+            return _answer(resident, resident.set_ssh_forward(payload))
+        if route in SSH_FORWARD_PRESSES:
+            press = getattr(resident, SSH_FORWARD_PRESSES[route])
+            return _answer(resident, press(str(payload.get("name", "") or "")))
         if route == "/api/terminal/font":
             resident.set_terminal_font_size(_size(payload, "size"))
             return 200, state_payload(resident)

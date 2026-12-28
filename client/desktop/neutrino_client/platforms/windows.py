@@ -821,6 +821,14 @@ class WindowsPlatform(ClientPlatform):
         ]
         return [program for program in programs if os.path.isfile(program)]
 
+    def child_start_options(self) -> dict:
+        """No console window for a resident's child; :meth:`bind_child_process` ties it.
+
+        Returns:
+            ``{"creationflags": CREATE_NO_WINDOW}``.
+        """
+        return {"creationflags": win32.CREATE_NO_WINDOW}
+
     def bind_child_process(self, process) -> None:
         """Put a child in a job that ends it when the daemon ends.
 
