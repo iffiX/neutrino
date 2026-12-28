@@ -420,7 +420,7 @@ def test_each_account_key_is_kept_under_that_account_alias_alone(tmp_path):
         "    ProxyCommand nclient ssh proxy lab@lab.nt",
         'Match originalhost lab.nt user "Iris"\n    HostKeyAlias +iris@lab.nt\n'
         "    ProxyCommand nclient ssh proxy Iris@lab.nt",
-        'Match originalhost lab.nt\n    ProxyCommand nclient ssh proxy "%r@%h"',
+        "Match originalhost lab.nt\n    ProxyCommand nclient ssh proxy '#@lab.nt'",
     ]
 
 
@@ -965,5 +965,60 @@ def test_an_account_the_machine_has_no_entry_for_falls_to_the_last_block(tmp_pat
 
     options = resolved(writer.config_path, "carol@lab.nt")
 
-    assert options["proxycommand"] == 'nclient ssh proxy "%r@%h"'
+    assert options["proxycommand"] == "nclient ssh proxy '#@lab.nt'"
     assert "hostkeyalias" not in options
+
+
+@pytest.mark.skipif(shutil.which("ssh") is None, reason="no ssh on this machine")
+@pytest.mark.parametrize("user", ["$(touch x)", "x`id`", "a;b"])
+def test_a_user_no_entry_holds_gets_a_proxy_command_with_none_of_its_name(
+    tmp_path, user
+):
+    """A submodule's URL can name any user, and an older ssh hands it to sh.
+
+    This ssh refuses such a user on its command line, so a file of the
+    person's names it before the Include line.
+    """
+    writer = written_spaced(tmp_path)
+    persons = tmp_path / "config"
+    persons.write_text(
+        f'Host lab.nt\n    User "{user}"\n\nInclude {writer.config_path}\n',
+        encoding="utf-8",
+    )
+
+    printed = subprocess.run(
+        ["ssh", "-G", "-F", str(persons), "lab.nt"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    )
+    options = {}
+    for line in printed.stdout.splitlines():
+        key, _, value = line.partition(" ")
+        options.setdefault(key, value)
+
+    assert options["user"] == user
+    assert options["proxycommand"] == "nclient ssh proxy '#@lab.nt'"
+    assert resolved(writer.config_path, "lab.nt")["proxycommand"] == (
+        "nclient ssh proxy 'John Smith@lab.nt'"
+    )
+
+
+def test_no_proxy_command_line_holds_a_token_of_the_user(tmp_path):
+    writer = SshConfigWriter(
+        home=str(tmp_path),
+        open_service=instance_keys,
+        log=str,
+        is_windows=True,
+        start_thread=run_inline,
+    )
+    writer.refresh(**two_accounts())
+
+    lines = [
+        line
+        for line in writer.config_text()["text"].splitlines()
+        if "ProxyCommand" in line
+    ]
+    assert lines[-1] == '    ProxyCommand nclient ssh proxy "#@lab.nt"'
+    assert not any("%r" in line for line in lines)

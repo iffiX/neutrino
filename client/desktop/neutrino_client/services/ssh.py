@@ -91,6 +91,9 @@ SSH_CONFIG_WORD_REFUSED = re.compile(r"[\s\x00-\x1f\x7f-\x9f#\"'`$\\%/:*?<>|]|\.
 SSH_ACCOUNT_REFUSED = re.compile(
     r"[^\S ]|[\x00-\x1f\x7f-\x9f#\"'`$\\%/:*?<>|]|[. ]\Z|\A "
 )
+# The account the machine's last ``Match`` block names, which no entry can
+# hold, so ``nclient`` refuses it.
+SSH_NO_ACCOUNT = "#"
 # A machine's host key as Neutrino's known_hosts takes it: one line of its
 # type, one space and its base64.
 SSH_HOST_KEY_SHAPE = re.compile(
@@ -339,8 +342,8 @@ def config_block(
     it reads the ``Match`` blocks after it. Each account's own ``Match``
     block names its ``HostKeyAlias`` and a ``ProxyCommand`` that carries the
     account written out; the last ``Match`` block gives an account the
-    machine has no entry for a ``ProxyCommand`` of ``%r``, which ``nclient``
-    refuses.
+    machine has no entry for a ``ProxyCommand`` naming ``SSH_NO_ACCOUNT``,
+    which ``nclient`` refuses, and no part of the account asked for.
 
     Args:
         host: The machine's host, without ``.nt``.
@@ -372,9 +375,10 @@ def config_block(
             f"    ProxyCommand {proxy_program} ssh proxy {target}\n"
             "\n"
         )
+    refused = proxy_argument(f"{SSH_NO_ACCOUNT}@{alias}", is_windows=is_windows)
     block += (
         f"Match originalhost {alias}\n"
-        f'    ProxyCommand {proxy_program} ssh proxy "%r@%h"\n'
+        f"    ProxyCommand {proxy_program} ssh proxy {refused}\n"
         "\n"
     )
     return block
