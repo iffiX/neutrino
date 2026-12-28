@@ -9,7 +9,9 @@ migrates its database at each start, merging `session_names` into
 `sessions` and dropping `workspace_original_paths`, so an older version
 finds the tables it reads gone. It is a program run as a person's account
 ([module_template.md](../module_template.md)): `agent/neutrino_agent/modules/cloudcli/`
-holds `config.py`, `constants.py` and `hooks.py`, and `modules/shared/` does
+holds `config.py`, `constants.py` and `hooks.py`, and `npm_package.py`, its
+per-account npm install for another module's package, which CodeBuddy
+Code, Grok Build, MiniMax Code and Qoder CLI subclass; `modules/shared/` does
 the rest. Its configuration is `{instances: [{account, web_password,
 token_secret, password}]}`, and the agent takes each instance's port itself
 ([../../protocol.md](../../protocol.md), "The account layer in the state").
