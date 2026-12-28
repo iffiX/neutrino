@@ -200,6 +200,9 @@ CLIENT_ORIGINAL_DIR_NAME = "original"
 # The local control channel: a per-person socket the CLI and the window
 # reach the resident over.
 CLIENT_CONTROL_SOCKET_NAME = "client.sock"
+# The lock file beside the control socket, which the resident holds for its
+# whole life: the one owner of the socket's path.
+CLIENT_CONTROL_LOCK_NAME = "client.lock"
 CLIENT_CONTROL_PIPE_PREFIX = "\\\\.\\pipe\\"
 CLIENT_CONTROL_PIPE_NAME_PREFIX = "neutrino_client_"
 CLIENT_CONTROL_REQUEST_TIMEOUT_S = 5

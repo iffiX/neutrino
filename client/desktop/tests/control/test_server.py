@@ -3,15 +3,21 @@
 The socket answers every request of the account the kernel says is this
 person, elevated or not; an elevated caller of another account may only ask
 the client to quit, and any other account is refused, never guessed. The socket is 0600, a live socket is not
-stolen, a resident whose queue is full included, a second instance that starts
-and quits leaves the resident's socket, a stop leaves a socket another resident
-bound at the path, and a handler exception answers typed without dropping the
-wire.
+stolen: the resident holds the lock beside its path, so a second instance binds
+nothing and removes nothing, a resident whose accept loop is stuck included,
+and of two processes racing to start one binds; a socket a crashed resident
+left is cleaned and bound; a child of a killed resident keeps no lock; a stop
+leaves a socket another process bound at the path, and the lock goes with the
+resident; a handler exception answers typed without dropping the wire.
 """
 
 import json
+import multiprocessing
 import os
+import signal
 import socket
+import subprocess
+import sys
 import time
 
 import pytest
@@ -190,11 +196,140 @@ def test_a_second_instance_that_starts_and_quits_leaves_the_residents_socket(
     assert status == 200
 
 
-def test_a_resident_whose_queue_is_full_is_not_stolen(tmp_path):
+def test_a_socket_a_crashed_resident_left_is_cleaned_and_bound(tmp_path):
+    path = tmp_path / "client.sock"
+    left = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    left.bind(str(path))
+    left.close()
+    server = ControlServer(
+        resident=FakeResident(),
+        platform=FakeClientPlatform(),
+        log=lambda message: None,
+        socket_path=str(path),
+    )
+
+    assert server.start()
+    status, _state = over_socket(server, "GET", "/api/state")
+    server.stop()
+
+    assert status == 200
+    assert not path.exists()
+
+
+def _race_to_bind(path: str, ready, go, results) -> None:
+    """One process of the race: bind at the signal, report, then hold a while."""
+    server = ControlServer(
+        resident=FakeResident(),
+        platform=FakeClientPlatform(),
+        log=lambda message: None,
+        socket_path=path,
+    )
+    ready.release()
+    go.wait()
+    results.put(server.bind())
+    time.sleep(1)
+    server.stop()
+
+
+def test_of_two_processes_racing_to_start_exactly_one_binds(tmp_path):
     path = str(tmp_path / "client.sock")
-    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    listener.bind(path)
-    listener.listen(0)
+    context = multiprocessing.get_context("fork")
+    ready = context.Semaphore(0)
+    go = context.Event()
+    results = context.Queue()
+    racers = [
+        context.Process(target=_race_to_bind, args=(path, ready, go, results))
+        for _ in range(2)
+    ]
+    for racer in racers:
+        racer.start()
+    for _ in racers:
+        ready.acquire()
+    go.set()
+    bound = sorted(results.get(timeout=10) for _ in racers)
+    for racer in racers:
+        racer.join(10)
+
+    assert bound == [False, True]
+
+
+def _resident_with_a_child(path: str, pids) -> None:
+    """A resident that binds, starts a long child sharing every inheritable
+    descriptor, reports the child's pid, and waits to be killed."""
+    server = ControlServer(
+        resident=FakeResident(),
+        platform=FakeClientPlatform(),
+        log=lambda message: None,
+        socket_path=path,
+    )
+    assert server.bind()
+    child = subprocess.Popen(
+        [sys.executable, "-c", "import time; time.sleep(60)"], close_fds=False
+    )
+    pids.put(child.pid)
+    time.sleep(60)
+
+
+def test_a_child_of_a_killed_resident_keeps_no_lock(tmp_path):
+    path = str(tmp_path / "client.sock")
+    context = multiprocessing.get_context("fork")
+    pids = context.Queue()
+    resident = context.Process(target=_resident_with_a_child, args=(path, pids))
+    resident.start()
+    child = pids.get(timeout=10)
+    try:
+        os.kill(resident.pid, signal.SIGKILL)
+        resident.join(10)
+        os.kill(child, 0)
+        after = ControlServer(
+            resident=FakeResident(),
+            platform=FakeClientPlatform(),
+            log=lambda message: None,
+            socket_path=path,
+        )
+
+        assert after.start()
+        status, _state = over_socket(after, "GET", "/api/state")
+        after.stop()
+        assert status == 200
+    finally:
+        os.kill(child, signal.SIGKILL)
+
+
+def test_a_stop_leaves_a_socket_another_process_bound_at_the_path(tmp_path):
+    path = tmp_path / "client.sock"
+    first = ControlServer(
+        resident=FakeResident(),
+        platform=FakeClientPlatform(),
+        log=lambda message: None,
+        socket_path=str(path),
+    )
+    assert first.start()
+    path.unlink()
+    other = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    other.bind(str(path))
+    held = os.stat(path).st_ino
+    try:
+        first.stop()
+
+        assert os.stat(path).st_ino == held
+    finally:
+        other.close()
+
+
+def test_a_second_instance_never_takes_the_path_of_a_resident_that_accepts_nothing(
+    tmp_path,
+):
+    """A resident whose accept loop is stuck, its queue full, holds its lock:
+    a second instance binds nothing, removes nothing, and leaves the path."""
+    path = str(tmp_path / "client.sock")
+    resident = ControlServer(
+        resident=FakeResident(),
+        platform=FakeClientPlatform(),
+        log=lambda message: None,
+        socket_path=path,
+    )
+    assert resident.bind()
     held = os.stat(path).st_ino
     queued = []
     try:
@@ -213,40 +348,37 @@ def test_a_resident_whose_queue_is_full_is_not_stolen(tmp_path):
             socket_path=path,
         )
 
-        assert second.start() is False
+        assert second.bind() is False
         second.stop()
         assert os.stat(path).st_ino == held
     finally:
         for pending in queued:
             pending.close()
-        listener.close()
+        resident.stop()
+    assert not os.path.exists(path)
 
 
-def test_a_stop_leaves_a_socket_another_resident_bound_at_the_path(tmp_path):
-    path = tmp_path / "client.sock"
+def test_the_lock_goes_with_the_resident_and_the_next_one_binds(tmp_path):
+    path = str(tmp_path / "client.sock")
     first = ControlServer(
         resident=FakeResident(),
         platform=FakeClientPlatform(),
         log=lambda message: None,
-        socket_path=str(path),
+        socket_path=path,
     )
     assert first.start()
-    path.unlink()
-    later = ControlServer(
+    first.stop()
+    after = ControlServer(
         resident=FakeResident(),
         platform=FakeClientPlatform(),
         log=lambda message: None,
-        socket_path=str(path),
+        socket_path=path,
     )
-    assert later.start()
 
-    first.stop()
-
-    assert path.exists()
-    status, _state = over_socket(later, "GET", "/api/state")
-    later.stop()
+    assert after.start()
+    status, _state = over_socket(after, "GET", "/api/state")
+    after.stop()
     assert status == 200
-    assert not path.exists()
 
 
 def test_a_dead_socket_file_is_replaced(tmp_path):

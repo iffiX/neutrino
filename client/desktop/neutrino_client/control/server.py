@@ -29,14 +29,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from neutrino_client.constants import (
     CLIENT_CONTROL_ELEVATED_ROUTE,
+    CLIENT_CONTROL_LOCK_NAME,
     CLIENT_CONTROL_PIPE_PREFIX,
 )
 from neutrino_client.control import routes
 from neutrino_client.control.identity import peer_identity
 from neutrino_client.control.unix_socket import (
-    is_socket_live,
+    release_path_lock,
     remove_own_socket,
     socket_file_id,
+    take_path_lock,
 )
 from neutrino_client.exceptions import PlatformUnsupportedError
 
@@ -133,37 +135,50 @@ class _ControlSocketHttpServer(ThreadingHTTPServer):
     # The device and inode of the socket file this server bound; empty
     # before the bind.
     bound_id: tuple = ()
+    # The descriptor of the path's lock file while this server owns the
+    # path; None before.
+    lock_descriptor = None
 
     def handle_error(self, request, client_address) -> None:
         """A dropped client goes to the resident's log, never to stderr."""
         self.control_log(traceback.format_exc())
 
     def server_bind(self) -> None:
-        """Bind the path: make its directory, drop a socket no server answers on, mode 0600.
+        """Take the lock beside the path, then bind the path: make its directory, drop a file left there, mode 0600.
 
         Raises:
-            OSError: When a live resident already answers on the path, which
-                is left alone.
+            OSError: When another process holds the lock, which leaves the
+                path alone.
         """
         directory = os.path.dirname(self.server_address)
         if directory and not os.path.isdir(directory):
             os.makedirs(directory, mode=0o700, exist_ok=True)
-        if os.path.exists(self.server_address):
-            if is_socket_live(self.server_address):
-                raise OSError(f"{self.server_address} is already served")
-            os.unlink(self.server_address)
-        socketserver.TCPServer.server_bind(self)
-        os.chmod(self.server_address, 0o600)
+        self.lock_descriptor = take_path_lock(
+            os.path.join(directory, CLIENT_CONTROL_LOCK_NAME)
+        )
+        if self.lock_descriptor is None:
+            raise OSError(f"{self.server_address} is already served")
+        try:
+            if os.path.lexists(self.server_address):
+                os.unlink(self.server_address)
+            socketserver.TCPServer.server_bind(self)
+            os.chmod(self.server_address, 0o600)
+        except OSError:
+            release_path_lock(self.lock_descriptor)
+            self.lock_descriptor = None
+            raise
         self.bound_id = socket_file_id(self.server_address)
         self.server_name = "neutrino_client"
         self.server_port = 0
         self.is_bound = True
 
     def server_close(self) -> None:
-        """Remove the path while it names the file this server bound, then close the socket."""
+        """Remove the path while it names the file this server bound, close the socket, then let the lock go."""
         if self.is_bound:
             remove_own_socket(self.server_address, self.bound_id)
         super().server_close()
+        release_path_lock(self.lock_descriptor)
+        self.lock_descriptor = None
 
 
 class _ControlRequestHandler(BaseHTTPRequestHandler):

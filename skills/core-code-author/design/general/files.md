@@ -41,7 +41,7 @@ What a user's own account holds, one tree per user with the same three names:
 | --- | --- | --- | --- |
 | the client's bindings, settings and state | `~/.config/neutrino/client` | `~/Library/Application Support/Neutrino/client` | `%APPDATA%\Neutrino\client` |
 | the client's log | the same directory | `~/Library/Logs/Neutrino/client` | `%LOCALAPPDATA%\Neutrino\client` |
-| the client's control socket | `$XDG_RUNTIME_DIR/neutrino/client.sock` | `~/Library/Application Support/Neutrino/client/client.sock` | the pipe `neutrino_client_<user>` |
+| the client's control socket, and beside it on Linux and macOS its lock file `client.lock` | `$XDG_RUNTIME_DIR/neutrino/client.sock` | `~/Library/Application Support/Neutrino/client/client.sock` | the pipe `neutrino_client_<user>` |
 | what the agent installs for the account (CloudCLI's app, its npm cache and database) | `~/.local/share/neutrino/agent/cloudcli` | `~/Library/Application Support/Neutrino/agent/cloudcli` | `%LOCALAPPDATA%\Neutrino\agent\cloudcli` |
 | what the agent installs for the account for DeepSeek Harness (its npm prefix and cache) | `~/.local/share/neutrino/agent/dsh` | `~/Library/Application Support/Neutrino/agent/dsh` | `%LOCALAPPDATA%\Neutrino\agent\dsh` |
 | what the agent installs for the account for CodeBuddy Code, Grok Build, MiniMax Code and Qoder CLI (each one's npm prefix and cache, and Grok Build's program under `grok_home/`) | `~/.local/share/neutrino/agent/<module>` | `~/Library/Application Support/Neutrino/agent/<module>` | `%LOCALAPPDATA%\Neutrino\agent\<module>` |

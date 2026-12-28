@@ -4,7 +4,8 @@ Pinned here, over real sockets in a temporary directory: a path that refuses
 a connection is tried again and counts live once a later try connects; a
 path every try refuses is dead after the set number of tries; a path that
 names nothing is dead at once; a server whose queue is full counts live; and
-a path removed only while it names the file the server bound.
+a path removed only while it names the file the server bound; and a path's
+lock held by one holder at a time until it lets it go.
 """
 
 import socket
@@ -14,8 +15,10 @@ import pytest
 
 from neutrino_client.control.unix_socket import (
     is_socket_live,
+    release_path_lock,
     remove_own_socket,
     socket_file_id,
+    take_path_lock,
 )
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="Unix sockets")
@@ -110,3 +113,16 @@ def test_a_path_another_server_took_over_is_left(tmp_path):
         assert remove_own_socket(str(path), ()) is False
     finally:
         own.close()
+
+
+def test_one_process_holds_a_paths_lock_until_it_lets_it_go(tmp_path):
+    path = str(tmp_path / "client.sock")
+
+    held = take_path_lock(path)
+    assert held is not None
+    assert take_path_lock(path) is None
+    release_path_lock(held)
+    again = take_path_lock(path)
+    assert again is not None
+    release_path_lock(again)
+    release_path_lock(None)

@@ -11,6 +11,7 @@ wording tables' own.
 
 import os
 import signal
+import socket
 
 import pytest
 
@@ -176,6 +177,40 @@ def test_a_second_invocation_posts_show_and_exits(platform, residents, monkeypat
         server.stop()
 
     assert running.shows == 1
+    assert all(resident.started == 0 for resident in residents.made)
+
+
+def test_a_second_invocation_leaves_a_resident_that_accepts_nothing_its_path(
+    platform, residents, monkeypatch, capsys
+):
+    """A resident bound but accepting nothing, its queue full: the second
+    ``main`` starts no resident, binds nothing and removes nothing."""
+    path = platform.control_socket_path()
+    running = ControlServer(
+        resident=FakeResident(), platform=platform, log=discard, socket_path=path
+    )
+    assert running.bind()
+    held = os.stat(path).st_ino
+    queued = []
+    monkeypatch.setattr(
+        gui_cli, "open_shell_window", lambda **kwargs: pytest.fail("no window")
+    )
+    try:
+        while True:
+            pending = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            pending.setblocking(False)
+            queued.append(pending)
+            try:
+                pending.connect(path)
+            except BlockingIOError:
+                break
+
+        assert gui_cli.main() == 1
+        assert os.stat(path).st_ino == held
+    finally:
+        for pending in queued:
+            pending.close()
+        running.stop()
     assert all(resident.started == 0 for resident in residents.made)
 
 
