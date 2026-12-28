@@ -374,9 +374,12 @@ HOSTILE_ACCOUNT = 'x #"\n    proxycommand touch /tmp/neutrino_test\n#'
 @pytest.mark.parametrize(
     "platform, kept",
     [
-        (PLATFORM, ["alice", "Bob.Smith-2"]),
-        ({"os": "darwin"}, ["alice", "Bob.Smith-2"]),
-        ({"os": "windows"}, ["alice", "Bob.Smith-2", "lab user", "张三"]),
+        (PLATFORM, ["alice", "Bob.Smith-2", "张三", "anna@corp.example", "x"]),
+        ({"os": "darwin"}, ["alice", "Bob.Smith-2", "张三", "anna@corp.example", "x"]),
+        (
+            {"os": "windows"},
+            ["alice", "Bob.Smith-2", "lab user", "张三", "anna@corp.example", "x"],
+        ),
     ],
 )
 def test_a_report_keeps_only_the_accounts_its_system_can_name(box, platform, kept):
@@ -389,6 +392,8 @@ def test_a_report_keeps_only_the_accounts_its_system_can_name(box, platform, kep
         "Bob.Smith-2",
         "lab user",
         "张三",
+        "anna@corp.example",
+        "x",
         HOSTILE_ACCOUNT,
         "x\ry",
         "-oProxyCommand=x",
@@ -405,6 +410,20 @@ def test_a_report_keeps_only_the_accounts_its_system_can_name(box, platform, kep
 
     assert runtime.device_accounts[DEVICE] == kept
     assert list(runtime.device_account_details[DEVICE]) == ["alice"]
+
+
+def test_an_sssd_account_of_name_at_domain_stays_served(box):
+    """Every account the hub served before the shape check still is."""
+    runtime, device = box
+    body = report()
+    body["machine"]["accounts"] = ["anna@corp.example", "bob.smith@corp.example"]
+
+    agent_reports.record_report(runtime, device, body)
+
+    assert runtime.device_accounts[DEVICE] == [
+        "anna@corp.example",
+        "bob.smith@corp.example",
+    ]
 
 
 def test_a_report_without_an_error_clears_the_stored_one(box):

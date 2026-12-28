@@ -22,12 +22,12 @@ from neutrino_hub.modules.devices.ai_tools import (
     switched_tools,
 )
 from neutrino_hub.modules.devices.constants import (
-    DEVICE_ACCOUNT_NAME_PATTERN,
+    DEVICE_ACCOUNT_CHARS_MAX,
+    DEVICE_ACCOUNT_REFUSED_PATTERN,
     DEVICE_ACCOUNTS_NAME,
     DEVICE_DEFAULT_ACCOUNT_KEY,
     DEVICE_ENABLED_ACCOUNTS_KEY,
     DEVICE_PASSWORD_OS,
-    DEVICE_WINDOWS_ACCOUNT_CHARS_MAX,
     DEVICE_WINDOWS_ACCOUNT_REFUSED_CHARS,
 )
 from neutrino_hub.utils.json_file import CONFIG_WRITE_LOCK
@@ -41,17 +41,18 @@ def is_account_name(name: str, *, platform_os: str) -> bool:
         platform_os: The machine's ``os``; empty when it reported none.
 
     Returns:
-        True for a name the agent's account pattern takes, or on Windows a
-        printable name of at most 256 characters with none of the
-        characters Windows refuses.
+        True for a printable name of at most 256 characters that does not
+        start with ``-``: on Linux and macOS one with no white space and
+        none of ``#``, a quote, a backtick, ``$``, ``\\``, ``%`` and ``/``; on
+        Windows one with none of the characters Windows refuses.
     """
-    if platform_os != DEVICE_PASSWORD_OS:
-        return re.match(DEVICE_ACCOUNT_NAME_PATTERN, name) is not None
-    return (
-        0 < len(name) <= DEVICE_WINDOWS_ACCOUNT_CHARS_MAX
-        and name.isprintable()
-        and not any(char in DEVICE_WINDOWS_ACCOUNT_REFUSED_CHARS for char in name)
-    )
+    if not 0 < len(name) <= DEVICE_ACCOUNT_CHARS_MAX:
+        return False
+    if not name.isprintable() or name.startswith("-"):
+        return False
+    if platform_os == DEVICE_PASSWORD_OS:
+        return not any(char in DEVICE_WINDOWS_ACCOUNT_REFUSED_CHARS for char in name)
+    return re.search(DEVICE_ACCOUNT_REFUSED_PATTERN, name) is None
 
 
 @dataclass
