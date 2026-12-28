@@ -24,8 +24,8 @@ nothing reads from one.
 Five questions, and the root that answers each on every system. `_rooted()`
 in the hub's `utils/constants.py` reads the hub's column from one table per
 system, and the agent's and the client's constants spell theirs the same
-way. `NEUTRINO_DEV_ROOT` and `NEUTRINO_CONFIG_DIR` override them on every
-system.
+way. `NEUTRINO_DEV_ROOT` and `NEUTRINO_CONFIG_DIR` override the hub's on
+every system.
 
 | Question | Linux | macOS | Windows |
 | --- | --- | --- | --- |
@@ -33,7 +33,7 @@ system.
 | What has somebody decided? | `/etc/neutrino/{hub,agent,client}` | `/Library/Application Support/Neutrino/{hub,agent,client}/config` | `C:\ProgramData\Neutrino\{hub,agent,client}\config` |
 | What has this machine accumulated? | `/var/lib/neutrino/{hub,agent,client}` | `/Library/Application Support/Neutrino/{hub,agent,client}/state` | `C:\ProgramData\Neutrino\{hub,agent,client}\state` |
 | What happened? | `/var/log/neutrino/{hub,agent,client}` | `/Library/Logs/Neutrino/{hub,agent,client}` | `C:\ProgramData\Neutrino\{hub,agent,client}\log` |
-| What is true only until the next boot? | `/run/neutrino/{hub,agent,client}` | `/var/run/neutrino/{hub,agent,client}` | named pipes `\\.\pipe\neutrino_<package>…` |
+| What is true only until the next boot? | `/run/neutrino/{hub,agent,client}` | `/var/run/neutrino/{hub,agent,client}` | named pipes `\\.\pipe\neutrino_<package>…`, and the hub's `C:\ProgramData\Neutrino\hub\run` |
 
 What a user's own account holds, one tree per user with the same three names:
 
@@ -104,7 +104,7 @@ and the client with their own three directories.
                     tailscaled, tailscale, and on macOS and Windows
                     tun2socks
     agent/
-        python/     the interpreter, the agent, and the window's bindings
+        python/     the interpreter and the agent
         bin/        neutrino_transport and neutrino_ssh_server, the two Go
                     programs the agent runs
         rustdesk/   macOS and Windows: the agent's copy of RustDesk,
@@ -175,7 +175,7 @@ overrides both, which is what makes a second instance testable. Details of the f
 /var/lib/neutrino/
     hub/
         generated/          rendered nftables, dnsmasq, hostapd, wpa_supplicant,
-                            dhcpcd, smb.conf, xray and gateway configs, and
+                            dhcpcd, xray and gateway configs, and
                             easytier_console.env, root-only, the EasyTier
                             console address with its token
         geodata/            geoip.dat and geosite.dat
@@ -541,7 +541,7 @@ start line names and the one `journal("netbird")` reads. The agent writes
 ```
 /run/neutrino/
     hub/
-        lockout             the panel's login lockout
+        login_lockout.json  the panel's login lockout
         panel_port          the panel's HTTP port and nothing else, mode
                             0644, written at setup, at a change on the
                             Settings page and at each start of the panel
