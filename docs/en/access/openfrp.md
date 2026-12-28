@@ -1,5 +1,5 @@
 ---
-description: "Neutrino Hub sets up OpenFrp for you, so your phone and laptop reach your home computer while away without a public IP. Enter your token and turn it on."
+description: "Neutrino Hub sets up OpenFrp for you, so your phone and laptop reach home without a public IP. Sign in to OpenFrp in the panel."
 ---
 
 # OpenFrp

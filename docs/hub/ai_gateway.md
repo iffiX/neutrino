@@ -32,10 +32,10 @@ AI 网关随中枢一起安装，已经在运行。你添加密钥或订阅，�
    ![API 令牌的选择框展开，刚保存的令牌标红](/guide/zh/hub_ai_gateway_04_provider_token.webp "选择刚保存的令牌")
    ![填好的提供方表单，保存提供方按钮标红](/guide/zh/hub_ai_gateway_05_provider_form.webp "按 保存提供方")
 
-1. 列表会多出一行，下面的黄色提示说明网关会重启，进行中的请求会失败。按 **应用提供方**，改动这时才生效。几秒后刷新页面，页面最上面的 **活动** 显示 **运行中** 和 **有应答**，**正在服务** 后面多出 **deepseek 2** 时，密钥就添加好了。模型总数还包括你已有的其他模型。
+1. 列表会多出一行，下面的黄色提示说明网关会重启，进行中的请求会失败。按 **应用提供方**，改动这时才生效。几秒后刷新页面，页面最上面的 **活动** 显示 **运行中** 和 **有应答**。下面一行以模型总数开头，比如 **正在服务 11 个模型**。这一行多出 **deepseek 2** 时，密钥就添加好了。模型总数还包括你已有的其他模型。
 
    ![提供方列表和黄色提示，应用提供方按钮标红](/guide/zh/hub_ai_gateway_06_provider_list.webp "按 应用提供方")
-   ![活动一栏的正在服务一行，deepseek 2 标红](/guide/zh/hub_ai_gateway_09_page_serving.webp "正在服务 后面有 deepseek 2")
+   ![活动一栏的正在服务一行，deepseek 2 标红](/guide/zh/hub_ai_gateway_09_page_serving.webp "模型总数后面有 deepseek 2")
 
 **服务商** 列表里有 DeepSeek、Kimi、智谱 GLM、通义千问、豆包、MiniMax、OpenRouter、硅基流动、Mistral 和 xAI。有的服务商分中国大陆和国际两个地址，或者另有 Coding Plan，这时表单多出 **套餐和地区**，选你买的那一种，地址和模型名会跟着换。
 
@@ -140,7 +140,7 @@ Claude 和 ChatGPT 的圆环跟着这个账号的请求更新，右边的 **更�
 
 **AI 工具使用中枢网关** 有两个标签。**Coding agent** 列出 Claude Code、Codex、Gemini CLI、OpenCode 等编程工具。**其它应用** 列出这个账户的思源笔记，默认账户还有已经安装的 Hermes WebUI、Ayakaleaf 和 AstrBot。**全开** 和 **全关** 一次切换当前标签的所有行。
 
-CloudCLI 和 Codeg 里的 Claude Code、Codex 跟随表单里 Claude Code 和 Codex 那两行。在 VS Code 和 code-server 的终端里打开的工具，也看各自那一行。Hermes WebUI、Ayakaleaf 和 AstrBot 每个系统只有一份，它们跟随默认账户 **其它应用** 里自己那一行。网关还没有可用模型时，关着的开关无法打开。关掉一行，或者移除账户、系统离开中枢时，工具恢复原来的设置。
+CloudCLI 和 Codeg 里的 Claude Code、Codex 跟随表单里 Claude Code 和 Codex 那两行。在 VS Code、VSCodium 和 code-server 的终端里打开的工具，也看各自那一行。OpenIDEA 里运行的 Claude Code、Codex 同样跟随 Claude Code 和 Codex 那两行。Hermes WebUI、Ayakaleaf 和 AstrBot 每个系统只有一份，它们跟随默认账户 **其它应用** 里自己那一行。网关还没有可用模型时，关着的开关无法打开。关掉一行，或者移除账户、系统离开中枢时，工具恢复原来的设置。
 
 如果这台电脑也加入了中枢，客户端的开关显示为灰色，这时在面板上这个账户的表单里设置。
 
@@ -188,7 +188,7 @@ Ollama 模型的详情里，每个系统占一个小框，显示 **设置** 和 
 
 ## 为其他工具生成密钥
 
-有的工具要你手动填写地址和密钥，这时可以单独生成一个密钥。这个密钥供中枢所在电脑上的工具使用，或者供经 SSH 端口转发连接这台电脑的工具使用。网关不对局域网开放，所以地址是 `http://127.0.0.1:<端口>`，端口显示在 **网关端口** 一节。
+有的工具要你手动填写地址和密钥，这时可以单独生成一个密钥。这个密钥供中枢所在电脑上的工具使用，或者供经 SSH 端口转发连接这台电脑的工具使用。网关不对局域网开放，所以地址是 `http://127.0.0.1:<port>`，端口显示在 **网关端口** 一节。
 
 1. 在 **AI** 页的 **接入** 一栏按 **生成密钥**。**端点** 就是要填写到工具里的地址。
 

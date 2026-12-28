@@ -47,30 +47,30 @@ nclient terminal list my-computer
 ```
 
 ```text
-会话        账户   开了多久  持久  共享  在看
-91c99b07  lab  5s    否   否   1
+SESSION   ACCOUNT  OPEN  PERSISTENT  SHARED  ATTACHED
+91c99b07  lab      5s    no          no      1
 ```
 
-如果要重新连接一个仍在运行的会话，运行下面的命令。`<会话>` 填写列表里的前几位，如果匹配到两个，命令会列出候选。按 `Ctrl+]` 离开后，会话继续运行。
+如果要重新连接一个仍在运行的会话，运行下面的命令。`<session>` 填写列表里的前几位，如果匹配到两个，命令会列出候选。按 `Ctrl+]` 离开后，会话继续运行。
 
 ```bash
-nclient terminal attach my-computer <会话>
+nclient terminal attach my-computer <session>
 ```
 
 如果要在关闭窗口后保留一个会话，运行下面的命令。
 
 ```bash
-nclient terminal set my-computer <会话> --persist on
+nclient terminal set my-computer <session> --persist on
 ```
 
 ## 其他选项
 
-| 选项                                    | 作用                                                    |
-| --------------------------------------- | ------------------------------------------------------- |
-| `--account <账户>`                      | 用 `open`、`exec` 时选择账户，不写时使用默认账户        |
-| `--tty`                                 | 给 `exec` 分配一个终端，`top`、`vim` 这类全屏程序需要它 |
-| `--hub <中枢>`                          | 两台中枢有同名系统时，指定其中一台                      |
-| `terminal set <系统> <会话> --share on` | 让有权限的客户端都能连接这个会话                        |
-| `terminal stop <系统> <会话>`           | 结束会话和里面的程序                                    |
+| 选项                                         | 作用                                                    |
+| -------------------------------------------- | ------------------------------------------------------- |
+| `--account <account>`                        | 用 `open`、`exec` 时选择账户，不写时使用默认账户        |
+| `--tty`                                      | 给 `exec` 分配一个终端，`top`、`vim` 这类全屏程序需要它 |
+| `--hub <hub>`                                | 两台中枢有同名系统时，指定其中一台                      |
+| `terminal set <system> <session> --share on` | 让有权限的客户端都能连接这个会话                        |
+| `terminal stop <system> <session>`           | 结束会话和里面的程序                                    |
 
 每一级命令都可以加 `-h` 查看帮助，全部命令见 [nclient 命令](/reference/nclient)。

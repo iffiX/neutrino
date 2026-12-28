@@ -1,14 +1,14 @@
 ---
-description: "Neutrino Hub sends chosen devices and sites out through your exit server by rule, while the rest of the traffic uses your home line."
+description: "Neutrino Hub sends chosen devices and sites out through your exit node by rule, while the rest of the traffic uses your home line."
 ---
 
 # Proxy
 
-The proxy is the feature that sends the traffic of chosen devices and destinations to an exit server by rule. All other traffic uses this computer's own connection.
+The proxy is the feature that sends the traffic of chosen devices and destinations to an exit node by rule. All other traffic uses this computer's own connection.
 
 <Facts systems="Linux,Windows,macOS" editions="国际版" since="0.1.0" />
 
-The China edition leaves out this feature. Access from outside works without the proxy, as [Choose an access method](/en/access/ways_in) describes. You provide the exit server yourself, because the hub includes none.
+The China edition leaves out this feature. Access from outside works without the proxy, as [Choose an access method](/en/access/ways_in) describes. You provide the exit node yourself, because the hub includes none.
 
 ## Add an exit
 
@@ -39,10 +39,9 @@ The switches in the **Route** section set which traffic goes through an exit. Th
 | Switch                                                | What it covers                                                                                                                 |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
 | **Send LAN traffic through the proxy**                | Devices on the networks the hub serves. Server mode has no such switch                                                         |
-| **Send overlay traffic through the proxy**            | Virtual network members that use the hub as their exit, which you set in the NetBird or EasyTier console                       |
 | **Send Neutrino Hub's own traffic through the proxy** | The hub's own computer. Its updates and software installs also go through the exit, and they stop when the exit is unavailable |
 
-On macOS and Windows, the last two switches take effect together. After a change, select **Apply route** at the bottom of the section.
+Traffic inside a virtual network does not go through the exit: the clients use the virtual network to reach the hub and the subnet routes. After a change, select **Apply route** at the bottom of the section.
 
 ## Set direct destinations
 

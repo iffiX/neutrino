@@ -1,23 +1,23 @@
 ---
 title: "One-click deploy VS Code"
-description: "Neutrino Hub installs VS Code in one click on Windows, macOS or Linux, so you work on your home computer's code from any phone, tablet or laptop."
+description: "Neutrino Hub installs VS Code in one click on Windows, macOS or Linux, in the browser and on the desktop, to code on your home computer from anywhere."
 ---
 
 # VS Code
 
-VS Code is Microsoft's code editor. Neutrino Hub runs Microsoft's VS Code Server, and you use it in the browser of a computer, phone or tablet.
+VS Code is Microsoft's code editor, and Neutrino Hub installs two components of it. **Web service** runs Microsoft's VS Code Server, which you use in the browser of a computer, phone or tablet. **Desktop app** is the VS Code program on the system itself, which you open from the system's app menu.
 
 <Facts systems="Linux,Windows,macOS" editions="国际版,国内版" since="0.5.0" />
 
-Each account runs one instance. If you prefer not to accept Microsoft's terms, use [code-server](/en/deploy/code_server) instead; you need only one of the two.
+The web service runs one instance for each account, and every account shares one desktop app. The desktop app is supported from 0.7.8 on, and only on a system with a desktop. If you prefer not to accept Microsoft's terms, use the open source [VSCodium](/en/deploy/vs_codium) instead; you need only one of the two.
 
 ## Supported systems
 
-| System  | Architecture         | First Neutrino Hub version |
-| ------- | -------------------- | -------------------------- |
-| Linux   | amd64, arm64         | 0.5.0                      |
-| Windows | amd64                | 0.5.0                      |
-| macOS   | Apple silicon, Intel | 0.5.0                      |
+| System  | Architecture         | First Neutrino Hub version           |
+| ------- | -------------------- | ------------------------------------ |
+| Linux   | amd64, arm64         | Web service 0.5.0, Desktop app 0.7.8 |
+| Windows | amd64                | Web service 0.5.0, Desktop app 0.7.8 |
+| macOS   | Apple silicon, Intel | Web service 0.5.0, Desktop app 0.7.8 |
 
 ## Multiple accounts
 
@@ -46,11 +46,16 @@ VS Code runs as the system's default account, so the install needs no account ch
    ![The tab showing installing, with every step listed](/guide/en/deploy_vscode_06_installing.webp "Installing")
    ![The tab showing installed, with the Start button boxed in red](/guide/en/deploy_vscode_07_installed.webp "Select Start")
 
-1. The tab shows **running**, and the install is complete.
+1. The tab shows **running**, and the install is complete. After **Automatic update** come two checkboxes, **Web service** and **Desktop app**, with every component the system can install ticked. On a system without a desktop, **Desktop app** is grey and only the web service is installed.
 
    ![The tab showing running](/guide/en/deploy_vscode_17_running.webp)
+   ![The two component checkboxes after Automatic update, both ticked](/guide/en/deploy_vscode_18_components.webp "Two components")
+
+To keep only one of the two, clear the other: the agent uninstalls it, and the one you keep runs on; see [App sources and kinds](/en/deploy/app_kinds#components).
 
 ## Use
+
+### Web service
 
 Before you start, add your phone or computer to the hub, as [Join the hub](/en/access/join) describes.
 
@@ -66,6 +71,15 @@ The browser opens the editor, with no password to enter. On the first open, this
 Open your project folder in the editor to start writing code. The menu in the top-left corner also opens this account's terminal. When you finish, return to the client and select **Stop**.
 
 On a phone, the steps are the same: on the **Apps** page, select **Use**, then **Open**.
+
+### Desktop app
+
+The desktop app is installed on the agent's system itself. Open it at that computer, or through [Remote desktop](/en/deploy/remote_desktop) when you are away from it. On Linux, open the system's app menu and find **VS Code**; on Windows, open the Start menu and find **VS Code**; on macOS, open the Applications folder and open **VS Code**.
+
+![The Linux app menu with VS Code boxed in red](/guide/en/deploy_vscode_45_desktop_menu.webp "Find VS Code in the app menu")
+![The window of the VS Code desktop app](/guide/en/deploy_vscode_46_desktop_window.webp "VS Code desktop app")
+
+Each account that opens the desktop app has its own settings and extensions. The desktop app does not appear on the client's **Apps** page.
 
 ## Share
 
@@ -98,6 +112,7 @@ Apart from enabling accounts, the following settings can stay at their defaults:
 | Setting                                  | Where                                  | Purpose                                                                                                                           |
 | ---------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | **Enabled accounts**                     | **Configure** on the tab               | Each selected account runs one instance                                                                                           |
+| Component checkboxes                     | After **Automatic update**             | Tick or clear **Web service** and **Desktop app**, and the agent installs or uninstalls that component                            |
 | **Update**, **Install another version…** | Under the tab's state                  | Change the version; for the steps, see [Change the version](/en/deploy/on_a_machine#change-the-version)                           |
 | **AI tools use the hub's gateway**       | Account form in **Available accounts** | Each row turned on makes that tool of this account use the [AI gateway](/en/hub/ai_gateway), also when you run it in the terminal |
 

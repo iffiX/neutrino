@@ -6,7 +6,7 @@ description: "Neutrino Hub's nclient command opens apps, terminals, SSH, files a
 
 `nclient` is the client's command-line program, and every action of the client window is also available through it in a terminal or a script. It installs with the client, and the phone apps have no `nclient`. It runs as your own account; with `sudo`, it returns `root_refused`.
 
-Every command except `nclient gui` needs the client to be running. Otherwise the command exits with 1 and returns `client_not_running`, and `nclient gui` opens the client. Help and messages use the client's language. The following outputs come from real runs, on a system named `my-computer`.
+Every command except `nclient gui` needs the client to be running. Otherwise the command exits with 1 and returns `client_not_running`, and `nclient gui` opens the client. Help and messages are always in English, whatever language the client window uses. The following outputs come from real runs, on a system named `my-computer`.
 
 Each command level prints its help with `-h`, for example:
 
@@ -223,13 +223,13 @@ nclient settings show
 ```
 
 ```text
-language        en  en, zh-CN
+language        en  en, zh-CN, zh-TW, ja, ko, tr, ru, de
 theme           system  system, dark, light
-overlay_routes  on  on, off
+overlay_routes  off  on, off
 ssh_include     off  on, off
 ```
 
-`nclient settings set <setting> <value>` changes one setting, for example `nclient settings set theme dark`. `overlay_routes` is **Accept subnet routes from virtual networks** in the **Network** card of the **Settings** page. `ssh_include` is **SSH programs reach the machines** on the client's **SSH** page.
+`nclient settings set <setting> <value>` changes one setting, for example `nclient settings set theme dark`. `overlay_routes` is **Try to accept this network's routes** in the **Network** card of the **Settings** page, and it is `off` by default. `ssh_include` is **SSH programs reach the machines** on the client's **SSH** page.
 
 ## update: client updates
 

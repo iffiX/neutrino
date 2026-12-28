@@ -1,17 +1,16 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import type { HeadConfig, PageData } from "vitepress";
+import { TRANSLATIONS } from "./locales/translations.ts";
 
 /**
  * What search engines and link previews read of a page: its search title and
  * description from its frontmatter, the canonical address, the address of the
- * same page in the other language, and the preview card.
+ * same page in every other language, and the preview card.
  */
 
 const SITE = "https://neutrinohub.net";
 const SOCIAL_IMAGE = `${SITE}/social_preview.png`;
-const ENGLISH_PREFIX = "en/";
-const SITE_NAME = { zh: "微子中枢", en: "Neutrino Hub" };
 
 /** The description of a page whose frontmatter names none, and of the site. */
 export const DEFAULT_DESCRIPTION = {
@@ -21,6 +20,12 @@ export const DEFAULT_DESCRIPTION = {
 
 /** The home pages' search title and description, which replace the page's own. */
 const HOMES: Record<string, { title: string; description: string }> = {
+  ...Object.fromEntries(
+    TRANSLATIONS.map((locale) => [
+      `${locale.key}/index.md`,
+      { title: locale.homeTitle, description: locale.homeDescription },
+    ]),
+  ),
   "index.md": {
     title: "微子中枢：一键部署应用，走到哪用到哪",
     description:
@@ -32,6 +37,28 @@ const HOMES: Record<string, { title: string; description: string }> = {
       "Neutrino Hub runs on your own computer, and your phone and laptop reach it from anywhere. Apps, terminals, remote desktops and files sit in one panel, and editors, Git repositories and AI tools deploy in one click.",
   },
 };
+
+/** Every language of the site: its folder, its hreflang, its name and its fallback description. */
+const LANGUAGES = [
+  {
+    prefix: "",
+    hreflang: "zh-CN",
+    siteName: "微子中枢",
+    description: DEFAULT_DESCRIPTION.zh,
+  },
+  {
+    prefix: "en/",
+    hreflang: "en",
+    siteName: "Neutrino Hub",
+    description: DEFAULT_DESCRIPTION.en,
+  },
+  ...TRANSLATIONS.map((locale) => ({
+    prefix: `${locale.key}/`,
+    hreflang: locale.lang,
+    siteName: locale.siteName,
+    description: locale.description,
+  })),
+];
 
 /** A page file's address: "deploy/vscode.md" is /deploy/vscode, "en/index.md" is /en/. */
 function pageUrl(relativePath: string): string {
@@ -61,48 +88,40 @@ export function searchHead(
   forSearch: (text: string) => string,
 ): void {
   const file = pageData.relativePath;
-  const isEnglish = file.startsWith(ENGLISH_PREFIX);
+  const own =
+    LANGUAGES.find(
+      (language) => language.prefix !== "" && file.startsWith(language.prefix),
+    ) ?? LANGUAGES[0];
   const home = HOMES[file];
   if (home !== undefined) {
     pageData.title = home.title;
     pageData.description = home.description;
   } else if (!pageData.description) {
-    pageData.description = isEnglish
-      ? DEFAULT_DESCRIPTION.en
-      : DEFAULT_DESCRIPTION.zh;
+    pageData.description = own.description;
   }
   pageData.title = forSearch(pageData.title);
   pageData.description = forSearch(pageData.description);
 
   const url = pageUrl(file);
-  const chineseFile = isEnglish ? file.slice(ENGLISH_PREFIX.length) : file;
-  const englishFile = isEnglish ? file : `${ENGLISH_PREFIX}${file}`;
-  const hasChinese = existsSync(join(srcDir, chineseFile));
-  const hasEnglish = existsSync(join(srcDir, englishFile));
-  const languages: HeadConfig[] = [];
-  if (hasChinese && hasEnglish) {
-    languages.push(
-      [
-        "link",
-        { rel: "alternate", hreflang: "zh-CN", href: pageUrl(chineseFile) },
-      ],
-      [
-        "link",
-        { rel: "alternate", hreflang: "en", href: pageUrl(englishFile) },
-      ],
-      [
-        "link",
-        { rel: "alternate", hreflang: "x-default", href: pageUrl(chineseFile) },
-      ],
-    );
-  } else {
+  const chineseFile = file.slice(own.prefix.length);
+  const languages: HeadConfig[] = LANGUAGES.filter((language) =>
+    existsSync(join(srcDir, `${language.prefix}${chineseFile}`)),
+  ).map((language) => [
+    "link",
+    {
+      rel: "alternate",
+      hreflang: language.hreflang,
+      href: pageUrl(`${language.prefix}${chineseFile}`),
+    },
+  ]);
+  if (languages.length > 1) {
     languages.push([
       "link",
-      { rel: "alternate", hreflang: isEnglish ? "en" : "zh-CN", href: url },
+      { rel: "alternate", hreflang: "x-default", href: pageUrl(chineseFile) },
     ]);
   }
 
-  const siteName = isEnglish ? SITE_NAME.en : SITE_NAME.zh;
+  const siteName = own.siteName;
   const isTitleAlone = pageData.frontmatter.titleTemplate === false;
   const fullTitle = isTitleAlone
     ? pageData.title

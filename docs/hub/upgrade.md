@@ -65,7 +65,7 @@ irm https://cnb.cool/iffi-X/neutrino/-/git/raw/main/packaging/install/install.ps
 
 1. 运行被控端的安装命令，新版本会直接安装在旧版本上。命令见[被控端](/hub/agents)。
 1. 在面板上按 **用链接添加**，让 **名称** 留空，再按 **生成链接**。
-1. 在那台电脑上运行 `sudo nagent join '<链接>'`，提示是否替换时回答 `y`。
+1. 在那台电脑上运行 `sudo nagent join '<link>'`，提示是否替换时回答 `y`。
 
 这个系统会恢复到原来那一行，名字、图标、凭据和应用设置都保留。重装过系统的电脑算作新系统，面板会多出一行，你要按旧的那一行的 **忘记** 删除它。
 
@@ -100,4 +100,4 @@ irm https://cnb.cool/iffi-X/neutrino/-/git/raw/main/packaging/install/install.ps
 
 - 客户端使用的地址已更改。你要从 **应用** 页重新打开 VS Code、code-server 和 CloudCLI。
 - 升级后，被控端第一次应用时会删除 0.5 创建的共享和 Samba 登录，共享的文件夹和里面的文件不动。要继续共享，在中枢上为账户重新打开文件共享，或重新添加文件夹共享。
-- 微子·中枢会删除文件共享以前建的 SMB 用户（`neutrino-账户名`），再按新配置建成 `neutrino_账户名`，你不用操作。
+- 文件共享以前建的 SMB 用户叫 `neutrino-<account>`，`<account>` 是账户名。微子·中枢会删除它们，再按新配置建成 `neutrino_<account>`，你不用操作。

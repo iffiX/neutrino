@@ -81,7 +81,7 @@ Qoder CLI 要满足两个条件才会使用中枢的模型：你在 Qoder CLI �
 
 ## 分享
 
-Qoder CLI 没有网页，不能用[应用分享](/share/web_share)生成链接。如果要让对方在浏览器里使用，可以分享 [code-server](/deploy/code_server)，里面有这个账户的终端。
+Qoder CLI 没有网页，不能用[应用分享](/share/web_share)生成链接。如果要让对方在浏览器里使用，可以分享 [VSCodium](/deploy/vs_codium)，里面有这个账户的终端。
 
 ## 注意
 

@@ -9,7 +9,7 @@ Grok Build 是 xAI 发布的命令行 AI 编程工具。微子·中枢用 npm �
 
 <Facts systems="Linux,Windows,macOS" editions="国际版,国内版" since="0.7.0" />
 
-Grok Build 是普通程序，没有启动和停止，只在你运行它时运行。它的来源是外部源，见[应用的分类](/deploy/app_kinds)。被控端先安装中枢提供的 Node.js，再以每个账户的身份运行 npm，把 Grok Build 安装到这个账户自己的目录里。Grok Build 以 Apache-2.0 许可证发布。
+Grok Build 是普通程序，没有启动和停止，只在你运行它时运行。它的来源是外部源，见[应用的分类](/deploy/app_kinds)。被控端先安装中枢提供的 Node.js，再以每个账户的身份运行 npm，把 Grok Build 安装到这个账户自己的目录里。Grok Build 以 Apache-2.0 许可证发布。xAI 的桌面编辑器是另一个模块，见 [Grok Build 桌面端](/deploy/grok_build_desktop)。
 
 ## 支持的系统
 

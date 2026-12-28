@@ -21,7 +21,7 @@ description: "微子中枢一键部署思源笔记：Windows、macOS、Linux 都
 
 ## 支持多账户
 
-思源笔记 以这个系统的默认账户运行，安装时不用选择账户。如果其他账户也要使用，按 **配置**，在 **启用的账户** 里勾选它，再按 **应用思源笔记**，见[添加更多账户](/deploy/on_a_machine#添加更多账户)。
+思源笔记以这个系统的默认账户运行，安装时不用选择账户。如果其他账户也要使用，按 **配置**，在 **启用的账户** 里勾选它，再按 **应用思源笔记**，见[添加更多账户](/deploy/on_a_machine#添加更多账户)。
 
 ## 安装
 
@@ -29,13 +29,13 @@ description: "微子中枢一键部署思源笔记：Windows、macOS、Linux 都
 1. 在 **模块配置** 区域，按 **+ 添加模块**。在弹窗里勾选 **思源笔记** 卡片，卡片亮起后按 **关闭**。
 
    ![模块列表，添加模块按钮标红](/guide/zh/deploy_siyuan_01_add_module.webp "按 + 添加模块")
-   ![添加模块的弹窗，思源笔记 的卡片标红](/guide/zh/deploy_siyuan_02_catalog.webp "勾选 思源笔记")
-   ![思源笔记 的卡片亮了，关闭按钮标红](/guide/zh/deploy_siyuan_03_catalog_ticked.webp "按 关闭")
+   ![添加模块的弹窗，思源笔记的卡片标红](/guide/zh/deploy_siyuan_02_catalog.webp "勾选 思源笔记")
+   ![思源笔记的卡片亮了，关闭按钮标红](/guide/zh/deploy_siyuan_03_catalog_ticked.webp "按 关闭")
 
 1. 弹窗关闭后，在左边的列表里点 **思源笔记** 这一行，右边会显示它的标签。按 **安装**。
 
-   ![模块列表，思源笔记 这一行标红](/guide/zh/deploy_siyuan_04_tab.webp "点 思源笔记")
-   ![思源笔记 标签显示未安装，安装按钮标红](/guide/zh/deploy_siyuan_05_install.webp "按 安装")
+   ![模块列表，思源笔记这一行标红](/guide/zh/deploy_siyuan_04_tab.webp "点 思源笔记")
+   ![思源笔记标签显示未安装，安装按钮标红](/guide/zh/deploy_siyuan_05_install.webp "按 安装")
 
 1. 标签会列出每一步。它要下载完整的桌面版，解压后有七八百 MB，需要一段时间。标签变成 **已安装** 后，按 **启动**。
 
@@ -59,7 +59,7 @@ description: "微子中枢一键部署思源笔记：Windows、macOS、Linux 都
 
 ![浏览器里的思源笔记](/guide/zh/deploy_siyuan_16_visitor.webp)
 
-如果你要换成中文，在思源笔记自己的设置里修改语言。使用完后回到客户端按 **停止**。手机上的操作相同：在 **应用** 页按 **使用**，再按 **打开**。
+思源笔记的界面语言在它自己的设置里修改。使用完后回到客户端按 **停止**。手机上的操作相同：在 **应用** 页按 **使用**，再按 **打开**。
 
 ## 分享
 
@@ -98,7 +98,7 @@ description: "微子中枢一键部署思源笔记：Windows、macOS、Linux 都
 
 在 **思源笔记** 标签上按 **卸载**。弹窗说明每个账户的笔记保留在哪个文件夹。确认后按 **卸载**。
 
-![思源笔记 标签，卸载按钮标红](/guide/zh/deploy_siyuan_50_uninstall.webp "按 卸载")
+![思源笔记标签，卸载按钮标红](/guide/zh/deploy_siyuan_50_uninstall.webp "按 卸载")
 ![卸载的弹窗，卸载按钮标红](/guide/zh/deploy_siyuan_51_uninstall_dialog.webp "确认")
 
 只取消勾选一个账户时，它的笔记也会保留。

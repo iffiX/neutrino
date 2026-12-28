@@ -101,6 +101,7 @@ one screen.
 | Something most readers skip | Folded under a title that says what is inside. | The main path stays short, and the detail stays one click away. |
 | A table | Used for options, comparisons and states, never to hold steps. | A step in a table cell has no room for its picture. |
 | Theme | The site opens in the dark theme, and the reader can switch. The online demo stays light. | Dark is the product's default look, and light pictures stand out on it. |
+| Language | A first visit opens the pages of the language chosen before, else the browser's language, else English. A choice in the language menu is kept in the cookie `neutrino_lang` (`zh-CN`, `zh-TW`, `en`, `ja`, `ko`, `tr`, `ru`, `de`), which the online demo reads too, and the menu opens the same page in the other language. | The reader lands in a language they read, and a choice made once holds on the site and in the demo. |
 | Moving on | Each page has previous and next links at its foot, in sidebar order. | The reader of a sequence never has to go back to the sidebar. |
 
 ## Checks

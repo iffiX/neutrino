@@ -78,7 +78,7 @@ description: "微子中枢让你在手机和笔记本上打开家里电脑的终
 
 终端不能用[应用分享](/share/web_share)生成链接，**服务** 页也没有它。
 
-如果要让其他客户端看到这个会话，打开 **共享**。如果要让对方在浏览器里使用，可以分享 [code-server](/deploy/code_server) 或 [VS Code](/deploy/vscode)，里面也有这个账户的终端。
+如果要让其他客户端看到这个会话，打开 **共享**。如果要让对方在浏览器里使用，可以分享 [VSCodium](/deploy/vs_codium) 或 [VS Code](/deploy/vscode)，里面也有这个账户的终端。
 
 ## 注意
 

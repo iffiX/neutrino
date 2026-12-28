@@ -57,20 +57,20 @@ for the panel's configured address and the setup token, run: sudo nhub open --pr
 
 下面的顺序和 `nhub -h` 相同。
 
-| 命令                | 作用                                                                                       | 参数                                                               |
-| ------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `nhub setup`        | 第一次设置这个系统，只运行一次。通常使用浏览器里的向导，不用这条命令                       | `--stdin`、`--json <文件>`：读取一个 JSON 文件作为全部答案         |
-| `nhub run`          | 在前台运行一个进程，由服务管理器调用，不需要手动运行                                       | `--only-<名字>`                                                    |
-| `nhub open`         | 用浏览器打开面板，还没有设置时打开向导                                                     | `--print`：只打印地址                                              |
-| `nhub start`        | 启动已启用的全部服务                                                                       | `--yes`、`--only-<名字>`、`--interface <网口>`                     |
-| `nhub stop`         | 停止中枢运行的服务，下次开机时会重新启动。在 Linux 上不停止 NetBird、EasyTier 和 Tailscale | `--yes`、`--only-<名字>`、`--interface <网口>`                     |
-| `nhub status`       | 显示每个服务是否在运行                                                                     | 没有                                                               |
-| `nhub service run`  | Windows 服务管理器调用的入口，不需要手动运行                                               | 没有                                                               |
-| `nhub apply`        | 从 `config/` 重新生成每个配置，校验，再生效                                                | `--dry-run`：只生成和校验，不生效。`--skip-apply`、`--only <部分>` |
-| `nhub unlock`       | 解除面板登录锁定和 SSH 封禁                                                                | 没有                                                               |
-| `nhub reset <目标>` | 把一部分恢复到刚安装时的状态，目标见下面                                                   | `--yes`、`--stdin`                                                 |
-| `nhub update`       | 安装最新发行版本，新版本没有应答时恢复旧版本                                               | `--yes`、`--package <文件>`：安装这个文件                          |
-| `nhub vault rekey`  | 更换保险库口令，旧备份仍然使用旧口令                                                       | `--stdin`                                                          |
+| 命令                  | 作用                                                                                       | 参数                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `nhub setup`          | 第一次设置这个系统，只运行一次。通常使用浏览器里的向导，不用这条命令                       | `--stdin`、`--json <file>`：读取一个 JSON 文件作为全部答案         |
+| `nhub run`            | 在前台运行一个进程，由服务管理器调用，不需要手动运行                                       | `--only-<name>`                                                    |
+| `nhub open`           | 用浏览器打开面板，还没有设置时打开向导                                                     | `--print`：只打印地址                                              |
+| `nhub start`          | 启动已启用的全部服务                                                                       | `--yes`、`--only-<name>`、`--interface <interface>`                |
+| `nhub stop`           | 停止中枢运行的服务，下次开机时会重新启动。在 Linux 上不停止 NetBird、EasyTier 和 Tailscale | `--yes`、`--only-<name>`、`--interface <interface>`                |
+| `nhub status`         | 显示每个服务是否在运行                                                                     | 没有                                                               |
+| `nhub service run`    | Windows 服务管理器调用的入口，不需要手动运行                                               | 没有                                                               |
+| `nhub apply`          | 从 `config/` 重新生成每个配置，校验，再生效                                                | `--dry-run`：只生成和校验，不生效。`--skip-apply`、`--only <part>` |
+| `nhub unlock`         | 解除面板登录锁定和 SSH 封禁                                                                | 没有                                                               |
+| `nhub reset <target>` | 把一部分恢复到刚安装时的状态，目标见下面                                                   | `--yes`、`--stdin`                                                 |
+| `nhub update`         | 安装最新发行版本，新版本没有应答时恢复旧版本                                               | `--yes`、`--package <file>`：安装这个文件                          |
+| `nhub vault rekey`    | 更换保险库口令，旧备份仍然使用旧口令                                                       | `--stdin`                                                          |
 
 全局参数有两个：`--version` 和 `--dev`。
 
@@ -110,7 +110,7 @@ Nothing was reset.
 
 ## 服务的名字
 
-启动和停止时加 `--only-<名字>`，只操作一个服务，比如 `sudo nhub stop --only-web`。这个参数只在 Linux 上提供。`nhub status` 里的名字也是这些。`nhub stop` 不加 `--only-` 时，先停止面板，再停止把连接端口发布到外部的程序，也就是每个 frpc、SSH 中继和 cloudflared，最后停止连接端口和其他服务。
+启动和停止时加 `--only-<name>`，只操作一个服务，比如 `sudo nhub stop --only-web`。这个参数只在 Linux 上提供。`nhub status` 里的名字也是这些。`nhub stop` 不加 `--only-` 时，先停止面板，再停止把连接端口发布到外部的程序，也就是每个 frpc、SSH 中继和 cloudflared，最后停止连接端口和其他服务。
 
 | 名字                                      | 含义                                                           |
 | ----------------------------------------- | -------------------------------------------------------------- |
@@ -123,7 +123,7 @@ Nothing was reset.
 | `cliproxyapi`                             | AI 网关                                                        |
 | `dnsmasq`、`router`                       | DNS 和路由                                                     |
 | `xray`                                    | 出口程序                                                       |
-| `supplicant`、`dhcpcd`                    | 按网口运行，还要加 `--interface <网口>`                        |
+| `supplicant`、`dhcpcd`                    | 按网口运行，还要加 `--interface <interface>`                   |
 
 `nhub apply --only` 后面可以写 `router`、`dnsmasq`、`cliproxyapi`、`overlay`、`transport`、`xray`。
 
@@ -131,7 +131,7 @@ Nothing was reset.
 
 除了 `nhub status` 和 `nhub run`，其他命令都需要管理员权限。`nhub open` 是例外：面板正在运行时不需要管理员权限，`nhub open --print` 也一样。
 
-`nhub start`、`nhub stop`、`nhub reset <目标>`、`nhub update` 先显示 `[y/N]`，你回答 `y` 后才执行，加 `--yes` 就不显示。没有终端又没有加 `--yes` 时，命令不执行任何操作，所以写入脚本时要加 `--yes`。
+`nhub start`、`nhub stop`、`nhub reset <target>`、`nhub update` 先显示 `[y/N]`，你回答 `y` 后才执行，加 `--yes` 就不显示。没有终端又没有加 `--yes` 时，命令不执行任何操作，所以写入脚本时要加 `--yes`。
 
 | 返回值 | 含义                      |
 | ------ | ------------------------- |

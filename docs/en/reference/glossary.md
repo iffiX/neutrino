@@ -43,8 +43,8 @@ Every term that the manual and the panel use is in the following tables, with it
 | 旁路网关   | Side gateway      | The mode that forwards traffic for devices that set this computer as their gateway |
 | 开放范围   | Exposure          | The setting for which subnets have hosts that can connect to the hub's own ports   |
 | 连接端口   | Connection port   | The port devices use to connect to the hub, 8443 by default and changeable         |
-| 代理       | Proxy             | The feature that forwards traffic to exit servers by rules                         |
-| 出口服务器 | Exit nodes        | The servers the proxy forwards traffic to                                          |
+| 代理       | Proxy             | The feature that forwards traffic to exit nodes by rules                           |
+| 出口节点   | Exit nodes        | The servers the proxy forwards traffic to                                          |
 
 ## Access
 

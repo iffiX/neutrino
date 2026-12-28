@@ -3,6 +3,7 @@ import type { Theme } from "vitepress";
 import AppDownload from "./AppDownload.vue";
 import Facts from "./Facts.vue";
 import HomePage from "./HomePage.vue";
+import { followReaderLanguage } from "./language";
 import "photoswipe/style.css";
 import "./custom.css";
 import "./home.css";
@@ -53,11 +54,12 @@ function openPicturesOnClick(): void {
 
 const theme: Theme = {
   extends: DefaultTheme,
-  enhanceApp({ app }) {
+  enhanceApp({ app, siteData }) {
     app.component("HomePage", HomePage);
     app.component("AppDownload", AppDownload);
     app.component("Facts", Facts);
     if (typeof document !== "undefined") {
+      followReaderLanguage(siteData.value.base);
       openPicturesOnClick();
     }
   },

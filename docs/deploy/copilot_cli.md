@@ -68,7 +68,7 @@ Copilot CLI 安装给这个系统的默认账户，安装时不用选择账户�
 
    ![Copilot CLI 标签，账户那一行显示使用中枢的 AI 网关](/guide/zh/deploy_copilot_cli_12_switched.webp)
 
-开关打开后，被控端修改这个账户的 `~/.copilot` 目录。它在 `providers.json` 里加入中枢的服务商 `neutrino`，文件里原有的服务商都保留。如果 `settings.json` 没有用 `model` 指定模型，被控端写上 `neutrino/<模型>`，`<模型>` 是这一行选择的模型。如果文件里原来就指定了模型，被控端不改它，Copilot CLI 先用那个模型。关闭开关后，这两个文件恢复成打开开关之前的样子。
+开关打开后，被控端修改这个账户的 `~/.copilot` 目录。它在 `providers.json` 里加入中枢的服务商 `neutrino`，文件里原有的服务商都保留。如果 `settings.json` 没有用 `model` 指定模型，被控端写上 `neutrino/<model>`，`<model>` 是这一行选择的模型。如果文件里原来就指定了模型，被控端不改它，Copilot CLI 先用那个模型。关闭开关后，这两个文件恢复成打开开关之前的样子。
 
 ### 在终端里运行
 

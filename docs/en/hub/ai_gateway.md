@@ -32,10 +32,10 @@ Save the key on the **Credentials** page, then create a provider on the **AI** p
    ![The API token list open with the saved token marked](/guide/en/hub_ai_gateway_04_provider_token.webp "Select the saved token")
    ![The filled provider form with Save provider marked](/guide/en/hub_ai_gateway_05_provider_form.webp "Select Save provider")
 
-1. A new row appears in the list, and a yellow notice states that the gateway restarts and requests in progress fail. Select **Apply providers** to put the change into effect. Refresh the page after a few seconds. The key is added when **Activity** at the top of the page shows **running** and **answering**, with **deepseek 2** after **Serving**. The total also counts the other models you already have.
+1. A new row appears in the list, and a yellow notice states that the gateway restarts and requests in progress fail. Select **Apply providers** to put the change into effect. Refresh the page after a few seconds. **Activity** at the top of the page shows **running** and **answering**. The key is added when the line under it, such as **Serving 11 models**, includes **deepseek 2**. The total also counts the other models you already have.
 
    ![The provider list and the yellow notice, with Apply providers marked](/guide/en/hub_ai_gateway_06_provider_list.webp "Select Apply providers")
-   ![The Serving line of the Activity area, with deepseek 2 marked in red](/guide/en/hub_ai_gateway_09_page_serving.webp "deepseek 2 after Serving")
+   ![The Serving line of the Activity area, with deepseek 2 marked in red](/guide/en/hub_ai_gateway_09_page_serving.webp "deepseek 2 after the model count")
 
 **Vendor** lists DeepSeek, Kimi, Zhipu GLM, Qwen, Doubao, MiniMax, OpenRouter, SiliconFlow, Mistral and xAI. Some vendors have a mainland China address and an international one, or a Coding Plan of their own. For those the form adds **Plan and region**; choose the one you pay for, and the address and model names change with it.
 
@@ -142,7 +142,7 @@ On a system that joined the hub, you set each account on the system's page in th
 
 **AI tools use the hub's gateway** has two tabs. **Coding agent** lists coding tools such as Claude Code, Codex, Gemini CLI and OpenCode. **Other apps** lists this account's SiYuan, and on the default account also Hermes WebUI, Ayakaleaf and AstrBot after you install them. **All on** and **All off** switch every row of the open tab.
 
-Claude Code and Codex inside CloudCLI and Codeg follow the form's Claude Code and Codex rows. A tool started in a VS Code or code-server terminal follows its own row. Hermes WebUI, Ayakaleaf and AstrBot have one copy per system, and each follows its own row under the default account's **Other apps**. While the gateway has no models available, a row that is off cannot be turned on. When you turn a row off, remove the account, or the system leaves the hub, the tools return to their own settings.
+Claude Code and Codex inside CloudCLI and Codeg follow the form's Claude Code and Codex rows. A tool started in a VS Code, VSCodium or code-server terminal follows its own row. Claude Code and Codex running inside OpenIDEA follow the Claude Code and Codex rows as well. Hermes WebUI, Ayakaleaf and AstrBot have one copy per system, and each follows its own row under the default account's **Other apps**. While the gateway has no models available, a row that is off cannot be turned on. When you turn a row off, remove the account, or the system leaves the hub, the tools return to their own settings.
 
 If a computer with the client has also joined the hub, the client's switch is grey. Set the tools in this account's form in the panel instead.
 

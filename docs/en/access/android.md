@@ -86,7 +86,7 @@ Turn on sharing on that system first, as [Remote desktop](/en/deploy/remote_desk
 
 ## Settings
 
-In the bottom bar, select **Settings**. **About** shows the phone's name, the app version and the bundled programs. In the **Network** card, **Accept subnet routes from virtual networks** is on by default and works as on the [desktop client](/en/access/desktop#settings). In the **Settings** card at the bottom, change **Language** and **Theme**, then select **Save**.
+In the bottom bar, select **Settings**. **About** shows the phone's name, the app version and the bundled programs. In the **Network** card, **Try to accept this network's routes** is off by default and works as on the [desktop client](/en/access/desktop#settings): all routes go in when none overlaps a network the phone is on, and none goes in while one does. In the **Settings** card at the bottom, change **Language** and **Theme**, then select **Save**; the languages are the same eight as on the desktop client.
 
 ![Phone Settings page](/guide/en/access_android_20_settings.webp)
 

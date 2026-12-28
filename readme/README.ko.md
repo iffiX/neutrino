@@ -4,7 +4,7 @@
 
 # Neutrino 허브
 
-[neutrinohub.net](https://neutrinohub.net/en/)
+[neutrinohub.net](https://neutrinohub.net/ko/)
 
 **앱을 클릭 한 번으로 배포하고, 어디서든 사용하세요**
 
@@ -18,7 +18,7 @@
 [![버전](https://img.shields.io/github/v/release/iffiX/neutrino?label=%EB%B2%84%EC%A0%84&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![다운로드](https://img.shields.io/github/downloads/iffiX/neutrino/total?label=%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![중국 본토판](https://img.shields.io/badge/%EC%A4%91%EA%B5%AD%20%EB%B3%B8%ED%86%A0%ED%8C%90-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
-[![지원 OS](https://img.shields.io/badge/%EC%A7%80%EC%9B%90%20OS-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/en/reference/platforms)
+[![지원 OS](https://img.shields.io/badge/%EC%A7%80%EC%9B%90%20OS-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/ko/reference/platforms)
 
 [![LINUX DO](https://img.shields.io/badge/LINUX%20DO-%ED%86%A0%EB%A1%A0-0a0e14?labelColor=0a0e14&color=ffb003&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgdmlld0JveD0iMCAwIDEyMCAxMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI%2BPGNsaXBQYXRoIGlkPSJhIj48Y2lyY2xlIGN4PSI2MCIgY3k9IjYwIiByPSI0NyIvPjwvY2xpcFBhdGg%2BPGNpcmNsZSBmaWxsPSIjZjBmMGYwIiBjeD0iNjAiIGN5PSI2MCIgcj0iNTAiLz48cmVjdCBmaWxsPSIjMWMxYzFlIiBjbGlwLXBhdGg9InVybCgjYSkiIHg9IjEwIiB5PSIxMCIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIzMCIvPjxyZWN0IGZpbGw9IiNmMGYwZjAiIGNsaXAtcGF0aD0idXJsKCNhKSIgeD0iMTAiIHk9IjQwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjQwIi8%2BPHJlY3QgZmlsbD0iI2ZmYjAwMyIgY2xpcC1wYXRoPSJ1cmwoI2EpIiB4PSIxMCIgeT0iODAiIHdpZHRoPSIxMDAiIGhlaWdodD0iMzAiLz48L3N2Zz4%3D)](https://linux.do/t/topic/3433251) <!-- scan: allow -->
 [![V2EX](https://img.shields.io/badge/V2EX-%ED%86%A0%EB%A1%A0-0a0e14?labelColor=0a0e14&color=e5e7eb&logo=v2ex&logoColor=white)](https://www.v2ex.com/t/1267742)
@@ -31,7 +31,7 @@
 [![Tests](https://img.shields.io/endpoint?url=https://neutrinohub.net/badges/tests.json&labelColor=0a0e14)](https://github.com/iffiX/neutrino/actions/workflows/ci.yml)
 [![Code size](https://img.shields.io/github/languages/code-size/iffiX/neutrino?label=code&labelColor=0a0e14&color=a78bfa)](https://github.com/iffiX/neutrino)
 
-**[온라인 데모](https://neutrinohub.net/demo/)** · **[설치 및 문서](https://neutrinohub.net/en/)** · [다운로드](https://github.com/iffiX/neutrino/releases/latest)
+**[온라인 데모](https://neutrinohub.net/demo/)** · **[설치 및 문서](https://neutrinohub.net/ko/)** · [다운로드](https://github.com/iffiX/neutrino/releases/latest)
 
 <img src="../images/web/readme_hero.webp" width="100%" alt="노트북의 패널 대시보드와 휴대폰의 앱 목록" />
 
@@ -77,29 +77,29 @@ AI 도구는 업데이트가 빠르고 설정할 것이 많으며, 기본 소스
 
 | 용도 | 앱 |
 | --- | --- |
-| AI 에이전트 | [Claude Code](https://neutrinohub.net/en/deploy/claude_code), [Codex](https://neutrinohub.net/en/deploy/codex), [OpenCode](https://neutrinohub.net/en/deploy/opencode), [DeepSeek Harness](https://neutrinohub.net/en/deploy/dsh), [CodeBuddy Code](https://neutrinohub.net/en/deploy/codebuddy_code), [Kimi Code](https://neutrinohub.net/en/deploy/kimi_code), [Grok Build](https://neutrinohub.net/en/deploy/grok_build), [MiniMax Code](https://neutrinohub.net/en/deploy/minimax_code), [Qoder CLI](https://neutrinohub.net/en/deploy/qoder_cli), [Copilot CLI](https://neutrinohub.net/en/deploy/copilot_cli), [Gemini CLI](https://neutrinohub.net/en/deploy/gemini_cli), [pi](https://neutrinohub.net/en/deploy/pi), [Antigravity CLI](https://neutrinohub.net/en/deploy/agy) |
-| AI 하네스 | [CloudCLI](https://neutrinohub.net/en/deploy/cloudcli), [Codeg](https://neutrinohub.net/en/deploy/codeg) |
-| AI 어시스턴트 | [Hermes WebUI](https://neutrinohub.net/en/deploy/hermes_webui) |
-| AI 챗봇 | [AstrBot](https://neutrinohub.net/en/deploy/astrbot) |
-| AI 로컬 모델 | [Ollama](https://neutrinohub.net/en/deploy/ollama) |
-| AI 이미지와 동영상 | [ComfyUI](https://neutrinohub.net/en/deploy/comfyui) |
-| AI 에디터 | [VS Code](https://neutrinohub.net/en/deploy/vscode), [code-server](https://neutrinohub.net/en/deploy/code_server) |
-| AI 논문 작성 | [Ayakaleaf](https://neutrinohub.net/en/deploy/ayakaleaf) |
-| AI 노트 | [SiYuan](https://neutrinohub.net/en/deploy/siyuan) |
-| 코드 보관 | [Gitea](https://neutrinohub.net/en/deploy/gitea) |
-| 시스템 접속 | [원격 데스크톱](https://neutrinohub.net/en/deploy/remote_desktop), [파일 공유](https://neutrinohub.net/en/deploy/file_share), [터미널](https://neutrinohub.net/en/deploy/terminal), [SSH](https://neutrinohub.net/en/deploy/ssh) |
-| 컨테이너 실행 | [컨테이너](https://neutrinohub.net/en/deploy/containers) |
+| AI 에이전트 | [Claude Code](https://neutrinohub.net/ko/deploy/claude_code), [Codex](https://neutrinohub.net/ko/deploy/codex), [OpenCode](https://neutrinohub.net/ko/deploy/opencode), [DeepSeek Harness](https://neutrinohub.net/ko/deploy/dsh), [CodeBuddy Code](https://neutrinohub.net/ko/deploy/codebuddy_code), [Kimi Code](https://neutrinohub.net/ko/deploy/kimi_code), [Grok Build](https://neutrinohub.net/ko/deploy/grok_build), [MiniMax Code](https://neutrinohub.net/ko/deploy/minimax_code), [Qoder CLI](https://neutrinohub.net/ko/deploy/qoder_cli), [Copilot CLI](https://neutrinohub.net/ko/deploy/copilot_cli), [Gemini CLI](https://neutrinohub.net/ko/deploy/gemini_cli), [pi](https://neutrinohub.net/ko/deploy/pi), [Antigravity CLI](https://neutrinohub.net/ko/deploy/agy) |
+| AI 하네스 | [CloudCLI](https://neutrinohub.net/ko/deploy/cloudcli), [Codeg](https://neutrinohub.net/ko/deploy/codeg) |
+| AI 어시스턴트 | [Hermes WebUI](https://neutrinohub.net/ko/deploy/hermes_webui) |
+| AI 챗봇 | [AstrBot](https://neutrinohub.net/ko/deploy/astrbot) |
+| AI 로컬 모델 | [Ollama](https://neutrinohub.net/ko/deploy/ollama) |
+| AI 이미지와 동영상 | [ComfyUI](https://neutrinohub.net/ko/deploy/comfyui) |
+| AI 에디터 | [VS Code](https://neutrinohub.net/ko/deploy/vscode), [VSCodium](https://neutrinohub.net/ko/deploy/vs_codium), [Grok Build Desktop](https://neutrinohub.net/ko/deploy/grok_build_desktop), [ZCode](https://neutrinohub.net/ko/deploy/zcode), [OpenIDEA](https://neutrinohub.net/ko/deploy/openidea) |
+| AI 논문 작성 | [Ayakaleaf](https://neutrinohub.net/ko/deploy/ayakaleaf) |
+| AI 노트 | [SiYuan](https://neutrinohub.net/ko/deploy/siyuan) |
+| 코드 보관 | [Gitea](https://neutrinohub.net/ko/deploy/gitea) |
+| 시스템 접속 | [원격 데스크톱](https://neutrinohub.net/ko/deploy/remote_desktop), [파일 공유](https://neutrinohub.net/ko/deploy/file_share), [터미널](https://neutrinohub.net/ko/deploy/terminal), [SSH](https://neutrinohub.net/ko/deploy/ssh) |
+| 컨테이너 실행 | [컨테이너](https://neutrinohub.net/ko/deploy/containers) |
 
 목록에 없는 것도 쓸 수 있습니다. 서비스를 직접 선언하거나 컨테이너로 실행하면 포트가 자동으로 앱이 됩니다.
 
 ## 고급 기능
 
-- **[AI 게이트웨이](https://neutrinohub.net/en/hub/ai_gateway)**: AI 제공자를 허브에서 한 번 설정하면, 모든 컴퓨터의 Claude Code와 Codex가 쓸 수 있습니다.
-- **[원격 깨우기](https://neutrinohub.net/en/hub/agents#wake)**: LAN에서 꺼져 있는 컴퓨터를 패널에서 클릭 한 번으로 깨웁니다.
-- **[여러 머신 관리](https://neutrinohub.net/en/hub/agents)**: 집과 연구실의 여러 컴퓨터를 추가하고, CPU, 메모리, GPU, 온도를 한눈에 봅니다.
-- **[클라이언트 권한](https://neutrinohub.net/en/hub/clients#permission-kinds)**: 클라이언트마다 앱, 터미널, 파일, 원격 데스크톱을 각각 켜고 끄며, 앱 하나 단위까지 나눌 수 있습니다.
-- **[자격 증명 보관함](https://neutrinohub.net/en/hub/what_it_holds#stored-data)**: 파일 공유와 원격 데스크톱의 비밀번호, SSH 키를 허브가 만들고 보관합니다.
-- **[원격 실행](https://neutrinohub.net/en/access/terminal#run-one-command)**: `nclient terminal exec`로 다른 컴퓨터에서 명령을 실행합니다. 스크립트와 AI 에이전트 모두 쓸 수 있습니다.
+- **[AI 게이트웨이](https://neutrinohub.net/ko/hub/ai_gateway)**: AI 제공자를 허브에서 한 번 설정하면, 모든 컴퓨터의 Claude Code와 Codex가 쓸 수 있습니다.
+- **[원격 깨우기](https://neutrinohub.net/ko/hub/agents#깨우기)**: LAN에서 꺼져 있는 컴퓨터를 패널에서 클릭 한 번으로 깨웁니다.
+- **[여러 머신 관리](https://neutrinohub.net/ko/hub/agents)**: 집과 연구실의 여러 컴퓨터를 추가하고, CPU, 메모리, GPU, 온도를 한눈에 봅니다.
+- **[클라이언트 권한](https://neutrinohub.net/ko/hub/clients#권한-종류)**: 클라이언트마다 앱, 터미널, 파일, 원격 데스크톱을 각각 켜고 끄며, 앱 하나 단위까지 나눌 수 있습니다.
+- **[자격 증명 보관함](https://neutrinohub.net/ko/hub/what_it_holds#저장하는-데이터)**: 파일 공유와 원격 데스크톱의 비밀번호, SSH 키를 허브가 만들고 보관합니다.
+- **[원격 실행](https://neutrinohub.net/ko/access/terminal#명령-하나-실행)**: `nclient terminal exec`로 다른 컴퓨터에서 명령을 실행합니다. 스크립트와 AI 에이전트 모두 쓸 수 있습니다.
 
 ## 왜 Neutrino 허브인가
 
@@ -121,7 +121,7 @@ AI 도구는 업데이트가 빠르고 설정할 것이 많으며, 기본 소스
 | 전 세계 연결 | ✅ 무료 | ❌ 직접 포트 개방 | ❌ 직접 포트 개방 | ❌ $19.8/월 |
 | 유료 등급 | ✅ 없음 | ❌ 있음 | ❌ 있음 | ❌ 있음 |
 
-가격과 제한은 2026-10-30 기준 각 회사의 페이지에서 가져왔습니다. 서드파티 서비스는 각자의 대역폭과 계정 규정을 따릅니다. [전체 비교](https://neutrinohub.net/en/compare)
+가격과 제한은 2026-10-30 기준 각 회사의 페이지에서 가져왔습니다. 서드파티 서비스는 각자의 대역폭과 계정 규정을 따릅니다. [전체 비교](https://neutrinohub.net/ko/compare)
 
 ## 설치
 
@@ -133,7 +133,7 @@ AI 도구는 업데이트가 빠르고 설정할 것이 많으며, 기본 소스
 
    <img src="../images/web/search_hub.svg" width="100%" alt="Neutrino Hub를 검색해 여는 모습" />
 
-1. 휴대폰이나 다른 컴퓨터에 클라이언트를 설치합니다. iPhone은 [직접 서명](https://neutrinohub.net/en/access/ios)해야 합니다.
+1. 휴대폰이나 다른 컴퓨터에 클라이언트를 설치합니다. iPhone은 [직접 서명](https://neutrinohub.net/ko/access/ios)해야 합니다.
 
    [![다운로드: Windows, macOS, Linux, Android, iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-%EB%8B%A4%EC%9A%B4%EB%A1%9C%EB%93%9C-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
@@ -201,7 +201,7 @@ nhub setup
 
 </details>
 
-다른 컴퓨터를 추가하려면 [에이전트](https://neutrinohub.net/en/hub/agents)를, 업그레이드와 제거는 [0.5에서 업그레이드](https://neutrinohub.net/en/hub/upgrade)와 [제거](https://neutrinohub.net/en/hub/uninstall)를 보세요.
+다른 컴퓨터를 추가하려면 [에이전트](https://neutrinohub.net/ko/hub/agents)를, 업그레이드와 제거는 [0.5에서 업그레이드](https://neutrinohub.net/ko/hub/upgrade)와 [제거](https://neutrinohub.net/ko/hub/uninstall)를 보세요.
 
 ## 블로그 가이드
 
@@ -226,7 +226,7 @@ Claude에 내장된 원격 기능은 Claude만 다룹니다. Neutrino 허브는 
 <details>
 <summary><b>AI 게이트웨이는 어떻게 쓰고, 무엇을 준비해야 하나요</b></summary>
 
-API 키나 구독 계정을 허브에 한 번 추가하면 모든 컴퓨터의 AI 도구가 쓸 수 있습니다. 내 컴퓨터에 있는 Ollama의 로컬 모델도 쓸 수 있습니다. 자세한 내용은 [AI 게이트웨이](https://neutrinohub.net/en/hub/ai_gateway)를 보세요.
+API 키나 구독 계정을 허브에 한 번 추가하면 모든 컴퓨터의 AI 도구가 쓸 수 있습니다. 내 컴퓨터에 있는 Ollama의 로컬 모델도 쓸 수 있습니다. 자세한 내용은 [AI 게이트웨이](https://neutrinohub.net/ko/hub/ai_gateway)를 보세요.
 
 </details>
 
@@ -254,13 +254,13 @@ API 키나 구독 계정을 허브에 한 번 추가하면 모든 컴퓨터의 A
 <details>
 <summary><b>안전한가요, 가입해야 하나요</b></summary>
 
-가입할 필요가 없습니다. 참가 링크는 여러분이 패널에서 만들고, 여러분이 허락한 사람만 접속할 수 있습니다. 모든 연결은 허브의 보호된 포트 하나를 거치며, 기기와 허브 사이는 처음부터 끝까지 암호화됩니다. 자세한 내용은 [보안 모델](https://neutrinohub.net/en/share/security)을 보세요.
+가입할 필요가 없습니다. 참가 링크는 여러분이 패널에서 만들고, 여러분이 허락한 사람만 접속할 수 있습니다. 모든 연결은 허브의 보호된 포트 하나를 거치며, 기기와 허브 사이는 처음부터 끝까지 암호화됩니다. 자세한 내용은 [보안 모델](https://neutrinohub.net/ko/share/security)을 보세요.
 
 </details>
 
 ## 문서와 커뮤니티
 
-- [문서](https://neutrinohub.net/en/). 처음이라면 [빠른 시작](https://neutrinohub.net/en/quick-start)부터 읽으세요
+- [문서](https://neutrinohub.net/ko/). 처음이라면 [빠른 시작](https://neutrinohub.net/ko/quick-start)부터 읽으세요
 - [LINUX DO 게시글](https://linux.do/t/topic/3433251), [V2EX 게시글](https://www.v2ex.com/t/1267742), [NodeSeek 게시글](https://www.nodeseek.com/post-1157807-1)
 - PR, 문서 보완, 튜토리얼 작성을 환영합니다
 

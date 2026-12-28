@@ -4,7 +4,7 @@
 
 # Neutrino Hub
 
-[neutrinohub.net](https://neutrinohub.net/en/)
+[neutrinohub.net](https://neutrinohub.net/de/)
 
 **Apps mit einem Klick bereitstellen, überall nutzen**
 
@@ -18,7 +18,7 @@ Editoren, Git-Repositorys, Notizen, Container, AI-Programmierwerkzeuge und lokal
 [![Version](https://img.shields.io/github/v/release/iffiX/neutrino?label=Version&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![Downloads](https://img.shields.io/github/downloads/iffiX/neutrino/total?label=Downloads&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![Festlandchina-Version](https://img.shields.io/badge/Festlandchina--Version-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
-[![Systeme](https://img.shields.io/badge/Systeme-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/en/reference/platforms)
+[![Systeme](https://img.shields.io/badge/Systeme-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/de/reference/platforms)
 
 [![LINUX DO](https://img.shields.io/badge/LINUX%20DO-Diskussion-0a0e14?labelColor=0a0e14&color=ffb003&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgdmlld0JveD0iMCAwIDEyMCAxMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI%2BPGNsaXBQYXRoIGlkPSJhIj48Y2lyY2xlIGN4PSI2MCIgY3k9IjYwIiByPSI0NyIvPjwvY2xpcFBhdGg%2BPGNpcmNsZSBmaWxsPSIjZjBmMGYwIiBjeD0iNjAiIGN5PSI2MCIgcj0iNTAiLz48cmVjdCBmaWxsPSIjMWMxYzFlIiBjbGlwLXBhdGg9InVybCgjYSkiIHg9IjEwIiB5PSIxMCIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIzMCIvPjxyZWN0IGZpbGw9IiNmMGYwZjAiIGNsaXAtcGF0aD0idXJsKCNhKSIgeD0iMTAiIHk9IjQwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjQwIi8%2BPHJlY3QgZmlsbD0iI2ZmYjAwMyIgY2xpcC1wYXRoPSJ1cmwoI2EpIiB4PSIxMCIgeT0iODAiIHdpZHRoPSIxMDAiIGhlaWdodD0iMzAiLz48L3N2Zz4%3D)](https://linux.do/t/topic/3433251) <!-- scan: allow -->
 [![V2EX](https://img.shields.io/badge/V2EX-Diskussion-0a0e14?labelColor=0a0e14&color=e5e7eb&logo=v2ex&logoColor=white)](https://www.v2ex.com/t/1267742)
@@ -31,7 +31,7 @@ Editoren, Git-Repositorys, Notizen, Container, AI-Programmierwerkzeuge und lokal
 [![Tests](https://img.shields.io/endpoint?url=https://neutrinohub.net/badges/tests.json&labelColor=0a0e14)](https://github.com/iffiX/neutrino/actions/workflows/ci.yml)
 [![Code size](https://img.shields.io/github/languages/code-size/iffiX/neutrino?label=code&labelColor=0a0e14&color=a78bfa)](https://github.com/iffiX/neutrino)
 
-**[Live-Demo](https://neutrinohub.net/demo/)** · **[Installation und Doku](https://neutrinohub.net/en/)** · [Herunterladen](https://github.com/iffiX/neutrino/releases/latest)
+**[Live-Demo](https://neutrinohub.net/demo/)** · **[Installation und Doku](https://neutrinohub.net/de/)** · [Herunterladen](https://github.com/iffiX/neutrino/releases/latest)
 
 <img src="../images/web/readme_hero.webp" width="100%" alt="Die Übersicht des Panels auf einem Laptop und die App-Liste auf einem Smartphone" />
 
@@ -77,29 +77,29 @@ AI-Werkzeuge ändern sich schnell, brauchen viel Einrichtung, und manche install
 
 | Zweck | Apps |
 | --- | --- |
-| AI-Agenten | [Claude Code](https://neutrinohub.net/en/deploy/claude_code), [Codex](https://neutrinohub.net/en/deploy/codex), [OpenCode](https://neutrinohub.net/en/deploy/opencode), [DeepSeek Harness](https://neutrinohub.net/en/deploy/dsh), [CodeBuddy Code](https://neutrinohub.net/en/deploy/codebuddy_code), [Kimi Code](https://neutrinohub.net/en/deploy/kimi_code), [Grok Build](https://neutrinohub.net/en/deploy/grok_build), [MiniMax Code](https://neutrinohub.net/en/deploy/minimax_code), [Qoder CLI](https://neutrinohub.net/en/deploy/qoder_cli), [Copilot CLI](https://neutrinohub.net/en/deploy/copilot_cli), [Gemini CLI](https://neutrinohub.net/en/deploy/gemini_cli), [pi](https://neutrinohub.net/en/deploy/pi), [Antigravity CLI](https://neutrinohub.net/en/deploy/agy) |
-| AI-Harnesses | [CloudCLI](https://neutrinohub.net/en/deploy/cloudcli), [Codeg](https://neutrinohub.net/en/deploy/codeg) |
-| AI-Assistenten | [Hermes WebUI](https://neutrinohub.net/en/deploy/hermes_webui) |
-| AI-Chatbots | [AstrBot](https://neutrinohub.net/en/deploy/astrbot) |
-| Lokale AI-Modelle | [Ollama](https://neutrinohub.net/en/deploy/ollama) |
-| AI-Bilder und -Videos | [ComfyUI](https://neutrinohub.net/en/deploy/comfyui) |
-| AI-Editoren | [VS Code](https://neutrinohub.net/en/deploy/vscode), [code-server](https://neutrinohub.net/en/deploy/code_server) |
-| AI für wissenschaftliche Arbeiten | [Ayakaleaf](https://neutrinohub.net/en/deploy/ayakaleaf) |
-| AI-Notizen | [SiYuan](https://neutrinohub.net/en/deploy/siyuan) |
-| Code hosten | [Gitea](https://neutrinohub.net/en/deploy/gitea) |
-| Systemzugriff | [Remotedesktop](https://neutrinohub.net/en/deploy/remote_desktop), [Dateifreigabe](https://neutrinohub.net/en/deploy/file_share), [Terminal](https://neutrinohub.net/en/deploy/terminal), [SSH](https://neutrinohub.net/en/deploy/ssh) |
-| Container betreiben | [Container](https://neutrinohub.net/en/deploy/containers) |
+| AI-Agenten | [Claude Code](https://neutrinohub.net/de/deploy/claude_code), [Codex](https://neutrinohub.net/de/deploy/codex), [OpenCode](https://neutrinohub.net/de/deploy/opencode), [DeepSeek Harness](https://neutrinohub.net/de/deploy/dsh), [CodeBuddy Code](https://neutrinohub.net/de/deploy/codebuddy_code), [Kimi Code](https://neutrinohub.net/de/deploy/kimi_code), [Grok Build](https://neutrinohub.net/de/deploy/grok_build), [MiniMax Code](https://neutrinohub.net/de/deploy/minimax_code), [Qoder CLI](https://neutrinohub.net/de/deploy/qoder_cli), [Copilot CLI](https://neutrinohub.net/de/deploy/copilot_cli), [Gemini CLI](https://neutrinohub.net/de/deploy/gemini_cli), [pi](https://neutrinohub.net/de/deploy/pi), [Antigravity CLI](https://neutrinohub.net/de/deploy/agy) |
+| AI-Harnesses | [CloudCLI](https://neutrinohub.net/de/deploy/cloudcli), [Codeg](https://neutrinohub.net/de/deploy/codeg) |
+| AI-Assistenten | [Hermes WebUI](https://neutrinohub.net/de/deploy/hermes_webui) |
+| AI-Chatbots | [AstrBot](https://neutrinohub.net/de/deploy/astrbot) |
+| Lokale AI-Modelle | [Ollama](https://neutrinohub.net/de/deploy/ollama) |
+| AI-Bilder und -Videos | [ComfyUI](https://neutrinohub.net/de/deploy/comfyui) |
+| AI-Editoren | [VS Code](https://neutrinohub.net/de/deploy/vscode), [VSCodium](https://neutrinohub.net/de/deploy/vs_codium), [Grok Build Desktop](https://neutrinohub.net/de/deploy/grok_build_desktop), [ZCode](https://neutrinohub.net/de/deploy/zcode), [OpenIDEA](https://neutrinohub.net/de/deploy/openidea) |
+| AI für wissenschaftliche Arbeiten | [Ayakaleaf](https://neutrinohub.net/de/deploy/ayakaleaf) |
+| AI-Notizen | [SiYuan](https://neutrinohub.net/de/deploy/siyuan) |
+| Code hosten | [Gitea](https://neutrinohub.net/de/deploy/gitea) |
+| Systemzugriff | [Remotedesktop](https://neutrinohub.net/de/deploy/remote_desktop), [Dateifreigabe](https://neutrinohub.net/de/deploy/file_share), [Terminal](https://neutrinohub.net/de/deploy/terminal), [SSH](https://neutrinohub.net/de/deploy/ssh) |
+| Container betreiben | [Container](https://neutrinohub.net/de/deploy/containers) |
 
 Was nicht in der Liste steht, funktioniert auch: Deklarieren Sie einen Dienst selbst oder betreiben Sie ihn in einem Container, und seine Ports werden automatisch zu Apps.
 
 ## Erweiterte Funktionen
 
-- **[AI-Gateway](https://neutrinohub.net/en/hub/ai_gateway)**: Richten Sie einen AI-Anbieter einmal auf dem Hub ein, und Claude Code und Codex auf jedem Rechner können ihn nutzen.
-- **[Wake-on-LAN](https://neutrinohub.net/en/hub/agents#wake)**: Wecken Sie einen ausgeschalteten Rechner im LAN mit einem Klick im Panel.
-- **[Verwaltung mehrerer Rechner](https://neutrinohub.net/en/hub/agents)**: Fügen Sie Ihre Rechner zu Hause und im Labor hinzu und sehen Sie CPU, Arbeitsspeicher, Grafikkarte und Temperatur auf einen Blick.
-- **[Client-Berechtigungen](https://neutrinohub.net/en/hub/clients#permission-kinds)**: Schalten Sie Apps, Terminals, Dateien und Remotedesktop für jeden Client einzeln ein und aus, bis hinunter zu einzelnen Apps.
-- **[Zugangsdaten-Tresor](https://neutrinohub.net/en/hub/what_it_holds#stored-data)**: Der Hub erzeugt und verwahrt die Passwörter für Dateifreigabe und Remotedesktop sowie die SSH-Schlüssel.
-- **[Ausführung aus der Ferne](https://neutrinohub.net/en/access/terminal#run-one-command)**: `nclient terminal exec` führt Befehle auf einem anderen Rechner aus, für Skripte ebenso wie für AI-Agenten.
+- **[AI-Gateway](https://neutrinohub.net/de/hub/ai_gateway)**: Richten Sie einen AI-Anbieter einmal auf dem Hub ein, und Claude Code und Codex auf jedem Rechner können ihn nutzen.
+- **[Wake-on-LAN](https://neutrinohub.net/de/hub/agents#aufwecken)**: Wecken Sie einen ausgeschalteten Rechner im LAN mit einem Klick im Panel.
+- **[Verwaltung mehrerer Rechner](https://neutrinohub.net/de/hub/agents)**: Fügen Sie Ihre Rechner zu Hause und im Labor hinzu und sehen Sie CPU, Arbeitsspeicher, Grafikkarte und Temperatur auf einen Blick.
+- **[Client-Berechtigungen](https://neutrinohub.net/de/hub/clients#arten-von-berechtigungen)**: Schalten Sie Apps, Terminals, Dateien und Remotedesktop für jeden Client einzeln ein und aus, bis hinunter zu einzelnen Apps.
+- **[Zugangsdaten-Tresor](https://neutrinohub.net/de/hub/what_it_holds#gespeicherte-daten)**: Der Hub erzeugt und verwahrt die Passwörter für Dateifreigabe und Remotedesktop sowie die SSH-Schlüssel.
+- **[Ausführung aus der Ferne](https://neutrinohub.net/de/access/terminal#einen-befehl-ausfuhren)**: `nclient terminal exec` führt Befehle auf einem anderen Rechner aus, für Skripte ebenso wie für AI-Agenten.
 
 ## Warum Neutrino Hub
 
@@ -121,7 +121,7 @@ Was nicht in der Liste steht, funktioniert auch: Deklarieren Sie einen Dienst se
 | Weltweiter Zugriff | ✅ Kostenlos | ❌ Port öffnen | ❌ Port öffnen | ❌ $19.8/Monat |
 | Bezahlstufe | ✅ Keine | ❌ Ja | ❌ Ja | ❌ Ja |
 
-Preise und Grenzen stammen von den Seiten der jeweiligen Anbieter am 2026-10-30. Für Dienste Dritter gelten deren eigene Regeln zu Bandbreite und Konten. [Vollständiger Vergleich](https://neutrinohub.net/en/compare)
+Preise und Grenzen stammen von den Seiten der jeweiligen Anbieter am 2026-10-30. Für Dienste Dritter gelten deren eigene Regeln zu Bandbreite und Konten. [Vollständiger Vergleich](https://neutrinohub.net/de/compare)
 
 ## Installation
 
@@ -133,7 +133,7 @@ Installieren Sie den Hub auf einem Rechner und die App auf dem Smartphone, dann 
 
    <img src="../images/web/search_hub.svg" width="100%" alt="Neutrino Hub suchen und öffnen" />
 
-1. Installieren Sie den Client auf dem Smartphone oder einem anderen Rechner. Ein iPhone braucht eine [eigene Signatur](https://neutrinohub.net/en/access/ios).
+1. Installieren Sie den Client auf dem Smartphone oder einem anderen Rechner. Ein iPhone braucht eine [eigene Signatur](https://neutrinohub.net/de/access/ios).
 
    [![Herunterladen: Windows, macOS, Linux, Android, iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-Herunterladen-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
@@ -201,7 +201,7 @@ nhub setup
 
 </details>
 
-Wie Sie einen weiteren Rechner hinzufügen, steht unter [Agents](https://neutrinohub.net/en/hub/agents); Upgrade und Deinstallation stehen unter [Upgrade von 0.5](https://neutrinohub.net/en/hub/upgrade) und [Deinstallieren](https://neutrinohub.net/en/hub/uninstall).
+Wie Sie einen weiteren Rechner hinzufügen, steht unter [Agents](https://neutrinohub.net/de/hub/agents); Upgrade und Deinstallation stehen unter [Upgrade von 0.5](https://neutrinohub.net/de/hub/upgrade) und [Deinstallieren](https://neutrinohub.net/de/hub/uninstall).
 
 ## Blog-Anleitungen
 
@@ -226,7 +226,7 @@ Der eingebaute Fernzugriff von Claude deckt nur Claude ab. Neutrino Hub installi
 <details>
 <summary><b>Wie nutze ich das AI-Gateway, und was brauche ich dafür</b></summary>
 
-Fügen Sie einen API-Schlüssel oder ein Abo-Konto einmal auf dem Hub hinzu, und die AI-Werkzeuge auf jedem Rechner nutzen es. Die lokalen Ollama-Modelle auf Ihren eigenen Rechnern funktionieren ebenfalls. Siehe [AI-Gateway](https://neutrinohub.net/en/hub/ai_gateway).
+Fügen Sie einen API-Schlüssel oder ein Abo-Konto einmal auf dem Hub hinzu, und die AI-Werkzeuge auf jedem Rechner nutzen es. Die lokalen Ollama-Modelle auf Ihren eigenen Rechnern funktionieren ebenfalls. Siehe [AI-Gateway](https://neutrinohub.net/de/hub/ai_gateway).
 
 </details>
 
@@ -254,13 +254,13 @@ Sie verwalten Websites und Datenbanken auf Linux-Servern. Neutrino Hub verwaltet
 <details>
 <summary><b>Ist es sicher, und muss ich mich registrieren</b></summary>
 
-Sie müssen sich nicht registrieren. Beitrittslinks erzeugen Sie im Panel, und nur Personen, die Sie zulassen, kommen hinein. Jede Verbindung läuft über einen geschützten Port des Hubs, und zwischen Gerät und Hub ist alles durchgehend verschlüsselt. Siehe [Sicherheitsmodell](https://neutrinohub.net/en/share/security).
+Sie müssen sich nicht registrieren. Beitrittslinks erzeugen Sie im Panel, und nur Personen, die Sie zulassen, kommen hinein. Jede Verbindung läuft über einen geschützten Port des Hubs, und zwischen Gerät und Hub ist alles durchgehend verschlüsselt. Siehe [Sicherheitsmodell](https://neutrinohub.net/de/share/security).
 
 </details>
 
 ## Doku und Community
 
-- [Doku](https://neutrinohub.net/en/), für den Einstieg der [Schnellstart](https://neutrinohub.net/en/quick-start)
+- [Doku](https://neutrinohub.net/de/), für den Einstieg der [Schnellstart](https://neutrinohub.net/de/quick-start)
 - [Beitrag auf LINUX DO](https://linux.do/t/topic/3433251), [Beitrag auf V2EX](https://www.v2ex.com/t/1267742), [Beitrag auf NodeSeek](https://www.nodeseek.com/post-1157807-1)
 - Pull Requests, Ergänzungen der Doku und Tutorials sind willkommen
 

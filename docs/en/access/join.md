@@ -64,6 +64,8 @@ After the dialog closes, the **Clients** section gains a row showing **Waiting t
 
 On the command line, you can instead run `nclient hub join '<link>'` with the copied link in place of `<link>`. The terminal shows `joined` and the hub address.
 
+A join link starts with `neutrino://enroll/`. On a computer or an Android phone, open such a link in a browser, a chat app or a QR reader. The client opens with the link already in its join input, and you select **Join**. The client never joins by itself. An iPhone does not open these links, so paste the link there.
+
 Back in the panel, select **Done** in the dialog. The device's row shows its host name, system and version, with the status **online**.
 
 ![Online row in the Clients section](/guide/en/access_join_05_joined.webp)

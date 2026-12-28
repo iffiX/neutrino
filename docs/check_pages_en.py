@@ -18,7 +18,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent / "en"
 SKIP = {"index.md", "app.md"}
-EXPECTED_PAGES = 78
+EXPECTED_PAGES = 81
 
 VALUE_MIN, VALUE_MAX = 6, 45
 # The search description: its subject, its longest length, and words it never holds.
@@ -55,9 +55,10 @@ LABEL_MAX = 20
 APP_PAGES = {
     f"deploy/{name}.md"
     for name in (
-        "cloudcli codeg hermes_webui vscode code_server terminal ssh gitea "
+        "cloudcli codeg hermes_webui vscode terminal ssh gitea "
         "ayakaleaf siyuan remote_desktop file_share containers claude_code codex opencode ollama astrbot comfyui dsh "
-        "codebuddy_code kimi_code grok_build minimax_code qoder_cli copilot_cli gemini_cli pi agy"
+        "codebuddy_code kimi_code grok_build minimax_code qoder_cli copilot_cli gemini_cli pi agy "
+        "vs_codium grok_build_desktop openidea zcode"
     ).split()
 }
 APP_HEADINGS = ["Supported systems", "Install", "Use", "Share", "Risks and limits", "Settings", "Uninstall"]

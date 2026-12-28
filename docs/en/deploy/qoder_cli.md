@@ -81,7 +81,7 @@ SSH connections through Neutrino work the same way, such as `nclient ssh` and Re
 
 ## Share
 
-Qoder CLI has no web page, so [App share](/en/share/web_share) cannot generate a link for it. To let a visitor use it in a browser, share [code-server](/en/deploy/code_server), which holds a terminal of this account.
+Qoder CLI has no web page, so [App share](/en/share/web_share) cannot generate a link for it. To let a visitor use it in a browser, share [VSCodium](/en/deploy/vs_codium), which holds a terminal of this account.
 
 ## Risks and limits
 

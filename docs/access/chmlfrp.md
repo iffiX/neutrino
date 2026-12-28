@@ -76,11 +76,11 @@ ChmlFrp 是第三方 frp 节点服务。frp 是开源的端口转发程序，Chm
 
 1. 回到面板，在 **隧道** 一节按 **刷新**。列表只显示类型是 TCP、**内网端口** 是连接端口的隧道，每行显示隧道名、节点、**地区** 和 **延迟**。
 
-   ![面板的隧道一节，家里的电脑这一行标红](/guide/zh/access_chmlfrp_20_tunnels.webp)
+   ![面板的隧道一节，你建好的隧道这一行标红](/guide/zh/access_chmlfrp_20_tunnels.webp)
 
 1. 选中这条隧道，再按 **应用隧道**。
 
-   ![选中了家里的电脑，应用隧道按钮标红](/guide/zh/access_chmlfrp_21_apply.webp)
+   ![选中了你建好的隧道，应用隧道按钮标红](/guide/zh/access_chmlfrp_21_apply.webp)
 
 1. 等待状态变成 **已连上**，一分钟内会有结果。
 

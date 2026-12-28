@@ -57,7 +57,7 @@ description: "微子中枢在设置页备份和恢复配置、一键更新、修
 
 如果这里显示新的大版本，就不能在这里安装，你要按[从 0.5 升级](/hub/upgrade)手动升级。
 
-你也可以用命令行更新。运行 `sudo nhub update`，命令先显示 `[y/N]`，加上 `--yes` 就不显示。如果你自行下载了安装包，运行 `sudo nhub update --package <文件>`。
+你也可以用命令行更新。运行 `sudo nhub update`，命令先显示 `[y/N]`，加上 `--yes` 就不显示。如果你自行下载了安装包，运行 `sudo nhub update --package <file>`。
 
 ## 修改面板密码
 
@@ -92,7 +92,7 @@ description: "微子中枢在设置页备份和恢复配置、一键更新、修
 
 ![中枢名称一节，应用名称按钮标红](/guide/zh/hub_settings_07_name.webp)
 
-修改 **语言** 和 **外观** 后，按各自的应用按钮，所有页面都会更新。
+修改 **语言** 和 **外观** 后，按各自的应用按钮，所有页面都会更新。**语言** 有八种：English、简体中文、繁體中文、日本語、한국어、Türkçe、Русский 和 Deutsch，某种语言缺的文字显示英文。
 
 ![语言一节](/guide/zh/hub_settings_14_language.webp "语言")
 ![外观一节](/guide/zh/hub_settings_15_theme.webp "外观")

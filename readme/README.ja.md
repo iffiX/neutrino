@@ -4,7 +4,7 @@
 
 # Neutrinoハブ
 
-[neutrinohub.net](https://neutrinohub.net/en/)
+[neutrinohub.net](https://neutrinohub.net/ja/)
 
 **アプリをワンクリックでデプロイ、どこでも使える**
 
@@ -18,7 +18,7 @@
 [![バージョン](https://img.shields.io/github/v/release/iffiX/neutrino?label=%E3%83%90%E3%83%BC%E3%82%B8%E3%83%A7%E3%83%B3&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![ダウンロード](https://img.shields.io/github/downloads/iffiX/neutrino/total?label=%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![中国本土版](https://img.shields.io/badge/%E4%B8%AD%E5%9B%BD%E6%9C%AC%E5%9C%9F%E7%89%88-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
-[![対応OS](https://img.shields.io/badge/%E5%AF%BE%E5%BF%9COS-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/en/reference/platforms)
+[![対応OS](https://img.shields.io/badge/%E5%AF%BE%E5%BF%9COS-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/ja/reference/platforms)
 
 [![LINUX DO](https://img.shields.io/badge/LINUX%20DO-%E3%83%87%E3%82%A3%E3%82%B9%E3%82%AB%E3%83%83%E3%82%B7%E3%83%A7%E3%83%B3-0a0e14?labelColor=0a0e14&color=ffb003&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgdmlld0JveD0iMCAwIDEyMCAxMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI%2BPGNsaXBQYXRoIGlkPSJhIj48Y2lyY2xlIGN4PSI2MCIgY3k9IjYwIiByPSI0NyIvPjwvY2xpcFBhdGg%2BPGNpcmNsZSBmaWxsPSIjZjBmMGYwIiBjeD0iNjAiIGN5PSI2MCIgcj0iNTAiLz48cmVjdCBmaWxsPSIjMWMxYzFlIiBjbGlwLXBhdGg9InVybCgjYSkiIHg9IjEwIiB5PSIxMCIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIzMCIvPjxyZWN0IGZpbGw9IiNmMGYwZjAiIGNsaXAtcGF0aD0idXJsKCNhKSIgeD0iMTAiIHk9IjQwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjQwIi8%2BPHJlY3QgZmlsbD0iI2ZmYjAwMyIgY2xpcC1wYXRoPSJ1cmwoI2EpIiB4PSIxMCIgeT0iODAiIHdpZHRoPSIxMDAiIGhlaWdodD0iMzAiLz48L3N2Zz4%3D)](https://linux.do/t/topic/3433251) <!-- scan: allow -->
 [![V2EX](https://img.shields.io/badge/V2EX-%E3%83%87%E3%82%A3%E3%82%B9%E3%82%AB%E3%83%83%E3%82%B7%E3%83%A7%E3%83%B3-0a0e14?labelColor=0a0e14&color=e5e7eb&logo=v2ex&logoColor=white)](https://www.v2ex.com/t/1267742)
@@ -31,7 +31,7 @@
 [![Tests](https://img.shields.io/endpoint?url=https://neutrinohub.net/badges/tests.json&labelColor=0a0e14)](https://github.com/iffiX/neutrino/actions/workflows/ci.yml)
 [![Code size](https://img.shields.io/github/languages/code-size/iffiX/neutrino?label=code&labelColor=0a0e14&color=a78bfa)](https://github.com/iffiX/neutrino)
 
-**[オンラインデモ](https://neutrinohub.net/demo/)** · **[インストールとドキュメント](https://neutrinohub.net/en/)** · [ダウンロード](https://github.com/iffiX/neutrino/releases/latest)
+**[オンラインデモ](https://neutrinohub.net/demo/)** · **[インストールとドキュメント](https://neutrinohub.net/ja/)** · [ダウンロード](https://github.com/iffiX/neutrino/releases/latest)
 
 <img src="../images/web/readme_hero.webp" width="100%" alt="ノートPCに表示したパネルのダッシュボードと、スマホのアプリ一覧" />
 
@@ -77,29 +77,29 @@ AIツールは更新が速く設定が多いうえ、既定のソースからの
 
 | 用途 | アプリ |
 | --- | --- |
-| AIエージェント | [Claude Code](https://neutrinohub.net/en/deploy/claude_code)、[Codex](https://neutrinohub.net/en/deploy/codex)、[OpenCode](https://neutrinohub.net/en/deploy/opencode)、[DeepSeek Harness](https://neutrinohub.net/en/deploy/dsh)、[CodeBuddy Code](https://neutrinohub.net/en/deploy/codebuddy_code)、[Kimi Code](https://neutrinohub.net/en/deploy/kimi_code)、[Grok Build](https://neutrinohub.net/en/deploy/grok_build)、[MiniMax Code](https://neutrinohub.net/en/deploy/minimax_code)、[Qoder CLI](https://neutrinohub.net/en/deploy/qoder_cli)、[Copilot CLI](https://neutrinohub.net/en/deploy/copilot_cli)、[Gemini CLI](https://neutrinohub.net/en/deploy/gemini_cli)、[pi](https://neutrinohub.net/en/deploy/pi)、[Antigravity CLI](https://neutrinohub.net/en/deploy/agy) |
-| AIハーネス | [CloudCLI](https://neutrinohub.net/en/deploy/cloudcli)、[Codeg](https://neutrinohub.net/en/deploy/codeg) |
-| AIアシスタント | [Hermes WebUI](https://neutrinohub.net/en/deploy/hermes_webui) |
-| AIチャットボット | [AstrBot](https://neutrinohub.net/en/deploy/astrbot) |
-| AIローカルモデル | [Ollama](https://neutrinohub.net/en/deploy/ollama) |
-| AI画像・動画生成 | [ComfyUI](https://neutrinohub.net/en/deploy/comfyui) |
-| AIエディター | [VS Code](https://neutrinohub.net/en/deploy/vscode)、[code-server](https://neutrinohub.net/en/deploy/code_server) |
-| AI論文執筆 | [Ayakaleaf](https://neutrinohub.net/en/deploy/ayakaleaf) |
-| AIノート | [SiYuan](https://neutrinohub.net/en/deploy/siyuan) |
-| コードの置き場所 | [Gitea](https://neutrinohub.net/en/deploy/gitea) |
-| システムアクセス | [リモートデスクトップ](https://neutrinohub.net/en/deploy/remote_desktop)、[ファイル共有](https://neutrinohub.net/en/deploy/file_share)、[ターミナル](https://neutrinohub.net/en/deploy/terminal)、[SSH](https://neutrinohub.net/en/deploy/ssh) |
-| コンテナの実行 | [コンテナ](https://neutrinohub.net/en/deploy/containers) |
+| AIエージェント | [Claude Code](https://neutrinohub.net/ja/deploy/claude_code)、[Codex](https://neutrinohub.net/ja/deploy/codex)、[OpenCode](https://neutrinohub.net/ja/deploy/opencode)、[DeepSeek Harness](https://neutrinohub.net/ja/deploy/dsh)、[CodeBuddy Code](https://neutrinohub.net/ja/deploy/codebuddy_code)、[Kimi Code](https://neutrinohub.net/ja/deploy/kimi_code)、[Grok Build](https://neutrinohub.net/ja/deploy/grok_build)、[MiniMax Code](https://neutrinohub.net/ja/deploy/minimax_code)、[Qoder CLI](https://neutrinohub.net/ja/deploy/qoder_cli)、[Copilot CLI](https://neutrinohub.net/ja/deploy/copilot_cli)、[Gemini CLI](https://neutrinohub.net/ja/deploy/gemini_cli)、[pi](https://neutrinohub.net/ja/deploy/pi)、[Antigravity CLI](https://neutrinohub.net/ja/deploy/agy) |
+| AIハーネス | [CloudCLI](https://neutrinohub.net/ja/deploy/cloudcli)、[Codeg](https://neutrinohub.net/ja/deploy/codeg) |
+| AIアシスタント | [Hermes WebUI](https://neutrinohub.net/ja/deploy/hermes_webui) |
+| AIチャットボット | [AstrBot](https://neutrinohub.net/ja/deploy/astrbot) |
+| AIローカルモデル | [Ollama](https://neutrinohub.net/ja/deploy/ollama) |
+| AI画像・動画生成 | [ComfyUI](https://neutrinohub.net/ja/deploy/comfyui) |
+| AIエディター | [VS Code](https://neutrinohub.net/ja/deploy/vscode)、[VSCodium](https://neutrinohub.net/ja/deploy/vs_codium)、[Grok Build デスクトップ版](https://neutrinohub.net/ja/deploy/grok_build_desktop)、[ZCode](https://neutrinohub.net/ja/deploy/zcode)、[OpenIDEA](https://neutrinohub.net/ja/deploy/openidea) |
+| AI論文執筆 | [Ayakaleaf](https://neutrinohub.net/ja/deploy/ayakaleaf) |
+| AIノート | [SiYuan](https://neutrinohub.net/ja/deploy/siyuan) |
+| コードの置き場所 | [Gitea](https://neutrinohub.net/ja/deploy/gitea) |
+| システムアクセス | [リモートデスクトップ](https://neutrinohub.net/ja/deploy/remote_desktop)、[ファイル共有](https://neutrinohub.net/ja/deploy/file_share)、[ターミナル](https://neutrinohub.net/ja/deploy/terminal)、[SSH](https://neutrinohub.net/ja/deploy/ssh) |
+| コンテナの実行 | [コンテナ](https://neutrinohub.net/ja/deploy/containers) |
 
 一覧にないものも使えます。サービスを自分で宣言するかコンテナで動かせば、ポートが自動でアプリになります。
 
 ## 高度な機能
 
-- **[AIゲートウェイ](https://neutrinohub.net/en/hub/ai_gateway)**：AIプロバイダーをハブで一度設定すれば、どのコンピューターのClaude CodeやCodexでも使えます。
-- **[リモート起動](https://neutrinohub.net/en/hub/agents#wake)**：LAN内で電源の切れたコンピューターを、パネルからワンクリックで起動します。
-- **[複数マシンの管理](https://neutrinohub.net/en/hub/agents)**：自宅や研究室の複数のコンピューターを追加し、CPU、メモリー、GPU、温度をひと目で確認できます。
-- **[クライアントの権限](https://neutrinohub.net/en/hub/clients#permission-kinds)**：クライアントごとに、アプリ、ターミナル、ファイル、リモートデスクトップをオン・オフでき、アプリ単位まで細かく分けられます。
-- **[認証情報ボールト](https://neutrinohub.net/en/hub/what_it_holds#stored-data)**：ファイル共有とリモートデスクトップのパスワード、SSH鍵は、ハブが生成して保管します。
-- **[リモート実行](https://neutrinohub.net/en/access/terminal#run-one-command)**：`nclient terminal exec`で別のコンピューターのコマンドを実行でき、スクリプトからもAIエージェントからも使えます。
+- **[AIゲートウェイ](https://neutrinohub.net/ja/hub/ai_gateway)**：AIプロバイダーをハブで一度設定すれば、どのコンピューターのClaude CodeやCodexでも使えます。
+- **[リモート起動](https://neutrinohub.net/ja/hub/agents#起動)**：LAN内で電源の切れたコンピューターを、パネルからワンクリックで起動します。
+- **[複数マシンの管理](https://neutrinohub.net/ja/hub/agents)**：自宅や研究室の複数のコンピューターを追加し、CPU、メモリー、GPU、温度をひと目で確認できます。
+- **[クライアントの権限](https://neutrinohub.net/ja/hub/clients#権限の種類)**：クライアントごとに、アプリ、ターミナル、ファイル、リモートデスクトップをオン・オフでき、アプリ単位まで細かく分けられます。
+- **[認証情報ボールト](https://neutrinohub.net/ja/hub/what_it_holds#保存するデータ)**：ファイル共有とリモートデスクトップのパスワード、SSH鍵は、ハブが生成して保管します。
+- **[リモート実行](https://neutrinohub.net/ja/access/terminal#そのほかのオプションを使う)**：`nclient terminal exec`で別のコンピューターのコマンドを実行でき、スクリプトからもAIエージェントからも使えます。
 
 ## 選ばれる理由
 
@@ -121,7 +121,7 @@ AIツールは更新が速く設定が多いうえ、既定のソースからの
 | 世界中からの接続 | ✅ 無料 | ❌ 自分でポート開放 | ❌ 自分でポート開放 | ❌ $19.8/月 |
 | 有料プラン | ✅ なし | ❌ あり | ❌ あり | ❌ あり |
 
-価格と制限は2026-10-30時点の各社のページによります。サードパーティーのサービスは、それぞれの帯域幅とアカウントの規定に従います。[詳しい比較](https://neutrinohub.net/en/compare)
+価格と制限は2026-10-30時点の各社のページによります。サードパーティーのサービスは、それぞれの帯域幅とアカウントの規定に従います。[詳しい比較](https://neutrinohub.net/ja/compare)
 
 ## インストール
 
@@ -133,7 +133,7 @@ AIツールは更新が速く設定が多いうえ、既定のソースからの
 
    <img src="../images/web/search_hub.svg" width="100%" alt="Neutrino Hubを検索して開く" />
 
-1. スマホか別のコンピューターにクライアントをインストールします。iPhoneでは[自分で署名](https://neutrinohub.net/en/access/ios)する必要があります。
+1. スマホか別のコンピューターにクライアントをインストールします。iPhoneでは[自分で署名](https://neutrinohub.net/ja/access/ios)する必要があります。
 
    [![ダウンロード：Windows、macOS、Linux、Android、iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-%E3%83%80%E3%82%A6%E3%83%B3%E3%83%AD%E3%83%BC%E3%83%89-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
@@ -201,7 +201,7 @@ nhub setup
 
 </details>
 
-別のコンピューターを追加するには[エージェント](https://neutrinohub.net/en/hub/agents)を、アップグレードとアンインストールは[0.5からのアップグレード](https://neutrinohub.net/en/hub/upgrade)と[アンインストール](https://neutrinohub.net/en/hub/uninstall)を見てください。
+別のコンピューターを追加するには[エージェント](https://neutrinohub.net/ja/hub/agents)を、アップグレードとアンインストールは[0.5からのアップグレード](https://neutrinohub.net/ja/hub/upgrade)と[アンインストール](https://neutrinohub.net/ja/hub/uninstall)を見てください。
 
 ## ブログガイド
 
@@ -226,7 +226,7 @@ Claude内蔵のリモート機能が扱うのはClaudeだけです。Neutrinoハ
 <details>
 <summary><b>AIゲートウェイの使い方と、必要なもの</b></summary>
 
-APIキーかサブスクリプションのアカウントをハブで一度追加すれば、どのコンピューターのAIツールでも使えます。自分のコンピューターにあるOllamaのローカルモデルも使えます。詳しくは[AIゲートウェイ](https://neutrinohub.net/en/hub/ai_gateway)を見てください。
+APIキーかサブスクリプションのアカウントをハブで一度追加すれば、どのコンピューターのAIツールでも使えます。自分のコンピューターにあるOllamaのローカルモデルも使えます。詳しくは[AIゲートウェイ](https://neutrinohub.net/ja/hub/ai_gateway)を見てください。
 
 </details>
 
@@ -254,13 +254,13 @@ APIキーかサブスクリプションのアカウントをハブで一度追�
 <details>
 <summary><b>安全か、登録は必要か</b></summary>
 
-登録は不要です。参加リンクはあなたがパネルで作り、あなたが許可した人だけがアクセスできます。すべての接続はハブの保護された1つのポートを通り、デバイスとハブの間は最初から最後まで暗号化されます。詳しくは[セキュリティモデル](https://neutrinohub.net/en/share/security)を見てください。
+登録は不要です。参加リンクはあなたがパネルで作り、あなたが許可した人だけがアクセスできます。すべての接続はハブの保護された1つのポートを通り、デバイスとハブの間は最初から最後まで暗号化されます。詳しくは[セキュリティモデル](https://neutrinohub.net/ja/share/security)を見てください。
 
 </details>
 
 ## ドキュメントとコミュニティ
 
-- [ドキュメント](https://neutrinohub.net/en/)。初めての方は[クイックスタート](https://neutrinohub.net/en/quick-start)から
+- [ドキュメント](https://neutrinohub.net/ja/)。初めての方は[クイックスタート](https://neutrinohub.net/ja/quick-start)から
 - [LINUX DOの投稿](https://linux.do/t/topic/3433251)、[V2EXの投稿](https://www.v2ex.com/t/1267742)、[NodeSeekの投稿](https://www.nodeseek.com/post-1157807-1)
 - PR、ドキュメントの追加、チュートリアルの執筆を歓迎します
 

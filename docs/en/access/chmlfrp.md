@@ -76,11 +76,11 @@ When the login stops working, the panel shows **The login has expired. The tunne
 
 1. Back in the panel, select **Refresh** in the **Tunnels** section. The list shows only TCP tunnels whose **内网端口** (Local port) is the connection port, and each row shows the tunnel name, the node, **Region** and **Latency**.
 
-   ![Tunnels section in the panel with the Home computer row marked in red](/guide/en/access_chmlfrp_20_tunnels.webp)
+   ![Tunnels section in the panel with your new tunnel's row marked in red](/guide/en/access_chmlfrp_20_tunnels.webp)
 
 1. Select the tunnel, then select **Apply tunnel**.
 
-   ![Home computer selected, Apply tunnel button marked in red](/guide/en/access_chmlfrp_21_apply.webp)
+   ![Your new tunnel selected, Apply tunnel button marked in red](/guide/en/access_chmlfrp_21_apply.webp)
 
 1. Wait for the status to show **Connected**; the result appears within a minute.
 

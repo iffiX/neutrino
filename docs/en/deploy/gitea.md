@@ -111,7 +111,7 @@ Apart from the administrator, the following settings can stay at their defaults:
 | **Reset password**                       | **Administrator**     | Resets the administrator's password                            |
 | **Update**, **Install another version…** | Under the tab's state | Change the version; the steps follow this table                |
 
-To change the version, first read the version line on the tab, for example `Installed 28.3.0`. When the publisher has a newer version, the line also shows `· newest` and that version. Then follow these steps:
+To change the version, first read the version line on the tab, for example **Installed 28.3.0**. When the publisher has a newer version, the line also shows **· newest** and that version. Then follow these steps:
 
 1. Select **Install another version…**. The dialog lists newer versions first, and **tested** marks the tested version. A new version migrates the data when it starts, so Gitea only upgrades: versions older than the installed one are grey and cannot be selected. Select the newer version you want.
 

@@ -26,7 +26,7 @@ sudo nagent status
 ```
 
 ```text
-neutrino-agent 0.6.0
+neutrino-agent 0.7.8
 hub        tcp://192.168.1.20:8443
 binding    486e750d56454a11b1e71d7179789450
 service    running
@@ -62,7 +62,7 @@ heartbeat  ok. The service holds its session to the hub
 要把这个系统加入中枢，先到面板 **被控端** 页按 **用链接添加**，生成一个链接。把链接写在单引号里，运行下面的命令。
 
 ```bash
-sudo nagent join '<链接>'
+sudo nagent join '<link>'
 ```
 
 也可以不写链接，命令会提示你粘贴。加入后，系统恢复到面板上原来那一行，名字和设置都保留。
@@ -77,7 +77,7 @@ sudo nagent join '<链接>'
 
 | 命令                       | 作用                                                                 | 参数                    |
 | -------------------------- | -------------------------------------------------------------------- | ----------------------- |
-| `nagent join [<链接>]`     | 加入链接指定的中枢                                                   | `--yes`：替换已有的绑定 |
+| `nagent join [<link>]`     | 加入链接指定的中枢                                                   | `--yes`：替换已有的绑定 |
 | `nagent leave`             | 离开中枢，删除绑定，保留被控端和服务                                 | `--yes`                 |
 | `nagent status`            | 打印版本、绑定的中枢、服务和连接情况                                 | 没有                    |
 | `nagent sync`              | 立即向中枢发送上报。服务没有运行或者没有绑定时返回 1                 | 没有                    |

@@ -26,12 +26,12 @@ description: "微子中枢可以只卸载一个应用，也能整套卸载：这
 
 ### 第一步：客户端
 
-在每台设备上打开客户端的 **中枢** 页，按 **离开**。按钮会变成 **再按一次离开**，再按一次才生效。然后卸载程序，方法见下一节。在 Android 和 iOS 上，直接删除 App。
+在每台设备上打开客户端的 **中枢** 页，按 **离开**。按钮会变成 **再按一次离开**，再按一次才生效。然后卸载程序，方法见[卸载程序](#卸载程序)。在 Android 和 iOS 上，直接删除 App。
 
 ![中枢页，离开按钮标红](/guide/zh/hub_uninstall_01_leave.webp "按 离开")
 ![按钮变成再按一次离开](/guide/zh/hub_uninstall_01b_leave_armed.webp "再按一次")
 
-如果客户端无法连接中枢，到面板的 **客户端** 页，按那一行的 **删除**。如果你要用命令行离开，运行 `nclient hub leave <中枢>`。
+如果客户端无法连接中枢，到面板的 **客户端** 页，按那一行的 **删除**。如果你要用命令行离开，运行 `nclient hub leave <hub>`，其中 `<hub>` 是中枢的名字，或者它在 `nclient hub list` 里的序号。
 
 ### 第二步：被控端
 
@@ -49,17 +49,17 @@ description: "微子中枢可以只卸载一个应用，也能整套卸载：这
 
 ## 卸载程序
 
-安装包的名字是 `neutrino-hub`、`neutrino-agent` 和 `neutrino-client`。
+安装包的名字是 `neutrino-hub`、`neutrino-agent` 和 `neutrino-client`，下表的 `<package-name>` 是其中一个。
 
 | 系统      | 卸载方法                                                                                 |
 | --------- | ---------------------------------------------------------------------------------------- |
-| Debian 系 | `sudo apt remove <包名>`，保留配置和状态                                                 |
-| RHEL 系   | `sudo dnf remove <包名>`，保留配置和状态                                                 |
-| Arch 系   | `sudo pacman -R <包名>`，保留配置和状态                                                  |
+| Debian 系 | `sudo apt remove <package-name>`，保留配置和状态                                         |
+| RHEL 系   | `sudo dnf remove <package-name>`，保留配置和状态                                         |
+| Arch 系   | `sudo pacman -R <package-name>`，保留配置和状态                                          |
 | Windows   | 在系统设置的 **应用** 里卸载 **Neutrino Hub**、**Neutrino Agent** 或 **Neutrino Client** |
 | macOS     | 没有卸载程序，运行下面对应的命令                                                         |
 
-在 Debian 系上运行 `sudo apt purge <包名>` 时，配置和状态也会一起删除。中枢的保险库也会删除，只有备份能恢复它。
+在 Debian 系上，如果运行 `sudo apt purge <package-name>`，配置和状态也会一起删除。中枢的保险库也会删除，只有备份能恢复它。
 
 在 Windows 上卸载客户端时，勾选 **Keep my configuration**，就能保留加入过的中枢。
 
@@ -111,13 +111,13 @@ sudo setsebool -P samba_export_all_rw off
 
 ## 卸载后保留的内容
 
-如果你不再需要这些内容，手动删除它们。下面的 `<包名>` 是 `hub`、`agent` 或 `client`。
+如果你不再需要这些内容，手动删除它们。下表的 `<part>` 是 `hub`、`agent` 或 `client`。
 
 | 内容                            | Linux                           | macOS                                                 | Windows                                 |
 | ------------------------------- | ------------------------------- | ----------------------------------------------------- | --------------------------------------- |
-| 配置                            | `/etc/neutrino/<包名>`          | `/Library/Application Support/Neutrino/<包名>/config` | `C:\ProgramData\Neutrino\<包名>\config` |
-| 状态                            | `/var/lib/neutrino/<包名>`      | `/Library/Application Support/Neutrino/<包名>/state`  | `C:\ProgramData\Neutrino\<包名>\state`  |
-| 日志                            | `/var/log/neutrino/<包名>`      | `/Library/Logs/Neutrino/<包名>`                       | `C:\ProgramData\Neutrino\<包名>\log`    |
+| 配置                            | `/etc/neutrino/<part>`          | `/Library/Application Support/Neutrino/<part>/config` | `C:\ProgramData\Neutrino\<part>\config` |
+| 状态                            | `/var/lib/neutrino/<part>`      | `/Library/Application Support/Neutrino/<part>/state`  | `C:\ProgramData\Neutrino\<part>\state`  |
+| 日志                            | `/var/log/neutrino/<part>`      | `/Library/Logs/Neutrino/<part>`                       | `C:\ProgramData\Neutrino\<part>\log`    |
 | 每个账户的客户端配置            | `~/.config/neutrino/client`     | `~/Library/Application Support/Neutrino/client`       | `%APPDATA%\Neutrino\client`             |
 | CloudCLI、Codeg、思源笔记的数据 | `~/.local/share/neutrino/agent` | `~/Library/Application Support/Neutrino/agent`        | `%LOCALAPPDATA%\Neutrino\agent`         |
 

@@ -3,21 +3,37 @@ import { computed, onMounted, ref } from "vue";
 import { useData, useRouter, withBase } from "vitepress";
 import * as chinese from "./home_content";
 import * as english from "./home_content_en";
+import * as traditional from "./home_content_zh_tw";
+import * as japanese from "./home_content_ja";
+import * as korean from "./home_content_ko";
+import * as turkish from "./home_content_tr";
+import * as russian from "./home_content_ru";
+import * as german from "./home_content_de";
 import { DEMO_URL, fastestSite } from "./home_content";
 import HomeBackdrop from "./HomeBackdrop.vue";
 import { STRANDS, STRANDS_LIGHT } from "./home_backdrop_strands";
 
 const { lang, isDark } = useData();
-const isEnglish = computed(() => lang.value === "en");
+/** Every page language but the two Chinese ones uses the English demo and download default. */
+const isEnglish = computed(
+  () => lang.value !== "zh-CN" && lang.value !== "zh-TW",
+);
+/** The home page's words by page language; Chinese is the fallback. */
+const CONTENT: Record<string, typeof english> = {
+  en: english,
+  "zh-TW": traditional,
+  ja: japanese,
+  ko: korean,
+  tr: turkish,
+  ru: russian,
+  de: german,
+};
 // The page's words and lists in its own language; commands, files and pictures are shared.
-const page = computed(() => (isEnglish.value ? english : chinese));
+const page = computed(() => CONTENT[lang.value] ?? chinese);
 const SITES = computed(() => page.value.SITES);
 const PARTS = computed(() => page.value.PARTS);
 const SYSTEMS = computed(() => page.value.SYSTEMS);
 const w = computed(() => page.value.WORDS);
-const demoUrl = computed(() =>
-  isEnglish.value ? `${DEMO_URL}?lang=en` : DEMO_URL,
-);
 
 const pictures = computed(() =>
   Object.fromEntries(
@@ -158,7 +174,7 @@ async function copy(text: string): Promise<void> {
             </button>
             <a
               class="home-btn"
-              :href="demoUrl"
+              :href="DEMO_URL"
               target="_blank"
               rel="noopener"
               >{{ w.demo }}</a

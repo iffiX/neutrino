@@ -52,7 +52,7 @@ description: "微子中枢几分钟就能装好：安装中枢和 CloudCLI，手
    Installed neutrino-hub_0.6.0_amd64.deb
      The hub's service asks the same questions in a browser at:
 
-       http://192.168.1.20:8080/?token=<向导令牌>
+       http://192.168.1.20:8080/?token=<wizard-token>
 
    NEUTRINO ─────────────────────────────────────
    ...
@@ -137,10 +137,10 @@ CloudCLI 通过中枢的 AI 网关使用模型，所以你不用在电脑上安�
    ![API 令牌的选择框展开，刚保存的令牌标红](/guide/zh/hub_ai_gateway_04_provider_token.webp "选择刚保存的令牌")
    ![填好的提供方表单，保存提供方按钮标红](/guide/zh/hub_ai_gateway_05_provider_form.webp "按 保存提供方")
 
-1. 列表会多出一行。按 **应用提供方**，改动这时才生效。几秒后刷新页面，页面最上面的 **活动** 里，**正在服务** 后面出现 **deepseek 2**，这一步就完成了。
+1. 列表会多出一行。按 **应用提供方**，改动这时才生效。几秒后刷新页面，页面最上面的 **活动** 下面有一行以模型总数开头，比如 **正在服务 11 个模型**。这一行出现 **deepseek 2** 时，这一步就完成了。
 
    ![提供方列表和黄色提示，应用提供方按钮标红](/guide/zh/hub_ai_gateway_06_provider_list.webp "按 应用提供方")
-   ![活动一栏显示正在服务的模型，其中 deepseek 2 个](/guide/zh/hub_ai_gateway_09_page_serving.webp "正在服务 后面有 deepseek 2")
+   ![活动一栏显示正在服务的模型，其中 deepseek 2 个](/guide/zh/hub_ai_gateway_09_page_serving.webp "模型总数后面有 deepseek 2")
 
 ## 第三步：在面板上安装 CloudCLI
 

@@ -89,7 +89,7 @@ The **Apps** page has one row per app, with the app's address on this computer u
 
 1. Select **Use** on the row to open the local entry; no browser opens at this point. **Use** becomes **Stop**, and **Open** appears to its left.
 
-   Select **Open**, and the system browser opens the app. Apps such as code-server and CloudCLI open already signed in, with no password prompt.
+   Select **Open**, and the system browser opens the app. Apps such as VSCodium and CloudCLI open already signed in, with no password prompt.
 
    ![Apps page with the Use button marked in red](/guide/en/access_desktop_02_apps.webp "Select Use")
    ![CloudCLI row with the Open button marked in red](/guide/en/access_desktop_03_apps_open.webp "Select Open")
@@ -175,12 +175,14 @@ The **Settings** page has four cards, from top to bottom: **About**, **Update**,
 
 1. Select **Update to 0.7.6**. The client downloads the new version, checks it, and hands it to the system's installer, which asks for administrator consent: polkit's password prompt on Linux, User Account Control on Windows, and the Installer's password prompt on macOS. After the install, the client opens again with every hub you joined.
 
-The **Network** card holds one switch, **Accept subnet routes from virtual networks**. It is on by default and takes effect as you press it, with no **Save**. While it is on, the client takes the subnet routes that the hub and other network members offer. You then reach the other devices on the hub's LAN.
+The **Network** card holds one switch, **Try to accept this network's routes**, which serves NetBird, EasyTier and Tailscale alike. It is off by default and takes effect as you press it, with no **Save**. While it is on, the client tries to take the subnet routes that the hub and other network members offer. You then reach the other devices on the hub's LAN.
 
-The client never takes a default route or a route broader than a /8, so this computer's other traffic uses its own network. The client skips a route that overlaps a network this computer is on, and takes it after the computer leaves that network. On Windows and macOS, a Tailscale route can overlap a network this computer is on. While it does, the client takes none of Tailscale's subnet routes.
+The client takes all the routes or none of them. When no route overlaps a network this computer is on, it takes them all, and the switch shows **Accepted routes:** with the routes under it. When one route overlaps, it takes none, and the switch shows **No route is accepted:** in red, then each overlapping route with the network it overlaps. When the overlap ends, the client takes them all again.
+
+The client never takes a default route, so this computer's other traffic uses its own network. NetBird and EasyTier take no route broader than a /8. An EasyTier network in console mode takes the routes its console sets, whatever the switch says.
 
 ![Network card of the Settings page with Accept subnet routes from virtual networks marked in red](/guide/en/access_desktop_23_routes.webp)
 
-In the **Settings** card, change **Language** and **Theme** (**System**, **Dark** or **Light**), then select **Save**.
+In the **Settings** card, change **Language** and **Theme** (**System**, **Dark** or **Light**), then select **Save**. **Language** offers eight languages: English, 简体中文, 繁體中文, 日本語, 한국어, Türkçe, Русский and Deutsch. A text missing in one language reads in English.
 
 ![Settings page with the Save button marked in red](/guide/en/access_desktop_15_settings.webp)

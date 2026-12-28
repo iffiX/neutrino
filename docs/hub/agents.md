@@ -91,10 +91,10 @@ description: "微子中枢在一个面板里管理多台电脑：Windows、macOS
    Next, join this machine to a hub: sudo nagent join '<enrollment link from the hub's Agents page>'
    ```
 
-1. 运行下面这条命令，把 `<链接>` 换成你复制的链接。在 Windows 上，你要在脚本新打开的管理员窗口里运行，并去掉 `sudo`。
+1. 运行下面这条命令，把 `<link>` 换成你复制的链接。在 Windows 上，你要在脚本新打开的管理员窗口里运行，并去掉 `sudo`。
 
    ```bash
-   sudo nagent join '<链接>'
+   sudo nagent join '<link>'
    ```
 
    如果这台电脑加入过别的中枢，命令会询问是否替换，输入 `y`。终端显示 `joined` 时，这台电脑就加入了中枢。如果命令提示链接无效，通常是链接已过期或者已经用过，你要回到面板重新生成一条。
@@ -180,7 +180,7 @@ heartbeat  ok. The service holds its session to the hub
 ![这一行的重命名按钮标红](/guide/zh/hub_agents_03_rename_button.webp "按 重命名")
 ![名称变成输入框，右边是保存和取消](/guide/zh/hub_agents_04_renaming.webp "改好后按 保存")
 
-重命名只修改面板和客户端里显示的名称，不修改系统自己的主机名。客户端打开这个系统上的应用时使用的本机名称，以及 SSH 主机名 `<名称>.nt`，都会跟着变。本机端口不变。
+重命名只修改面板和客户端里显示的名称，不修改系统自己的主机名。客户端打开这个系统上的应用时使用的本机名称，以及 SSH 主机名 `<name>.nt`（`<name>` 是系统的名称），都会跟着变。本机端口不变。
 
 ### 唤醒
 

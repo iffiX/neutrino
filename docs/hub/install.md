@@ -56,7 +56,7 @@ description: "微子中枢一条命令就能装在 Linux、Windows 或 macOS 上
    Installed neutrino-hub_0.6.0_amd64.deb
      The hub's service asks the same questions in a browser at:
 
-       http://192.168.1.20:8080/?token=<向导令牌>
+       http://192.168.1.20:8080/?token=<wizard-token>
 
    NEUTRINO ─────────────────────────────────────
    ...
@@ -135,7 +135,7 @@ description: "微子中枢一条命令就能装在 Linux、Windows 或 macOS 上
 如果你不想运行脚本，可以自行下载安装包。
 
 1. 打开发布页，可以选择[国际版](https://github.com/iffiX/neutrino/releases/latest)或[国内版](https://cnb.cool/iffi-X/neutrino/-/releases)，下载这台电脑对应的 `.deb`、`.rpm`、`.pkg.tar.zst`、`.pkg` 或 `.msi`。文件名以 `neutrino-hub` 开头。
-1. 安装这个文件。在 Debian 系上运行 `sudo apt install ./<文件>`，在 RHEL 系上运行 `sudo dnf install ./<文件>`，在 Arch 系上运行 `sudo pacman -U <文件>`，在 macOS 和 Windows 上双击文件。
+1. 安装这个文件。在 Debian 系上运行 `sudo apt install ./<file>`，在 RHEL 系上运行 `sudo dnf install ./<file>`，在 Arch 系上运行 `sudo pacman -U <file>`，在 macOS 和 Windows 上双击文件。
 1. 在 Linux 上运行 `sudo nhub setup`，在 macOS 和 Windows 上打开 **Neutrino Hub**。然后按上面的步骤完成设置向导。
 
 不要用 `dpkg -i` 和 `rpm -i`，因为它们不安装依赖。在 RHEL 系上，你要先启用 EPEL 软件源。安装脚本会自动启用；如果你手动安装，要自己启用。

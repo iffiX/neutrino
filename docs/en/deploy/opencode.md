@@ -49,7 +49,7 @@ Before you start, you need a terminal for this account on this system. You can o
 1. Open a new terminal. A terminal opened before the install keeps its old PATH and cannot find the module's copy.
 1. Run `opencode`. OpenCode opens its interface in the terminal, with an input box in the middle and the current model under it. On the first run, the model is a free one that comes with OpenCode, whose name changes, for example Seaglass Alpha Free. To use a provider of your own, type `/connect` in the input box and follow the prompts. The provider you choose sets the fees.
 
-   ![A terminal running opencode, showing the first-run screen](/guide/zh/deploy_opencode_12_terminal.webp)
+   ![A terminal running opencode, showing the first-run screen](/guide/en/deploy_opencode_12_terminal.webp)
 
 SSH connections through Neutrino work the same way, such as `nclient ssh` and Remote-SSH in VS Code. A new SSH session puts the selected programs first on the PATH. Selecting or clearing an account leaves open SSH sessions connected, and those sessions keep their old PATH.
 

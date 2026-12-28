@@ -33,7 +33,7 @@ ssh lab-gpu.nt nvidia-smi
 # 传输文件、查询系统、使用应用
 rsync -a data/ lab-gpu.nt:data/
 nclient ssh list
-nclient app use <应用>
+nclient app use <app>
 ```
 
 `nclient app use` 会打印应用的本机地址，AI 工具用这个地址连接应用。

@@ -59,7 +59,7 @@ nclient ssh config install
 ```
 
 ```text
-已在 ~/.ssh/config 里加上 Include ~/.ssh/neutrino_config
+added Include ~/.ssh/neutrino_config to ~/.ssh/config
 ```
 
 你也可以在客户端的 **SSH** 页打开 **让 SSH 程序直接连被控端**，效果相同。这些软件的连接方法，以及经由这个系统连接中枢以外的主机（跳转主机），见 [SSH 连接](/access/ssh)。

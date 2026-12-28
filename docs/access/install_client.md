@@ -78,9 +78,9 @@ App 不在 App Store，也不在 TestFlight。你要下载 `.ipa` 文件，用�
 
 下载后，按你的系统安装。
 
-- **Debian 系：** 运行 `sudo apt install ./<文件>`。
-- **RHEL 系：** 运行 `sudo dnf install ./<文件>`。
-- **Arch 系：** 运行 `sudo pacman -U <文件>`。
+- **Debian 系：** 运行 `sudo apt install ./<file>`。
+- **RHEL 系：** 运行 `sudo dnf install ./<file>`。
+- **Arch 系：** 运行 `sudo pacman -U <file>`。
 - **macOS 和 Windows：** 双击文件。
 
 ## 升级

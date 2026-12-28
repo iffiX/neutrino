@@ -58,7 +58,9 @@ description: "微子中枢用一个加入链接把手机和笔记本加进来，
    ![新的一行显示连接中](/guide/zh/access_install_client_04_connecting.webp "连接中")
    ![这一行显示已连接和局域网](/guide/zh/access_install_client_05_connected.webp "已连接")
 
-如果你习惯使用命令行，也可以运行 `nclient hub join '<链接>'`，终端会显示 `已加入` 和中枢的地址。
+如果你习惯使用命令行，也可以运行 `nclient hub join '<link>'`，把 `<link>` 换成复制的链接。终端会显示 `joined` 和中枢的地址。
+
+加入链接以 `neutrino://enroll/` 开头。在电脑和 Android 手机上，你在浏览器、聊天软件或扫码程序里点开这个链接，客户端会自动打开，并把链接填进加入框，你再按 **加入**。客户端不会自己加入。iPhone 不能这样打开链接，要粘贴。
 
 回到面板，按弹窗的 **完成**。这台设备那一行会显示主机名、系统和版本，状态是 **在线**。
 

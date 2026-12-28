@@ -4,7 +4,7 @@
 
 # Neutrino Hub
 
-[neutrinohub.net](https://neutrinohub.net/en/)
+[neutrinohub.net](https://neutrinohub.net/tr/)
 
 **Uygulamaları tek tıkla kurun, her yerde kullanın**
 
@@ -18,7 +18,7 @@ Düzenleyiciler, Git depoları, notlar, konteynerler, AI kodlama araçları ve y
 [![Sürüm](https://img.shields.io/github/v/release/iffiX/neutrino?label=s%C3%BCr%C3%BCm&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![indirme](https://img.shields.io/github/downloads/iffiX/neutrino/total?label=indirme&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![Çin anakarası sürümü](https://img.shields.io/badge/%C3%87in%20anakaras%C4%B1%20s%C3%BCr%C3%BCm%C3%BC-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
-[![Platformlar](https://img.shields.io/badge/platformlar-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/en/reference/platforms)
+[![Platformlar](https://img.shields.io/badge/platformlar-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/tr/reference/platforms)
 
 [![LINUX DO](https://img.shields.io/badge/LINUX%20DO-tart%C4%B1%C5%9Fma-0a0e14?labelColor=0a0e14&color=ffb003&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgdmlld0JveD0iMCAwIDEyMCAxMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI%2BPGNsaXBQYXRoIGlkPSJhIj48Y2lyY2xlIGN4PSI2MCIgY3k9IjYwIiByPSI0NyIvPjwvY2xpcFBhdGg%2BPGNpcmNsZSBmaWxsPSIjZjBmMGYwIiBjeD0iNjAiIGN5PSI2MCIgcj0iNTAiLz48cmVjdCBmaWxsPSIjMWMxYzFlIiBjbGlwLXBhdGg9InVybCgjYSkiIHg9IjEwIiB5PSIxMCIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIzMCIvPjxyZWN0IGZpbGw9IiNmMGYwZjAiIGNsaXAtcGF0aD0idXJsKCNhKSIgeD0iMTAiIHk9IjQwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjQwIi8%2BPHJlY3QgZmlsbD0iI2ZmYjAwMyIgY2xpcC1wYXRoPSJ1cmwoI2EpIiB4PSIxMCIgeT0iODAiIHdpZHRoPSIxMDAiIGhlaWdodD0iMzAiLz48L3N2Zz4%3D)](https://linux.do/t/topic/3433251) <!-- scan: allow -->
 [![V2EX](https://img.shields.io/badge/V2EX-tart%C4%B1%C5%9Fma-0a0e14?labelColor=0a0e14&color=e5e7eb&logo=v2ex&logoColor=white)](https://www.v2ex.com/t/1267742)
@@ -31,7 +31,7 @@ Düzenleyiciler, Git depoları, notlar, konteynerler, AI kodlama araçları ve y
 [![Tests](https://img.shields.io/endpoint?url=https://neutrinohub.net/badges/tests.json&labelColor=0a0e14)](https://github.com/iffiX/neutrino/actions/workflows/ci.yml)
 [![Code size](https://img.shields.io/github/languages/code-size/iffiX/neutrino?label=code&labelColor=0a0e14&color=a78bfa)](https://github.com/iffiX/neutrino)
 
-**[Canlı demo](https://neutrinohub.net/demo/)** · **[Kurulum ve belgeler](https://neutrinohub.net/en/)** · [İndir](https://github.com/iffiX/neutrino/releases/latest)
+**[Canlı demo](https://neutrinohub.net/demo/)** · **[Kurulum ve belgeler](https://neutrinohub.net/tr/)** · [İndir](https://github.com/iffiX/neutrino/releases/latest)
 
 <img src="../images/web/readme_hero.webp" width="100%" alt="Dizüstü bilgisayarda panelin genel görünümü, telefonda uygulama listesi" />
 
@@ -77,29 +77,29 @@ AI araçları hızlı güncellenir, çok ayar ister ve bazıları varsayılan ka
 
 | Kullanım | Uygulamalar |
 | --- | --- |
-| AI ajanları | [Claude Code](https://neutrinohub.net/en/deploy/claude_code), [Codex](https://neutrinohub.net/en/deploy/codex), [OpenCode](https://neutrinohub.net/en/deploy/opencode), [DeepSeek Harness](https://neutrinohub.net/en/deploy/dsh), [CodeBuddy Code](https://neutrinohub.net/en/deploy/codebuddy_code), [Kimi Code](https://neutrinohub.net/en/deploy/kimi_code), [Grok Build](https://neutrinohub.net/en/deploy/grok_build), [MiniMax Code](https://neutrinohub.net/en/deploy/minimax_code), [Qoder CLI](https://neutrinohub.net/en/deploy/qoder_cli), [Copilot CLI](https://neutrinohub.net/en/deploy/copilot_cli), [Gemini CLI](https://neutrinohub.net/en/deploy/gemini_cli), [pi](https://neutrinohub.net/en/deploy/pi), [Antigravity CLI](https://neutrinohub.net/en/deploy/agy) |
-| AI harness'ları | [CloudCLI](https://neutrinohub.net/en/deploy/cloudcli), [Codeg](https://neutrinohub.net/en/deploy/codeg) |
-| AI asistanları | [Hermes WebUI](https://neutrinohub.net/en/deploy/hermes_webui) |
-| AI sohbet botları | [AstrBot](https://neutrinohub.net/en/deploy/astrbot) |
-| AI yerel modeller | [Ollama](https://neutrinohub.net/en/deploy/ollama) |
-| AI görsel ve video | [ComfyUI](https://neutrinohub.net/en/deploy/comfyui) |
-| AI düzenleyiciler | [VS Code](https://neutrinohub.net/en/deploy/vscode), [code-server](https://neutrinohub.net/en/deploy/code_server) |
-| AI makale yazımı | [Ayakaleaf](https://neutrinohub.net/en/deploy/ayakaleaf) |
-| AI notlar | [SiYuan](https://neutrinohub.net/en/deploy/siyuan) |
-| Kod barındırma | [Gitea](https://neutrinohub.net/en/deploy/gitea) |
-| Sistem erişimi | [Uzak masaüstü](https://neutrinohub.net/en/deploy/remote_desktop), [Dosya paylaşımı](https://neutrinohub.net/en/deploy/file_share), [Terminal](https://neutrinohub.net/en/deploy/terminal), [SSH](https://neutrinohub.net/en/deploy/ssh) |
-| Konteyner çalıştırma | [Konteynerler](https://neutrinohub.net/en/deploy/containers) |
+| AI ajanları | [Claude Code](https://neutrinohub.net/tr/deploy/claude_code), [Codex](https://neutrinohub.net/tr/deploy/codex), [OpenCode](https://neutrinohub.net/tr/deploy/opencode), [DeepSeek Harness](https://neutrinohub.net/tr/deploy/dsh), [CodeBuddy Code](https://neutrinohub.net/tr/deploy/codebuddy_code), [Kimi Code](https://neutrinohub.net/tr/deploy/kimi_code), [Grok Build](https://neutrinohub.net/tr/deploy/grok_build), [MiniMax Code](https://neutrinohub.net/tr/deploy/minimax_code), [Qoder CLI](https://neutrinohub.net/tr/deploy/qoder_cli), [Copilot CLI](https://neutrinohub.net/tr/deploy/copilot_cli), [Gemini CLI](https://neutrinohub.net/tr/deploy/gemini_cli), [pi](https://neutrinohub.net/tr/deploy/pi), [Antigravity CLI](https://neutrinohub.net/tr/deploy/agy) |
+| AI harness'ları | [CloudCLI](https://neutrinohub.net/tr/deploy/cloudcli), [Codeg](https://neutrinohub.net/tr/deploy/codeg) |
+| AI asistanları | [Hermes WebUI](https://neutrinohub.net/tr/deploy/hermes_webui) |
+| AI sohbet botları | [AstrBot](https://neutrinohub.net/tr/deploy/astrbot) |
+| AI yerel modeller | [Ollama](https://neutrinohub.net/tr/deploy/ollama) |
+| AI görsel ve video | [ComfyUI](https://neutrinohub.net/tr/deploy/comfyui) |
+| AI düzenleyiciler | [VS Code](https://neutrinohub.net/tr/deploy/vscode), [VSCodium](https://neutrinohub.net/tr/deploy/vs_codium), [Grok Build Masaüstü](https://neutrinohub.net/tr/deploy/grok_build_desktop), [ZCode](https://neutrinohub.net/tr/deploy/zcode), [OpenIDEA](https://neutrinohub.net/tr/deploy/openidea) |
+| AI makale yazımı | [Ayakaleaf](https://neutrinohub.net/tr/deploy/ayakaleaf) |
+| AI notlar | [SiYuan](https://neutrinohub.net/tr/deploy/siyuan) |
+| Kod barındırma | [Gitea](https://neutrinohub.net/tr/deploy/gitea) |
+| Sistem erişimi | [Uzak masaüstü](https://neutrinohub.net/tr/deploy/remote_desktop), [Dosya paylaşımı](https://neutrinohub.net/tr/deploy/file_share), [Terminal](https://neutrinohub.net/tr/deploy/terminal), [SSH](https://neutrinohub.net/tr/deploy/ssh) |
+| Konteyner çalıştırma | [Konteynerler](https://neutrinohub.net/tr/deploy/containers) |
 
 Listede olmayanlar da çalışır: bir hizmeti kendiniz tanımlayın ya da bir konteynerde çalıştırın, portları kendiliğinden uygulama olur.
 
 ## Gelişmiş özellikler
 
-- **[AI ağ geçidi](https://neutrinohub.net/en/hub/ai_gateway)**: bir AI sağlayıcısını hub'da bir kez ayarlayın, her bilgisayardaki Claude Code ve Codex onu kullanabilir.
-- **[Uzaktan uyandırma](https://neutrinohub.net/en/hub/agents#wake)**: yerel ağdaki kapalı bir bilgisayarı panelden tek tıkla uyandırın.
-- **[Çoklu makine yönetimi](https://neutrinohub.net/en/hub/agents)**: evdeki ve laboratuvardaki bilgisayarları ekleyin; CPU, bellek, ekran kartı ve sıcaklığı bir bakışta görün.
-- **[İstemci izinleri](https://neutrinohub.net/en/hub/clients#permission-kinds)**: her istemci için uygulamaları, terminalleri, dosyaları ve uzak masaüstünü ayrı ayrı açıp kapatın, tek tek uygulamalara kadar.
-- **[Kimlik bilgileri kasası](https://neutrinohub.net/en/hub/what_it_holds#stored-data)**: dosya paylaşımı ve uzak masaüstü parolalarını ve SSH anahtarlarını hub üretir ve saklar.
-- **[Uzaktan çalıştırma](https://neutrinohub.net/en/access/terminal#run-one-command)**: `nclient terminal exec` başka bir bilgisayarda komut çalıştırır; betikler de AI ajanları da kullanabilir.
+- **[AI ağ geçidi](https://neutrinohub.net/tr/hub/ai_gateway)**: bir AI sağlayıcısını hub'da bir kez ayarlayın, her bilgisayardaki Claude Code ve Codex onu kullanabilir.
+- **[Uzaktan uyandırma](https://neutrinohub.net/tr/hub/agents#uyandırma)**: yerel ağdaki kapalı bir bilgisayarı panelden tek tıkla uyandırın.
+- **[Çoklu makine yönetimi](https://neutrinohub.net/tr/hub/agents)**: evdeki ve laboratuvardaki bilgisayarları ekleyin; CPU, bellek, ekran kartı ve sıcaklığı bir bakışta görün.
+- **[İstemci izinleri](https://neutrinohub.net/tr/hub/clients#izin-turleri)**: her istemci için uygulamaları, terminalleri, dosyaları ve uzak masaüstünü ayrı ayrı açıp kapatın, tek tek uygulamalara kadar.
+- **[Kimlik bilgileri kasası](https://neutrinohub.net/tr/hub/what_it_holds#saklanan-veriler)**: dosya paylaşımı ve uzak masaüstü parolalarını ve SSH anahtarlarını hub üretir ve saklar.
+- **[Uzaktan çalıştırma](https://neutrinohub.net/tr/access/terminal#tek-bir-komut-calıstırma)**: `nclient terminal exec` başka bir bilgisayarda komut çalıştırır; betikler de AI ajanları da kullanabilir.
 
 ## Neden Neutrino Hub
 
@@ -121,7 +121,7 @@ Listede olmayanlar da çalışır: bir hizmeti kendiniz tanımlayın ya da bir k
 | Dünya çapında erişim | ✅ Ücretsiz | ❌ Port açın | ❌ Port açın | ❌ $19.8/ay |
 | Ücretli paket | ✅ Yok | ❌ Var | ❌ Var | ❌ Var |
 
-Fiyatlar ve sınırlar her şirketin 2026-10-30 tarihli sayfasından alınmıştır. Üçüncü taraf hizmetlerde kendi bant genişliği ve hesap kuralları geçerlidir. [Tam karşılaştırma](https://neutrinohub.net/en/compare)
+Fiyatlar ve sınırlar her şirketin 2026-10-30 tarihli sayfasından alınmıştır. Üçüncü taraf hizmetlerde kendi bant genişliği ve hesap kuralları geçerlidir. [Tam karşılaştırma](https://neutrinohub.net/tr/compare)
 
 ## Kurulum
 
@@ -133,7 +133,7 @@ Bilgisayara hub'ı, telefona uygulamayı kurun ve bir kez kod tarayın.
 
    <img src="../images/web/search_hub.svg" width="100%" alt="Neutrino Hub'ı arayıp açma" />
 
-1. Telefona ya da başka bir bilgisayara istemciyi kurun. iPhone için [kendiniz imzalamanız](https://neutrinohub.net/en/access/ios) gerekir.
+1. Telefona ya da başka bir bilgisayara istemciyi kurun. iPhone için [kendiniz imzalamanız](https://neutrinohub.net/tr/access/ios) gerekir.
 
    [![İndir: Windows, macOS, Linux, Android, iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-%C4%B0ndir-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
@@ -201,7 +201,7 @@ nhub setup
 
 </details>
 
-Başka bir bilgisayar eklemek için [Ajanlar](https://neutrinohub.net/en/hub/agents) sayfasına, yükseltme ve kaldırma için [0.5'ten yükseltme](https://neutrinohub.net/en/hub/upgrade) ve [Kaldırma](https://neutrinohub.net/en/hub/uninstall) sayfalarına bakın.
+Başka bir bilgisayar eklemek için [Ajanlar](https://neutrinohub.net/tr/hub/agents) sayfasına, yükseltme ve kaldırma için [0.5'ten yükseltme](https://neutrinohub.net/tr/hub/upgrade) ve [Kaldırma](https://neutrinohub.net/tr/hub/uninstall) sayfalarına bakın.
 
 ## Blog rehberleri
 
@@ -226,7 +226,7 @@ Claude'un yerleşik uzaktan erişimi yalnızca Claude'u kapsar. Neutrino Hub; Cl
 <details>
 <summary><b>AI ağ geçidi nasıl kullanılır, ne gerekir</b></summary>
 
-Bir API anahtarını ya da abonelik hesabını hub'a bir kez ekleyin; her bilgisayardaki AI araçları onu kullanır. Kendi bilgisayarlarınızdaki Ollama yerel modelleri de çalışır. Ayrıntılar için [AI ağ geçidi](https://neutrinohub.net/en/hub/ai_gateway) sayfasına bakın.
+Bir API anahtarını ya da abonelik hesabını hub'a bir kez ekleyin; her bilgisayardaki AI araçları onu kullanır. Kendi bilgisayarlarınızdaki Ollama yerel modelleri de çalışır. Ayrıntılar için [AI ağ geçidi](https://neutrinohub.net/tr/hub/ai_gateway) sayfasına bakın.
 
 </details>
 
@@ -254,13 +254,13 @@ Onlar Linux sunuculardaki web sitelerini ve veritabanlarını yönetir. Neutrino
 <details>
 <summary><b>Güvenli mi, kayıt olmam gerekir mi</b></summary>
 
-Kayıt olmanız gerekmez. Katılma bağlantılarını panelde siz üretirsiniz ve yalnızca izin verdiğiniz kişiler erişebilir. Her bağlantı hub'daki korumalı tek bir porttan geçer ve cihaz ile hub arası baştan sona şifrelidir. Ayrıntılar için [Güvenlik modeli](https://neutrinohub.net/en/share/security) sayfasına bakın.
+Kayıt olmanız gerekmez. Katılma bağlantılarını panelde siz üretirsiniz ve yalnızca izin verdiğiniz kişiler erişebilir. Her bağlantı hub'daki korumalı tek bir porttan geçer ve cihaz ile hub arası baştan sona şifrelidir. Ayrıntılar için [Güvenlik modeli](https://neutrinohub.net/tr/share/security) sayfasına bakın.
 
 </details>
 
 ## Belgeler ve topluluk
 
-- [Belgeler](https://neutrinohub.net/en/); yeniyseniz [hızlı başlangıç](https://neutrinohub.net/en/quick-start) ile başlayın
+- [Belgeler](https://neutrinohub.net/tr/); yeniyseniz [hızlı başlangıç](https://neutrinohub.net/tr/quick-start) ile başlayın
 - [LINUX DO gönderisi](https://linux.do/t/topic/3433251), [V2EX gönderisi](https://www.v2ex.com/t/1267742), [NodeSeek gönderisi](https://www.nodeseek.com/post-1157807-1)
 - Pull request'ler, belge katkıları ve öğreticiler memnuniyetle karşılanır
 

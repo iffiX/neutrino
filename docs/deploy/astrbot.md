@@ -60,7 +60,7 @@ AstrBot 跟随默认账户表单里的一个开关，它在 **AI 工具使用中
    ![客户端的应用页，使用按钮标红](/guide/zh/deploy_astrbot_40_client_use.webp "按 使用")
    ![这一行有了本机地址，打开按钮标红](/guide/zh/deploy_astrbot_41_client_open.webp "按 打开")
 
-1. 浏览器直接进入已登录的 AstrBot 管理台，不用输入密码。第一次打开时会先弹出欢迎对话框，按底部的 **关闭**。机器人、插件和人格都在这个页面里添加。默认账户的 **AstrBot** 这一行打开时，AstrBot 已经接好 AI 网关，默认使用网关的[默认模型](/hub/ai_gateway#默认模型)。
+1. 浏览器直接进入已登录的 AstrBot 管理台，不用输入密码。第一次打开时会先弹出欢迎对话框，按底部的 **关闭**。机器人、插件和人格都在这个页面里添加。默认账户的 **AstrBot** 这一行打开时，AstrBot 已经接好 AI 网关，默认使用网关的[默认模型](/hub/ai_gateway#默认模型)。无论浏览器是什么语言，管理台都显示中文。如果要换成英文，按右上角的 **选项**，在 **语言** 里选择 **English**。
 
    ![浏览器里的 AstrBot 管理台](/guide/zh/deploy_astrbot_24_main.webp)
 

@@ -1,5 +1,5 @@
 ---
-description: "微子中枢帮你接好 SakuraFrp，没有公网 IP 也能让手机和笔记本在外面连回家里，在面板里填好令牌就能开启。"
+description: "微子中枢帮你接好 SakuraFrp，没有公网 IP 也能让手机和笔记本在外面连回家里，在面板里填好访问密钥就能开启。"
 ---
 
 # SakuraFrp

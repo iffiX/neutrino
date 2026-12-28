@@ -8,17 +8,17 @@ description: "微子中枢让你发个链接，对方用浏览器就能打开你
 
 <Facts systems="Linux,Windows,macOS" editions="国际版,国内版" since="0.6.0" />
 
-应用分享只能分享带网页的应用，比如 code-server、思源笔记、Gitea，或者你在容器里运行的网站。终端、文件共享、远程桌面、SSH、端口入口、AI 网关和面板都不能分享。
+应用分享只能分享带网页的应用，比如 VSCodium、思源笔记、Gitea，或者你在容器里运行的网站。终端、文件共享、远程桌面、SSH、端口入口、AI 网关和面板都不能分享。
 
 生成链接之前，你要先打开[自己的 frp 服务器](/access/frps)、[SakuraFrp](/access/sakurafrp)、[OpenFrp](/access/openfrp)、[ChmlFrp](/access/chmlfrp)、[SSH 中继](/access/vps)、[直连](/access/direct) 或 [DDNS](/access/ddns) 中的一种，让外部网络能连接中枢。如果一种都没有打开，中枢不生成链接，面板显示 **先打开一种公网可达的外部访问：直连、DDNS、frps、SakuraFrp、OpenFrp、ChmlFrp 或 SSH 中继。** 只打开 NetBird、EasyTier、Tailscale 或 Cloudflare Tunnel 也不能生成链接。如果你不确定选择哪一种，见[外部访问：选择一种方式](/access/ways_in)。
 
 ## 生成链接
 
-下面以 code-server 为例，其他应用的步骤相同。你要先安装并运行这个应用，见[在一个系统上安装应用](/deploy/on_a_machine)。
+下面以 VSCodium 为例，其他应用的步骤相同。你要先安装并运行这个应用，见[在一个系统上安装应用](/deploy/on_a_machine)。
 
 1. 在面板左侧栏点 **服务**。**应用** 区域每个应用一行，能分享的应用右边有 **分享**。在你要分享的那一行按 **分享**。
 
-   ![服务页，code-server 这一行的分享按钮标红](/guide/zh/share_web_share_01_services_share.webp)
+   ![服务页，VSCodium 这一行的分享按钮标红](/guide/zh/share_web_share_01_services_share.webp)
 
 1. 弹窗打开后，在 **名称** 里填写便于你自己识别的名称，对方看不到这个名称。**应用** 已经预先选好。黄色提示说明，对方会以 lab 这个账户的身份使用这个应用。这个提示不会禁用 **生成链接**，由你决定是否发送链接。在 **有效期** 里选择链接的有效时间，可选 **1 天**、**7 天**、**30 天** 或 **直到撤销**，默认是 7 天。
 
@@ -37,29 +37,29 @@ description: "微子中枢让你发个链接，对方用浏览器就能打开你
 另一个入口是 **客户端** 页右上角的 **新建应用分享链接**，打开的是同一个弹窗。从这里打开时，你要在 **应用** 里选择应用。列表里是每个能分享的应用和它所在的系统。
 
 ![客户端页，新建应用分享链接按钮标红](/guide/zh/share_web_share_08_clients_new.webp "按 新建应用分享链接")
-![应用一栏展开了，code-server 这一行标红](/guide/zh/share_web_share_09_clients_pick_app.webp "选择应用")
+![应用一栏展开了，VSCodium 这一行标红](/guide/zh/share_web_share_09_clients_pick_app.webp "选择应用")
 
 ## 访客的身份
 
 每个应用的访客身份不同，你要在生成链接之前确认。
 
-| 应用                                                                                         | 访客的身份             | 说明                                                                    |
-| -------------------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------- |
-| code-server、VS Code、思源笔记、Codeg、CloudCLI、DeepSeek Harness、Kimi Code、CodeBuddy Code | 运行这个应用的账户     | 不显示登录页，访客能做这个账户在应用里能做的一切                        |
-| Hermes WebUI                                                                                 | 账户 hermeswebui       | 不显示登录页，访客和你共用对话、记忆和工作区                            |
-| AstrBot                                                                                      | 管理台账户 astrbot     | 不显示登录页，访客能修改你的机器人、插件和对话                          |
-| Ayakaleaf                                                                                    | 这条链接专用的访客账户 | 访客只能看到你邀请这个账户加入的项目，见 [Ayakaleaf](/deploy/ayakaleaf) |
-| ComfyUI                                                                                      | 账户 neutrino_comfyui  | 不显示登录页，访客和你共用工作区，能安装自定义节点                      |
-| Gitea                                                                                        | 未登录                 | 访客看到 Gitea 自己的登录页，账号在 Gitea 里创建                        |
-| 容器、声明的应用                                                                             | 未登录                 | 原样打开，如果有登录页，访客会看到登录页                                |
+| 应用                                                                                      | 访客的身份             | 说明                                                                    |
+| ----------------------------------------------------------------------------------------- | ---------------------- | ----------------------------------------------------------------------- |
+| VS Code、VSCodium、思源笔记、Codeg、CloudCLI、DeepSeek Harness、Kimi Code、CodeBuddy Code | 运行这个应用的账户     | 不显示登录页，访客能做这个账户在应用里能做的一切                        |
+| Hermes WebUI                                                                              | 账户 hermeswebui       | 不显示登录页，访客和你共用对话、记忆和工作区                            |
+| AstrBot                                                                                   | 管理台账户 astrbot     | 不显示登录页，访客能修改你的机器人、插件和对话                          |
+| Ayakaleaf                                                                                 | 这条链接专用的访客账户 | 访客只能看到你邀请这个账户加入的项目，见 [Ayakaleaf](/deploy/ayakaleaf) |
+| ComfyUI                                                                                   | 账户 neutrino_comfyui  | 不显示登录页，访客和你共用工作区，能安装自定义节点                      |
+| Gitea                                                                                     | 未登录                 | 访客看到 Gitea 自己的登录页，账号在 Gitea 里创建                        |
+| 容器、声明的应用                                                                          | 未登录                 | 原样打开，如果有登录页，访客会看到登录页                                |
 
-code-server 里有这个账户的终端，所以访客能访问这个账户能访问的所有文件。这类链接只发给你信任的人。
+VSCodium 里有这个账户的终端，所以访客能访问这个账户能访问的所有文件。这类链接只发给你信任的人。
 
 ## 访客看到的页面
 
 访客打开链接后，整个窗口显示这个应用，访客看不到中枢和系统的名称。Chrome、Firefox、Safari 都能打开，手机上也一样。
 
-![访客的浏览器里打开了 code-server](/guide/zh/share_web_share_12_visitor_app.webp)
+![访客的浏览器里打开了 VSCodium](/guide/zh/share_web_share_12_visitor_app.webp)
 
 同一个浏览器同一时间只能有一个标签页使用分享。如果你在第二个标签页打开分享链接，页面会显示 **已经在另一个标签页打开了一个应用。一次只能打开一个。** 和 **在这里使用** 按钮。按 **在这里使用** 后，应用转到这个标签页，原来的标签页显示 **这个应用已在另一个标签页打开。** 正在使用的标签页关闭或离开页面后，等待的标签页会自动打开应用。
 
@@ -67,7 +67,7 @@ code-server 里有这个账户的终端，所以访客能访问这个账户能�
 
 | 画面                                                                                         | 提示                                                     | 原因                                                                       | 处理办法                                  |
 | -------------------------------------------------------------------------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------------- | ----------------------------------------- |
-| ![加载画面，显示正在打开 code-server (lab)](/guide/zh/share_web_share_state_loading.webp)    | **正在打开 应用名…**                                     | 页面正在连接                                                               | 等待                                      |
+| ![加载画面，显示正在打开 VSCodium (lab)](/guide/zh/share_web_share_state_loading.webp)       | **正在打开 应用名…**                                     | 页面正在连接                                                               | 等待                                      |
 | ![线路较慢的画面](/guide/zh/share_web_share_state_slow.webp)                                 | **线路较慢，仍在连接…**                                  | 线路较慢，10 秒后还没有连接成功                                            | 等待，页面会继续连接                      |
 | ![中枢已离线的画面](/guide/zh/share_web_share_state_offline.webp)                            | **中枢已离线。**                                         | 连接 30 秒后仍未成功。中枢所在的电脑已关机、无法连接，或者这条分享已经结束 | 页面每 10 秒自动重试，连接成功后显示应用  |
 | ![应用暂时打不开的画面](/guide/zh/share_web_share_state_unavailable.webp)                    | **应用暂时打不开。**                                     | 中枢在运行，但应用所在的系统已离线，或者应用已停止                         | 恢复后页面自动打开应用                    |
@@ -93,7 +93,7 @@ code-server 里有这个账户的终端，所以访客能访问这个账户能�
    python3 packaging/build/build_share_page.py --output-dir dist/share_page/
    ```
 
-1. 把这个文件夹部署到任何一个 https 静态网站上。网站的根目录就是分享页，链接写成 `https://你的网站地址/#…`。Cloudflare Pages 和 EdgeOne Pages 可以直接使用，因为文件夹里已经包含它们的设置文件。部署到其他网站时，你要自己设置下面两条规则。
+1. 把这个文件夹部署到任何一个 https 静态网站上。网站的根目录就是分享页，链接写成 `https://<your-site>/#…`。Cloudflare Pages 和 EdgeOne Pages 可以直接使用，因为文件夹里已经包含它们的设置文件。部署到其他网站时，你要自己设置下面两条规则。
 
    - 文件 `/__neutrino/sw.js` 要带一个响应头，写成 `Service-Worker-Allowed: /`。
    - 找不到文件的地址都返回 `index.html`。

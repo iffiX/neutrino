@@ -78,7 +78,7 @@ When a terminal's connection breaks, the terminal shows a one-line message. The 
 
 Terminal cannot generate a link with [App share](/en/share/web_share), and the **Services** page does not list it.
 
-To let other clients see this session, turn on **Shared**. To let someone use it in a browser, share [code-server](/en/deploy/code_server) or [VS Code](/en/deploy/vscode) instead, which include this account's terminal.
+To let other clients see this session, turn on **Shared**. To let someone use it in a browser, share [VSCodium](/en/deploy/vs_codium) or [VS Code](/en/deploy/vscode) instead, which include this account's terminal.
 
 ## Risks and limits
 

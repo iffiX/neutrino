@@ -1,5 +1,15 @@
 import { defineConfig, type HeadConfig } from "vitepress";
-import { GITHUB_URL, nav, navEn, sidebar, sidebarEn } from "./navigation.ts";
+import {
+  GITHUB_URL,
+  nav,
+  navEn,
+  sidebar,
+  sidebarEn,
+  translatedNav,
+  translatedSidebar,
+} from "./navigation.ts";
+import { TRANSLATIONS } from "./locales/translations.ts";
+import type { SiteLocale } from "./locales/site_locale.ts";
 import { shotsPlugin } from "./shots_plugin.ts";
 import { DEFAULT_DESCRIPTION, searchHead } from "./search_head.ts";
 import { readFileSync } from "node:fs";
@@ -26,6 +36,77 @@ const authorLink = (home: string) =>
 
 function forSearch(text: string): string {
   return text.replaceAll(SHOWN_NAME, SEARCH_NAME);
+}
+
+/** A translated language's entry under locales, built from its words. */
+function translatedLocale(locale: SiteLocale) {
+  const theme = locale.theme;
+  return {
+    label: locale.label,
+    lang: locale.lang,
+    link: `/${locale.key}/`,
+    title: locale.siteName,
+    titleTemplate: `${locale.siteName} | :title`,
+    description: locale.description,
+    themeConfig: {
+      logo: { src: "/logo.png", alt: locale.siteName },
+      siteTitle: locale.siteName,
+      nav: translatedNav(locale),
+      sidebar: translatedSidebar(locale),
+      outline: { level: [2, 3] as [number, number], label: theme.outlineLabel },
+      docFooter: { prev: theme.prev, next: theme.next },
+      sidebarMenuLabel: theme.sidebarMenuLabel,
+      returnToTopLabel: theme.returnToTopLabel,
+      notFound: {
+        code: "404",
+        title: theme.notFoundTitle,
+        quote: theme.notFoundQuote,
+        linkLabel: theme.notFoundLink,
+        linkText: theme.notFoundLink,
+      },
+      langMenuLabel: theme.langMenuLabel,
+      darkModeSwitchLabel: theme.darkModeSwitchLabel,
+      lightModeSwitchTitle: theme.lightModeSwitchTitle,
+      darkModeSwitchTitle: theme.darkModeSwitchTitle,
+      skipToContentLabel: theme.skipToContentLabel,
+      footer: {
+        message: theme.footerMessage
+          .replace("{mit}", `<a href="${REPOSITORY}/blob/main/LICENSE">MIT</a>`)
+          .replace(
+            "{agpl}",
+            `<a href="${REPOSITORY}/blob/main/client/android/LICENSE">AGPL-3.0</a>`,
+          ),
+        copyright: theme.footerCopyright.replace(
+          "{author}",
+          authorLink("https://www.beyond-infinity.top/"),
+        ),
+      },
+    },
+  };
+}
+
+/** The search box's words in each translated language. */
+function translatedSearch(locale: SiteLocale) {
+  const words = locale.search;
+  return {
+    translations: {
+      button: {
+        buttonText: words.buttonText,
+        buttonAriaLabel: words.buttonText,
+      },
+      modal: {
+        displayDetails: words.displayDetails,
+        resetButtonTitle: words.resetButtonTitle,
+        backButtonTitle: words.backButtonTitle,
+        noResultsText: words.noResultsText,
+        footer: {
+          selectText: words.selectText,
+          navigateText: words.navigateText,
+          closeText: words.closeText,
+        },
+      },
+    },
+  };
 }
 
 const draftHead: HeadConfig[] = process.env.NEUTRINO_DRAFT
@@ -103,6 +184,12 @@ export default defineConfig({
       options: {
         miniSearch: { options: { tokenize: segmentChinese } },
         locales: {
+          ...Object.fromEntries(
+            TRANSLATIONS.map((locale) => [
+              locale.key,
+              translatedSearch(locale),
+            ]),
+          ),
           en: {
             translations: {
               button: { buttonText: "Search", buttonAriaLabel: "Search" },
@@ -136,7 +223,7 @@ export default defineConfig({
         },
       },
     },
-    i18nRouting: false,
+    i18nRouting: true,
     langMenuLabel: "切换语言",
     footer: {
       message:
@@ -183,5 +270,8 @@ export default defineConfig({
         },
       },
     },
+    ...Object.fromEntries(
+      TRANSLATIONS.map((locale) => [locale.key, translatedLocale(locale)]),
+    ),
   },
 });

@@ -55,7 +55,7 @@ OpenCode 安装给这个系统的默认账户，安装时不用选择账户。�
 
 如果你要让 OpenCode 使用中枢的 AI 网关，在系统页面的 **可用账户** 里编辑这个账户。表单里有 **AI 工具使用中枢网关**，在它的 **Coding agent** 下打开 **OpenCode**，需要时选择 **模型**，再按 **保存**，步骤见 [AI 网关](/hub/ai_gateway#加入了中枢的系统)。OpenCode 标签的账户那一行会显示 **使用中枢的 AI 网关**；表单里这个开关关闭时，显示 **使用自己原来的设置**。这个开关不在 OpenCode 标签上，改完也不用再按 **应用 OpenCode**。
 
-这一行打开后，被控端在 OpenCode 的设置文件里加入服务商 `neutrino`，它在 OpenCode 里显示为 **Neutrino Hub**。设置文件是 `~/.config/opencode/opencode.json`，文件里原有的服务商和设置都保留。如果这个文件没有用 `model` 指定模型，被控端写上 `neutrino/<模型>`，`<模型>` 是这一行选择的模型，选 **网关默认** 时是网关的默认模型，所以 OpenCode 启动后直接使用中枢的模型。如果文件里原来就用 `model` 指定了模型，被控端不改它，OpenCode 先用那个模型。这时在输入框里输入 `/models`，选择 **Neutrino Hub** 下的模型。关闭这一行后，这个文件恢复成打开之前的样子。
+这一行打开后，被控端在 OpenCode 的设置文件里加入服务商 `neutrino`，它在 OpenCode 里显示为 **Neutrino Hub**。设置文件是 `~/.config/opencode/opencode.json`，文件里原有的服务商和设置都保留。如果这个文件没有用 `model` 指定模型，被控端写上 `neutrino/<model>`，`<model>` 是这一行选择的模型，选 **网关默认** 时是网关的默认模型，所以 OpenCode 启动后直接使用中枢的模型。如果文件里原来就用 `model` 指定了模型，被控端不改它，OpenCode 先用那个模型。这时在输入框里输入 `/models`，选择 **Neutrino Hub** 下的模型。关闭这一行后，这个文件恢复成打开之前的样子。
 
 ## 分享
 

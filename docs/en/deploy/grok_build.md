@@ -9,7 +9,7 @@ Grok Build is the command-line AI coding tool from xAI. Neutrino Hub installs a 
 
 <Facts systems="Linux,Windows,macOS" editions="国际版,国内版" since="0.7.0" />
 
-Grok Build is a plain program: it runs only while you run it, and has no start or stop. Its source is **Upstream**, as [App kinds](/en/deploy/app_kinds) describes. The agent first installs the Node.js that the hub provides. It then runs npm as each account, which installs Grok Build into that account's own folder. Grok Build is released under the Apache-2.0 license.
+Grok Build is a plain program: it runs only while you run it, and has no start or stop. Its source is **Upstream**, as [App kinds](/en/deploy/app_kinds) describes. The agent first installs the Node.js that the hub provides. It then runs npm as each account, which installs Grok Build into that account's own folder. Grok Build is released under the Apache-2.0 license. xAI's desktop editor is a separate module; see [Grok Build Desktop](/en/deploy/grok_build_desktop).
 
 ## Supported systems
 

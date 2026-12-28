@@ -26,7 +26,7 @@ sudo nagent status
 ```
 
 ```text
-neutrino-agent 0.6.0
+neutrino-agent 0.7.8
 hub        tcp://192.168.1.20:8443
 binding    486e750d56454a11b1e71d7179789450
 service    running

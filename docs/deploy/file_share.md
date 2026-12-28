@@ -35,13 +35,13 @@ description: "微子中枢一键配置文件共享：把家里电脑的文件夹
 1. 在 **模块配置** 区域，按 **+ 添加模块**。在弹窗里往下翻，勾选 **文件共享** 卡片，卡片亮起后按 **关闭**。
 
    ![模块列表，添加模块按钮标红](/guide/zh/deploy_file_share_01_add_module.webp "按 + 添加模块")
-   ![添加模块的弹窗，文件共享 的卡片标红](/guide/zh/deploy_file_share_02_catalog.webp "勾选 文件共享")
-   ![文件共享 的卡片亮了，关闭按钮标红](/guide/zh/deploy_file_share_03_catalog_ticked.webp "按 关闭")
+   ![添加模块的弹窗，文件共享的卡片标红](/guide/zh/deploy_file_share_02_catalog.webp "勾选 文件共享")
+   ![文件共享的卡片亮了，关闭按钮标红](/guide/zh/deploy_file_share_03_catalog_ticked.webp "按 关闭")
 
 1. 弹窗关闭后，在左边的列表里点 **文件共享** 这一行，右边会显示它的标签。按 **安装**。
 
-   ![模块列表，文件共享 这一行标红](/guide/zh/deploy_file_share_04_tab.webp "点 文件共享")
-   ![文件共享 标签显示未安装，安装按钮标红](/guide/zh/deploy_file_share_05_install.webp "按 安装")
+   ![模块列表，文件共享这一行标红](/guide/zh/deploy_file_share_04_tab.webp "点 文件共享")
+   ![文件共享标签显示未安装，安装按钮标红](/guide/zh/deploy_file_share_05_install.webp "按 安装")
 
 1. 标签会列出每一步。在 Linux 上，第一步是安装系统软件包。标签变成 **已安装** 后，按 **启动**。
 
@@ -95,11 +95,11 @@ description: "微子中枢一键配置文件共享：把家里电脑的文件夹
 
 挂载后，文件的位置因电脑的系统而不同，如下表所示。
 
-| 系统    | 文件的位置                                              |
-| ------- | ------------------------------------------------------- |
-| Windows | 文件资源管理器里多出一个盘，比如 `Z:`                   |
-| Linux   | 主目录下的 `remote/系统名-共享名`                       |
-| macOS   | 主目录下的 `remote/系统名-共享名`，也列在访达的“位置”里 |
+| 系统    | 文件的位置                                                           |
+| ------- | -------------------------------------------------------------------- |
+| Windows | 文件资源管理器里多出一个盘，比如 `Z:`                                |
+| Linux   | 主目录下的 `remote/<system-name>-<share-name>`                       |
+| macOS   | 主目录下的 `remote/<system-name>-<share-name>`，也列在访达的“位置”里 |
 
 在手机上不用挂载，打开 App 的 **文件** 页即可：
 
@@ -156,7 +156,7 @@ Linux 上的共享只接受本机的连接，其他电脑都要经过客户端�
 
 ![当前连接区域，下面是两个共享的磁盘用量](/guide/zh/deploy_file_share_17_status.webp)
 
-如果你要手动登录，到 **凭据** 页查找这个账户的 **SMB 密码**，用户名是 `neutrino_账户名`。
+如果你要手动登录，到 **凭据** 页查找这个账户的 **SMB 密码**，用户名是 `neutrino_<account>`，`<account>` 是账户名。
 
 ![凭据页，SMB 密码 · lab 这一行标红](/guide/zh/deploy_file_share_18_credentials.webp)
 

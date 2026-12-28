@@ -4,7 +4,7 @@
 
 # Хаб Neutrino
 
-[neutrinohub.net](https://neutrinohub.net/en/)
+[neutrinohub.net](https://neutrinohub.net/ru/)
 
 **Приложения в один клик, где бы вы ни были**
 
@@ -18,7 +18,7 @@
 [![Версия](https://img.shields.io/github/v/release/iffiX/neutrino?label=%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![загрузки](https://img.shields.io/github/downloads/iffiX/neutrino/total?label=%D0%B7%D0%B0%D0%B3%D1%80%D1%83%D0%B7%D0%BA%D0%B8&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![Версия для материкового Китая](https://img.shields.io/badge/%D0%B2%D0%B5%D1%80%D1%81%D0%B8%D1%8F%20%D0%B4%D0%BB%D1%8F%20%D0%BC%D0%B0%D1%82%D0%B5%D1%80%D0%B8%D0%BA%D0%BE%D0%B2%D0%BE%D0%B3%D0%BE%20%D0%9A%D0%B8%D1%82%D0%B0%D1%8F-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
-[![Системы](https://img.shields.io/badge/%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D1%8B-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/en/reference/platforms)
+[![Системы](https://img.shields.io/badge/%D1%81%D0%B8%D1%81%D1%82%D0%B5%D0%BC%D1%8B-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/ru/reference/platforms)
 
 [![LINUX DO](https://img.shields.io/badge/LINUX%20DO-%D0%BE%D0%B1%D1%81%D1%83%D0%B6%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5-0a0e14?labelColor=0a0e14&color=ffb003&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgdmlld0JveD0iMCAwIDEyMCAxMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI%2BPGNsaXBQYXRoIGlkPSJhIj48Y2lyY2xlIGN4PSI2MCIgY3k9IjYwIiByPSI0NyIvPjwvY2xpcFBhdGg%2BPGNpcmNsZSBmaWxsPSIjZjBmMGYwIiBjeD0iNjAiIGN5PSI2MCIgcj0iNTAiLz48cmVjdCBmaWxsPSIjMWMxYzFlIiBjbGlwLXBhdGg9InVybCgjYSkiIHg9IjEwIiB5PSIxMCIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIzMCIvPjxyZWN0IGZpbGw9IiNmMGYwZjAiIGNsaXAtcGF0aD0idXJsKCNhKSIgeD0iMTAiIHk9IjQwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjQwIi8%2BPHJlY3QgZmlsbD0iI2ZmYjAwMyIgY2xpcC1wYXRoPSJ1cmwoI2EpIiB4PSIxMCIgeT0iODAiIHdpZHRoPSIxMDAiIGhlaWdodD0iMzAiLz48L3N2Zz4%3D)](https://linux.do/t/topic/3433251) <!-- scan: allow -->
 [![V2EX](https://img.shields.io/badge/V2EX-%D0%BE%D0%B1%D1%81%D1%83%D0%B6%D0%B4%D0%B5%D0%BD%D0%B8%D0%B5-0a0e14?labelColor=0a0e14&color=e5e7eb&logo=v2ex&logoColor=white)](https://www.v2ex.com/t/1267742)
@@ -31,7 +31,7 @@
 [![Tests](https://img.shields.io/endpoint?url=https://neutrinohub.net/badges/tests.json&labelColor=0a0e14)](https://github.com/iffiX/neutrino/actions/workflows/ci.yml)
 [![Code size](https://img.shields.io/github/languages/code-size/iffiX/neutrino?label=code&labelColor=0a0e14&color=a78bfa)](https://github.com/iffiX/neutrino)
 
-**[Онлайн-демо](https://neutrinohub.net/demo/)** · **[Установка и документация](https://neutrinohub.net/en/)** · [Скачать](https://github.com/iffiX/neutrino/releases/latest)
+**[Онлайн-демо](https://neutrinohub.net/demo/)** · **[Установка и документация](https://neutrinohub.net/ru/)** · [Скачать](https://github.com/iffiX/neutrino/releases/latest)
 
 <img src="../images/web/readme_hero.webp" width="100%" alt="Обзорная страница панели на ноутбуке и список приложений на телефоне" />
 
@@ -77,29 +77,29 @@ AI-инструменты быстро обновляются, требуют м
 
 | Назначение | Приложения |
 | --- | --- |
-| AI-агенты | [Claude Code](https://neutrinohub.net/en/deploy/claude_code), [Codex](https://neutrinohub.net/en/deploy/codex), [OpenCode](https://neutrinohub.net/en/deploy/opencode), [DeepSeek Harness](https://neutrinohub.net/en/deploy/dsh), [CodeBuddy Code](https://neutrinohub.net/en/deploy/codebuddy_code), [Kimi Code](https://neutrinohub.net/en/deploy/kimi_code), [Grok Build](https://neutrinohub.net/en/deploy/grok_build), [MiniMax Code](https://neutrinohub.net/en/deploy/minimax_code), [Qoder CLI](https://neutrinohub.net/en/deploy/qoder_cli), [Copilot CLI](https://neutrinohub.net/en/deploy/copilot_cli), [Gemini CLI](https://neutrinohub.net/en/deploy/gemini_cli), [pi](https://neutrinohub.net/en/deploy/pi), [Antigravity CLI](https://neutrinohub.net/en/deploy/agy) |
-| AI-harness | [CloudCLI](https://neutrinohub.net/en/deploy/cloudcli), [Codeg](https://neutrinohub.net/en/deploy/codeg) |
-| AI-ассистенты | [Hermes WebUI](https://neutrinohub.net/en/deploy/hermes_webui) |
-| AI чат-боты | [AstrBot](https://neutrinohub.net/en/deploy/astrbot) |
-| AI локальные модели | [Ollama](https://neutrinohub.net/en/deploy/ollama) |
-| AI изображения и видео | [ComfyUI](https://neutrinohub.net/en/deploy/comfyui) |
-| AI-редакторы | [VS Code](https://neutrinohub.net/en/deploy/vscode), [code-server](https://neutrinohub.net/en/deploy/code_server) |
-| AI для научных статей | [Ayakaleaf](https://neutrinohub.net/en/deploy/ayakaleaf) |
-| AI-заметки | [SiYuan](https://neutrinohub.net/en/deploy/siyuan) |
-| Хранение кода | [Gitea](https://neutrinohub.net/en/deploy/gitea) |
-| Доступ к системе | [Удалённый рабочий стол](https://neutrinohub.net/en/deploy/remote_desktop), [Общий доступ к файлам](https://neutrinohub.net/en/deploy/file_share), [Терминал](https://neutrinohub.net/en/deploy/terminal), [SSH](https://neutrinohub.net/en/deploy/ssh) |
-| Запуск контейнеров | [Контейнеры](https://neutrinohub.net/en/deploy/containers) |
+| AI-агенты | [Claude Code](https://neutrinohub.net/ru/deploy/claude_code), [Codex](https://neutrinohub.net/ru/deploy/codex), [OpenCode](https://neutrinohub.net/ru/deploy/opencode), [DeepSeek Harness](https://neutrinohub.net/ru/deploy/dsh), [CodeBuddy Code](https://neutrinohub.net/ru/deploy/codebuddy_code), [Kimi Code](https://neutrinohub.net/ru/deploy/kimi_code), [Grok Build](https://neutrinohub.net/ru/deploy/grok_build), [MiniMax Code](https://neutrinohub.net/ru/deploy/minimax_code), [Qoder CLI](https://neutrinohub.net/ru/deploy/qoder_cli), [Copilot CLI](https://neutrinohub.net/ru/deploy/copilot_cli), [Gemini CLI](https://neutrinohub.net/ru/deploy/gemini_cli), [pi](https://neutrinohub.net/ru/deploy/pi), [Antigravity CLI](https://neutrinohub.net/ru/deploy/agy) |
+| AI-harness | [CloudCLI](https://neutrinohub.net/ru/deploy/cloudcli), [Codeg](https://neutrinohub.net/ru/deploy/codeg) |
+| AI-ассистенты | [Hermes WebUI](https://neutrinohub.net/ru/deploy/hermes_webui) |
+| AI чат-боты | [AstrBot](https://neutrinohub.net/ru/deploy/astrbot) |
+| AI локальные модели | [Ollama](https://neutrinohub.net/ru/deploy/ollama) |
+| AI изображения и видео | [ComfyUI](https://neutrinohub.net/ru/deploy/comfyui) |
+| AI-редакторы | [VS Code](https://neutrinohub.net/ru/deploy/vscode), [VSCodium](https://neutrinohub.net/ru/deploy/vs_codium), [Grok Build Desktop](https://neutrinohub.net/ru/deploy/grok_build_desktop), [ZCode](https://neutrinohub.net/ru/deploy/zcode), [OpenIDEA](https://neutrinohub.net/ru/deploy/openidea) |
+| AI для научных статей | [Ayakaleaf](https://neutrinohub.net/ru/deploy/ayakaleaf) |
+| AI-заметки | [SiYuan](https://neutrinohub.net/ru/deploy/siyuan) |
+| Хранение кода | [Gitea](https://neutrinohub.net/ru/deploy/gitea) |
+| Доступ к системе | [Удалённый рабочий стол](https://neutrinohub.net/ru/deploy/remote_desktop), [Общий доступ к файлам](https://neutrinohub.net/ru/deploy/file_share), [Терминал](https://neutrinohub.net/ru/deploy/terminal), [SSH](https://neutrinohub.net/ru/deploy/ssh) |
+| Запуск контейнеров | [Контейнеры](https://neutrinohub.net/ru/deploy/containers) |
 
 Работает и то, чего нет в списке: объявите сервис сами или запустите его в контейнере, и его порты сами станут приложениями.
 
 ## Расширенные возможности
 
-- **[AI-шлюз](https://neutrinohub.net/en/hub/ai_gateway)**: настройте AI-провайдера на хабе один раз, и им смогут пользоваться Claude Code и Codex на каждом компьютере.
-- **[Удалённое включение](https://neutrinohub.net/en/hub/agents#wake)**: выключенный компьютер в локальной сети включается одним кликом в панели.
-- **[Управление несколькими машинами](https://neutrinohub.net/en/hub/agents)**: добавьте компьютеры дома и в лаборатории и видьте их процессор, память, видеокарту и температуру с одного взгляда.
-- **[Права клиентов](https://neutrinohub.net/en/hub/clients#permission-kinds)**: приложения, терминалы, файлы и удалённый рабочий стол включаются и выключаются для каждого клиента отдельно, вплоть до отдельных приложений.
-- **[Хранилище учётных данных](https://neutrinohub.net/en/hub/what_it_holds#stored-data)**: пароли общего доступа к файлам и удалённого рабочего стола и SSH-ключи создаёт и хранит хаб.
-- **[Удалённое выполнение](https://neutrinohub.net/en/access/terminal#run-one-command)**: `nclient terminal exec` запускает команды на другом компьютере, подходит и для скриптов, и для AI-агентов.
+- **[AI-шлюз](https://neutrinohub.net/ru/hub/ai_gateway)**: настройте AI-провайдера на хабе один раз, и им смогут пользоваться Claude Code и Codex на каждом компьютере.
+- **[Удалённое включение](https://neutrinohub.net/ru/hub/agents#пробуждение)**: выключенный компьютер в локальной сети включается одним кликом в панели.
+- **[Управление несколькими машинами](https://neutrinohub.net/ru/hub/agents)**: добавьте компьютеры дома и в лаборатории и видьте их процессор, память, видеокарту и температуру с одного взгляда.
+- **[Права клиентов](https://neutrinohub.net/ru/hub/clients#виды-разрешении)**: приложения, терминалы, файлы и удалённый рабочий стол включаются и выключаются для каждого клиента отдельно, вплоть до отдельных приложений.
+- **[Хранилище учётных данных](https://neutrinohub.net/ru/hub/what_it_holds#хранимые-данные)**: пароли общего доступа к файлам и удалённого рабочего стола и SSH-ключи создаёт и хранит хаб.
+- **[Удалённое выполнение](https://neutrinohub.net/ru/access/terminal#выполнение-однои-команды)**: `nclient terminal exec` запускает команды на другом компьютере, подходит и для скриптов, и для AI-агентов.
 
 ## Почему Хаб Neutrino
 
@@ -121,7 +121,7 @@ AI-инструменты быстро обновляются, требуют м
 | Доступ со всего мира | ✅ Бесплатно | ❌ Открывать порт | ❌ Открывать порт | ❌ $19.8/мес. |
 | Платный тариф | ✅ Нет | ❌ Есть | ❌ Есть | ❌ Есть |
 
-Цены и ограничения взяты со страниц каждой компании на 2026-10-30. Для сторонних сервисов действуют их собственные правила о пропускной способности и аккаунтах. [Полное сравнение](https://neutrinohub.net/en/compare)
+Цены и ограничения взяты со страниц каждой компании на 2026-10-30. Для сторонних сервисов действуют их собственные правила о пропускной способности и аккаунтах. [Полное сравнение](https://neutrinohub.net/ru/compare)
 
 ## Установка
 
@@ -133,7 +133,7 @@ AI-инструменты быстро обновляются, требуют м
 
    <img src="../images/web/search_hub.svg" width="100%" alt="Поиск Neutrino Hub и запуск" />
 
-1. Установите клиент на телефон или другой компьютер. iPhone требует [самостоятельной подписи](https://neutrinohub.net/en/access/ios).
+1. Установите клиент на телефон или другой компьютер. iPhone требует [самостоятельной подписи](https://neutrinohub.net/ru/access/ios).
 
    [![Скачать: Windows, macOS, Linux, Android, iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-%D0%A1%D0%BA%D0%B0%D1%87%D0%B0%D1%82%D1%8C-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
@@ -201,7 +201,7 @@ nhub setup
 
 </details>
 
-Как добавить другой компьютер, описано на странице [Агенты](https://neutrinohub.net/en/hub/agents), обновление и удаление на страницах [Обновление с 0.5](https://neutrinohub.net/en/hub/upgrade) и [Удаление](https://neutrinohub.net/en/hub/uninstall).
+Как добавить другой компьютер, описано на странице [Агенты](https://neutrinohub.net/ru/hub/agents), обновление и удаление на страницах [Обновление с 0.5](https://neutrinohub.net/ru/hub/upgrade) и [Удаление](https://neutrinohub.net/ru/hub/uninstall).
 
 ## Статьи в блогах
 
@@ -226,7 +226,7 @@ nhub setup
 <details>
 <summary><b>Как пользоваться AI-шлюзом и что для этого нужно</b></summary>
 
-Добавьте ключ API или аккаунт с подпиской на хабе один раз, и им будут пользоваться AI-инструменты на каждом компьютере. Подходят и локальные модели Ollama на ваших компьютерах. Подробности на странице [AI-шлюз](https://neutrinohub.net/en/hub/ai_gateway).
+Добавьте ключ API или аккаунт с подпиской на хабе один раз, и им будут пользоваться AI-инструменты на каждом компьютере. Подходят и локальные модели Ollama на ваших компьютерах. Подробности на странице [AI-шлюз](https://neutrinohub.net/ru/hub/ai_gateway).
 
 </details>
 
@@ -254,13 +254,13 @@ nhub setup
 <details>
 <summary><b>Это безопасно, нужна ли регистрация</b></summary>
 
-Регистрация не нужна. Ссылки для подключения вы создаёте в панели, и войти могут только те, кому вы разрешили. Каждое подключение идёт через один защищённый порт хаба, и между устройством и хабом всё зашифровано от начала до конца. Подробности на странице [Модель безопасности](https://neutrinohub.net/en/share/security).
+Регистрация не нужна. Ссылки для подключения вы создаёте в панели, и войти могут только те, кому вы разрешили. Каждое подключение идёт через один защищённый порт хаба, и между устройством и хабом всё зашифровано от начала до конца. Подробности на странице [Модель безопасности](https://neutrinohub.net/ru/share/security).
 
 </details>
 
 ## Документация и сообщество
 
-- [Документация](https://neutrinohub.net/en/); новичкам начинать с [быстрого старта](https://neutrinohub.net/en/quick-start)
+- [Документация](https://neutrinohub.net/ru/); новичкам начинать с [быстрого старта](https://neutrinohub.net/ru/quick-start)
 - [Пост на LINUX DO](https://linux.do/t/topic/3433251), [пост на V2EX](https://www.v2ex.com/t/1267742), [пост на NodeSeek](https://www.nodeseek.com/post-1157807-1)
 - Пул-реквесты, правки документации и руководства приветствуются
 

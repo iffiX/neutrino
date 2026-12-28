@@ -28,14 +28,14 @@ nclient ssh config install
 ```
 
 ```text
-已在 ~/.ssh/config 里加上 Include ~/.ssh/neutrino_config
+added Include ~/.ssh/neutrino_config to ~/.ssh/config
 ```
 
 开关和这条命令的作用相同，都只在 `~/.ssh/config` 第一行添加一句 `Include`，不修改其他内容。
 
 ## 连接系统
 
-主机名是系统在面板上的名称加上 `.nt`。如果要更换账户，写成 `ssh <账户>@<系统>.nt`。不写账户时，使用这个系统的默认账户。
+主机名是系统在面板上的名称加上 `.nt`。如果要更换账户，写成 `ssh <account>@<system>.nt`。不写账户时，使用这个系统的默认账户。
 
 ```bash
 ssh my-computer.nt
@@ -53,7 +53,7 @@ Linux 5.15.0-198-generic
 
 `scp`、`sftp`、`rsync`、`git` 都可以这样使用，`rsync` 要在两端都安装。
 
-使用 VS Code、JetBrains 的远程开发时，主机名填写 `<系统>.nt`。
+使用 VS Code、JetBrains 的远程开发时，主机名填写 `<system>.nt`。
 
 FileZilla 这类软件不读取 SSH 配置，这时填写 **SSH** 页上列出的本机地址和端口，也可以运行 `nclient ssh list` 查询。
 
@@ -112,7 +112,7 @@ Host server1
 
 ## 注意
 
-客户端运行时才能连接，客户端关闭时会提示客户端没有运行。如果两台中枢有同名系统，主机名会变成 `<系统>.<中枢>.nt`。经由运行 0.7.2 或更新版本被控端的系统，`ssh -L` 和 `ProxyJump` 可以连接这个系统能访问的任何主机和端口。
+客户端运行时才能连接，客户端关闭时会提示客户端没有运行。如果两台中枢有同名系统，主机名会变成 `<system>.<hub>.nt`。经由运行 0.7.2 或更新版本被控端的系统，`ssh -L` 和 `ProxyJump` 可以连接这个系统能访问的任何主机和端口。
 
 ## 密钥
 

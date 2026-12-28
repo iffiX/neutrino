@@ -137,10 +137,10 @@ These steps use DeepSeek. For other providers, see [AI gateway](/en/hub/ai_gatew
    ![The API token list open, with the saved token marked in red](/guide/en/hub_ai_gateway_04_provider_token.webp "Choose the saved token")
    ![The completed provider form, with Save provider marked in red](/guide/en/hub_ai_gateway_05_provider_form.webp "Select Save provider")
 
-1. A new row appears in the list. Select **Apply providers**, and only then does the change take effect. After a few seconds, refresh the page. When **Activity** at the top of the page shows **deepseek 2** after **Serving**, this stage is complete.
+1. A new row appears in the list. Select **Apply providers**, and only then does the change take effect. After a few seconds, refresh the page. Under **Activity** at the top of the page, a line starts with the model count, such as **Serving 11 models**. When that line shows **deepseek 2**, this stage is complete.
 
    ![The provider list and a yellow notice, with Apply providers marked in red](/guide/en/hub_ai_gateway_06_provider_list.webp "Select Apply providers")
-   ![Activity showing the models served, 2 of them from deepseek](/guide/en/hub_ai_gateway_09_page_serving.webp "deepseek 2 after Serving")
+   ![Activity showing the models served, 2 of them from deepseek](/guide/en/hub_ai_gateway_09_page_serving.webp "deepseek 2 after the model count")
 
 ## Step 3: Install CloudCLI in the panel
 

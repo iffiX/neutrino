@@ -90,7 +90,7 @@ DeepSeek Harness 能用[应用分享](/share/web_share)生成链接，对方用�
 
 会话里的智能体以这个账户运行，能读写它的文件，也能运行命令，对方同样能做这些操作，所以链接只发给你信任的人。
 
-在 Linux 上，DeepSeek Harness 每次启动时把登录口令写进系统日志。属于 `adm`、`systemd-journal` 或 `wheel` 组的账户能读系统日志，所以能登录别人正在运行的实例。macOS 和 Windows 上的日志只有这个账户自己能读。
+在 Linux 上，DeepSeek Harness 每次启动时把登录令牌写进系统日志。属于 `adm`、`systemd-journal` 或 `wheel` 组的账户能读系统日志，所以能登录别人正在运行的实例。macOS 和 Windows 上的日志只有这个账户自己能读。
 
 如果这个账户的主目录里有 `.env` 文件，并且文件里设置了影响程序启动或联网的变量，DeepSeek Harness 无法启动。这时去掉这些变量，再按 **启动**。
 

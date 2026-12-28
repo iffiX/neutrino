@@ -48,7 +48,7 @@ Every method turns on the same way. The following steps use OpenFrp:
 
    ![Access page with the Add access button marked in red](/guide/en/access_ways_in_01_page.webp)
 
-1. The list holds all eleven methods, and the ones already on show **on**. Tick the method you want, then select **Close** at the bottom of the window. Its card appears on the page with its switch off.
+1. The list holds all eleven methods, and the ones already on show **on**. Tick the method you want, then select **Close** at the bottom of the window. Its card appears under the page's **Methods** heading with its switch off.
 
    ![The Add access list with OpenFrp ticked and marked in red](/guide/en/access_ways_in_02_add.webp)
 
@@ -77,6 +77,23 @@ In the hub row's **Configure** in the client, you can turn off a route you do no
 The hub can run NetBird, EasyTier and Tailscale at the same time, and you choose one in the hub row's **Configure** in the client.
 
 Smart routing applies only to clients. A share link holds one address, fixed when the link is generated. To make a share use a route turned on later, share again, as [App share](/en/share/web_share) describes.
+
+## Virtual network ranges and routes
+
+With a virtual network on, the **Access** page shows a **Virtual network ranges** table under its **Methods** card. Each row is one virtual network with its range, then **Overlap** or **No overlap**. A range can overlap another virtual network or a network of this system. The row then names the network it overlaps and where to change the range:
+
+- **NetBird:** in the NetBird console, under **Settings › Networks › Network Range**; see [Change the range NetBird assigns](/en/access/netbird#change-the-range-netbird-assigns).
+- **EasyTier in manual mode:** select **Pick another range** in EasyTier's settings; see [EasyTier](/en/access/easytier#maintenance).
+- **EasyTier in console mode:** in this network's settings in the EasyTier console.
+- **Tailscale:** in the Tailscale console's settings; see [Change the address Tailscale assigns](/en/access/tailscale#change-the-address-tailscale-assigns).
+
+![The Virtual network ranges table, listing each virtual network's range and whether it overlaps](/guide/en/access_ways_in_10_ranges.webp "Virtual network ranges")
+
+A virtual network whose range overlaps a network of this system itself does not start. Change the range, then select **Apply access** again.
+
+In each virtual network's settings, the **LAN routes** section also has the switch **Try to accept this network's routes**, which is off by default. Turn it on and select **Apply LAN routes**. While it is on, the hub tries to take the subnet routes that other members of the network offer. The hub then reaches the networks those members sit on. The hub takes all the routes or none: when none overlaps a network of the hub, it takes them all and the section shows the accepted routes; when one overlaps, it takes none and the section lists the overlapping routes. The client's Settings page has a switch of the same name, which decides whether the client itself takes routes; see [Desktop client](/en/access/desktop#settings).
+
+![The Try to accept this network's routes switch in the LAN routes section, boxed in red](/guide/en/access_ways_in_11_routes_switch.webp "Try to accept this network's routes")
 
 ## Free quotas
 

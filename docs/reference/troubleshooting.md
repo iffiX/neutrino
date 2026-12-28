@@ -225,6 +225,18 @@ Firefox 有自己的证书列表，所以你要按 **安装证书** 里 Firefox 
 
 虚拟网的网段和另一个虚拟网重叠，或者和这个系统的网络重叠。修改 EasyTier 的地址，或者到 **网络** 页修改局域网地址。NetBird 的网段在它的控制台里修改，见[修改 NetBird 分配的网段](/access/netbird#修改-netbird-分配的网段)。
 
+### `overlay_range_blocked`
+
+这个虚拟网的网段和这个系统自己的网络重叠，所以没有启动。外部访问页的 **虚拟网网段** 表里，重叠的那一行标着 **重叠**，后面说明去哪里修改。手动模式的 EasyTier 在设置里按 **换一个网段**。
+
+### `easytier_range_exhausted`
+
+`10.0.0.0/8` 里的网段都已经有虚拟网在用，**换一个网段** 找不到空的。先停用一个不用的虚拟网，空出一个网段，再按一次。
+
+### `easytier_range_console`
+
+控制台模式的 EasyTier，网段在 EasyTier 控制台里这个网络的设置中修改，面板上不能换。
+
 ### `overlay_route_overlap`
 
 一条虚拟网路由和这个系统的网络重叠。到管理这个虚拟网的控制台修改这条路由。
@@ -574,11 +586,35 @@ DHCP 范围错误。改成这个网段里的范围。
 
 ### `version_locked`
 
-这个应用的版本不能选择，它跟随系统或者被控端。你不用处理。
+这个应用的版本是固定的，不能选择。
+
+如果这个应用的版本跟随系统或者被控端，你不用处理。
+
+如果系统上的这个程序是你自己安装的，中枢只列出它现在的版本。例如你自己的 Podman 或 Ollama，或者 Windows 上你给整台电脑安装的 VSCodium、OpenIDEA、Grok Build 桌面端。要让应用换版本，先卸载你自己安装的那一份。
 
 ### `apply_failed`
 
 这个系统无法应用这份配置，后面显示原因。按原因处理后，再按一次。
+
+### `module_obsolete`
+
+这个模块已经不再支持，见[应用的分类](/deploy/app_kinds#不再支持)。已经安装的可以启动、停止和卸载，不能新安装、换版本、勾选组件或启用新账户。code-server 请换成 [VSCodium](/deploy/vs_codium)。
+
+### `components_empty`
+
+至少要勾选一个组件。要整个去掉这个应用，按 **卸载**。
+
+### `component_unsupported`、`component_unknown`
+
+这个系统不能安装这个组件，比如没有桌面的系统不能装桌面版。这种组件的勾选框是灰色的。
+
+### `network_app_not_chosen`
+
+这个模块的 **网页服务** 没有勾选，所以不能为账户启用。先勾选 **网页服务**，再启用账户。
+
+### `module_make_failed`
+
+中枢从发布方的文件里做 OpenIDEA 的模块文件时失败，后面是文件名和原因。检查中枢所在系统的磁盘空间，再按一次 **安装**，或者换一个版本。
 
 ### 灰色的卡片
 
@@ -680,7 +716,7 @@ npm 安装时内存耗尽。关闭其他程序释放内存，再按 **应用 Clo
 
 这个 CloudCLI 已经有一个密码不同的管理员。中枢重置或者重新安装后，CloudCLI 会自动使用新的数据库，旧文件会保留。
 
-### `cloudcli_port_taken`、`code_server_port_taken`、`codeg_port_taken`、`siyuan_port_taken`、`codebuddy_code_port_taken`
+### `cloudcli_port_taken`、`code_server_port_taken`、`codeg_port_taken`、`siyuan_port_taken`、`codebuddy_code_port_taken`、`openidea_port_taken`
 
 页面显示 **已被占用**，其他程序正在使用这个端口。停止那个程序，再按一次。
 
@@ -813,6 +849,10 @@ SSH 服务器没有中枢生成的密钥。再按一次 **应用 SSH 服务器**
 ### `entry_unknown`
 
 按 **打开** 时，这个应用的网页已经不再发布，比如应用已经停止或卸载。刷新页面，确认这一行还在再按。
+
+### `declared_service_name_invalid`
+
+服务名称只能用英文字母、数字、空格、`-`、`_` 和 `.`。改一个名称，再按一次。
 
 ### `forward_port_unavailable`
 
@@ -1049,7 +1089,7 @@ Tailscale 不接受中枢给的这个密钥。再按一次 **使用**，中枢�
 
 ### `overlay_auto_connect_other`
 
-另一个中枢已经打开了 **启动时自动连接**，同一时间只能有一个中枢打开它。先到那个中枢的 **配置** 里关掉，再回来打开。
+另一个中枢已经打开了 **启动时自动使用**，同一时间只能有一个中枢打开它。先到那个中枢的 **配置** 里关掉，再回来打开。
 
 ### `path_last`
 
@@ -1205,9 +1245,9 @@ Windows 已经用另一个账号连接这台服务器。先断开那个连接。
 
 Windows 的客户端守护服务缺失或者已停止，文件适配器由它运行。运行 `sc query NeutrinoClientDaemon`。如果服务缺失，重新安装客户端。
 
-### `files_adapter_in_use`
+### `client_not_holder`
 
-屏幕显示 **文件适配器正被这台电脑上的另一个账户使用**。让那个账户退出客户端。
+挂载的一行显示 **客户端的系统服务没有接受这个客户端；请退出客户端后重新打开**。客户端的系统服务只为持有这台电脑的那个客户端挂载共享。退出客户端，再重新打开它。
 
 ## 客户端：终端页
 
@@ -1346,7 +1386,7 @@ Windows 的客户端守护服务缺失或者已停止，文件适配器由它运
 中枢没有这个系统的记录，或者中枢的密钥已更改。
 
 1. 到面板 **被控端** 页按 **用链接添加**，生成新链接。
-1. 在这个系统上运行 `sudo nagent join '<链接>'`。
+1. 在这个系统上运行 `sudo nagent join '<link>'`。
 
 ### `replaced`
 

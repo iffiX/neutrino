@@ -18,7 +18,7 @@
 [![版本](https://img.shields.io/github/v/release/iffiX/neutrino?label=%E7%89%88%E6%9C%AC&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![下載](https://img.shields.io/github/downloads/iffiX/neutrino/total?label=%E4%B8%8B%E8%BC%89&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases)
 [![中國大陸版](https://img.shields.io/badge/%E4%B8%AD%E5%9C%8B%E5%A4%A7%E9%99%B8%E7%89%88-CNB-0a0e14?labelColor=0a0e14&color=22d3ee)](https://cnb.cool/iffi-X/neutrino/-/releases)
-[![系統](https://img.shields.io/badge/%E7%B3%BB%E7%B5%B1-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/reference/platforms)
+[![系統](https://img.shields.io/badge/%E7%B3%BB%E7%B5%B1-Linux%20%C2%B7%20macOS%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20iOS-0a0e14?labelColor=0a0e14&color=a78bfa)](https://neutrinohub.net/zh-tw/reference/platforms)
 
 [![LINUX DO](https://img.shields.io/badge/LINUX%20DO-%E8%A8%8E%E8%AB%96-0a0e14?labelColor=0a0e14&color=ffb003&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCIgdmlld0JveD0iMCAwIDEyMCAxMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI%2BPGNsaXBQYXRoIGlkPSJhIj48Y2lyY2xlIGN4PSI2MCIgY3k9IjYwIiByPSI0NyIvPjwvY2xpcFBhdGg%2BPGNpcmNsZSBmaWxsPSIjZjBmMGYwIiBjeD0iNjAiIGN5PSI2MCIgcj0iNTAiLz48cmVjdCBmaWxsPSIjMWMxYzFlIiBjbGlwLXBhdGg9InVybCgjYSkiIHg9IjEwIiB5PSIxMCIgd2lkdGg9IjEwMCIgaGVpZ2h0PSIzMCIvPjxyZWN0IGZpbGw9IiNmMGYwZjAiIGNsaXAtcGF0aD0idXJsKCNhKSIgeD0iMTAiIHk9IjQwIiB3aWR0aD0iMTAwIiBoZWlnaHQ9IjQwIi8%2BPHJlY3QgZmlsbD0iI2ZmYjAwMyIgY2xpcC1wYXRoPSJ1cmwoI2EpIiB4PSIxMCIgeT0iODAiIHdpZHRoPSIxMDAiIGhlaWdodD0iMzAiLz48L3N2Zz4%3D)](https://linux.do/t/topic/3433251) <!-- scan: allow -->
 [![V2EX](https://img.shields.io/badge/V2EX-%E8%A8%8E%E8%AB%96-0a0e14?labelColor=0a0e14&color=e5e7eb&logo=v2ex&logoColor=white)](https://www.v2ex.com/t/1267742)
@@ -31,7 +31,7 @@
 [![Tests](https://img.shields.io/endpoint?url=https://neutrinohub.net/badges/tests.json&labelColor=0a0e14)](https://github.com/iffiX/neutrino/actions/workflows/ci.yml)
 [![Code size](https://img.shields.io/github/languages/code-size/iffiX/neutrino?label=code&labelColor=0a0e14&color=a78bfa)](https://github.com/iffiX/neutrino)
 
-**[線上展示](https://neutrinohub.net/demo/)** · **[安裝及文件](https://neutrinohub.net/)** · [下載](https://github.com/iffiX/neutrino/releases/latest)
+**[線上展示](https://neutrinohub.net/demo/)** · **[安裝及文件](https://neutrinohub.net/zh-tw/)** · [下載](https://github.com/iffiX/neutrino/releases/latest)
 
 <img src="../images/web/readme_hero_zh.webp" width="100%" alt="電腦上的面板總覽，手機上的應用程式清單" />
 
@@ -77,29 +77,29 @@ AI 工具更新快、設定多，有些預設來源安裝還慢。微子中樞�
 
 | 用途 | 應用程式 |
 | --- | --- |
-| AI agent | [Claude Code](https://neutrinohub.net/deploy/claude_code)、[Codex](https://neutrinohub.net/deploy/codex)、[OpenCode](https://neutrinohub.net/deploy/opencode)、[DeepSeek Harness](https://neutrinohub.net/deploy/dsh)、[CodeBuddy Code](https://neutrinohub.net/deploy/codebuddy_code)、[Kimi Code](https://neutrinohub.net/deploy/kimi_code)、[Grok Build](https://neutrinohub.net/deploy/grok_build)、[MiniMax Code](https://neutrinohub.net/deploy/minimax_code)、[Qoder CLI](https://neutrinohub.net/deploy/qoder_cli)、[Copilot CLI](https://neutrinohub.net/deploy/copilot_cli)、[Gemini CLI](https://neutrinohub.net/deploy/gemini_cli)、[pi](https://neutrinohub.net/deploy/pi)、[Antigravity CLI](https://neutrinohub.net/deploy/agy) |
-| AI harness | [CloudCLI](https://neutrinohub.net/deploy/cloudcli)、[Codeg](https://neutrinohub.net/deploy/codeg) |
-| AI 助理 | [Hermes WebUI](https://neutrinohub.net/deploy/hermes_webui) |
-| AI 聊天機器人 | [AstrBot](https://neutrinohub.net/deploy/astrbot) |
-| AI 本機模型 | [Ollama](https://neutrinohub.net/deploy/ollama) |
-| AI 生圖和影片 | [ComfyUI](https://neutrinohub.net/deploy/comfyui) |
-| AI 編輯器 | [VS Code](https://neutrinohub.net/deploy/vscode)、[code-server](https://neutrinohub.net/deploy/code_server) |
-| AI 寫論文 | [Ayakaleaf](https://neutrinohub.net/deploy/ayakaleaf) |
-| AI 筆記 | [思源筆記](https://neutrinohub.net/deploy/siyuan) |
-| 放程式碼 | [Gitea](https://neutrinohub.net/deploy/gitea) |
-| 系統存取 | [遠端桌面](https://neutrinohub.net/deploy/remote_desktop)、[檔案共用](https://neutrinohub.net/deploy/file_share)、[終端機](https://neutrinohub.net/deploy/terminal)、[SSH](https://neutrinohub.net/deploy/ssh) |
-| 跑容器 | [容器](https://neutrinohub.net/deploy/containers) |
+| AI agent | [Claude Code](https://neutrinohub.net/zh-tw/deploy/claude_code)、[Codex](https://neutrinohub.net/zh-tw/deploy/codex)、[OpenCode](https://neutrinohub.net/zh-tw/deploy/opencode)、[DeepSeek Harness](https://neutrinohub.net/zh-tw/deploy/dsh)、[CodeBuddy Code](https://neutrinohub.net/zh-tw/deploy/codebuddy_code)、[Kimi Code](https://neutrinohub.net/zh-tw/deploy/kimi_code)、[Grok Build](https://neutrinohub.net/zh-tw/deploy/grok_build)、[MiniMax Code](https://neutrinohub.net/zh-tw/deploy/minimax_code)、[Qoder CLI](https://neutrinohub.net/zh-tw/deploy/qoder_cli)、[Copilot CLI](https://neutrinohub.net/zh-tw/deploy/copilot_cli)、[Gemini CLI](https://neutrinohub.net/zh-tw/deploy/gemini_cli)、[pi](https://neutrinohub.net/zh-tw/deploy/pi)、[Antigravity CLI](https://neutrinohub.net/zh-tw/deploy/agy) |
+| AI harness | [CloudCLI](https://neutrinohub.net/zh-tw/deploy/cloudcli)、[Codeg](https://neutrinohub.net/zh-tw/deploy/codeg) |
+| AI 助理 | [Hermes WebUI](https://neutrinohub.net/zh-tw/deploy/hermes_webui) |
+| AI 聊天機器人 | [AstrBot](https://neutrinohub.net/zh-tw/deploy/astrbot) |
+| AI 本機模型 | [Ollama](https://neutrinohub.net/zh-tw/deploy/ollama) |
+| AI 生圖和影片 | [ComfyUI](https://neutrinohub.net/zh-tw/deploy/comfyui) |
+| AI 編輯器 | [VS Code](https://neutrinohub.net/zh-tw/deploy/vscode)、[VSCodium](https://neutrinohub.net/zh-tw/deploy/vs_codium)、[Grok Build 桌面版](https://neutrinohub.net/zh-tw/deploy/grok_build_desktop)、[ZCode](https://neutrinohub.net/zh-tw/deploy/zcode)、[OpenIDEA](https://neutrinohub.net/zh-tw/deploy/openidea) |
+| AI 寫論文 | [Ayakaleaf](https://neutrinohub.net/zh-tw/deploy/ayakaleaf) |
+| AI 筆記 | [思源筆記](https://neutrinohub.net/zh-tw/deploy/siyuan) |
+| 放程式碼 | [Gitea](https://neutrinohub.net/zh-tw/deploy/gitea) |
+| 系統存取 | [遠端桌面](https://neutrinohub.net/zh-tw/deploy/remote_desktop)、[檔案共用](https://neutrinohub.net/zh-tw/deploy/file_share)、[終端機](https://neutrinohub.net/zh-tw/deploy/terminal)、[SSH](https://neutrinohub.net/zh-tw/deploy/ssh) |
+| 跑容器 | [容器](https://neutrinohub.net/zh-tw/deploy/containers) |
 
 清單裡沒有的也能用：自己宣告服務或者用容器跑，連接埠會自動變成應用程式。
 
 ## 進階功能
 
-- **[AI 閘道](https://neutrinohub.net/hub/ai_gateway)**：AI 提供者在中樞上設定一次，每台電腦上的 Claude Code、Codex 都能用。
-- **[遠端喚醒](https://neutrinohub.net/hub/agents#唤醒)**：在面板上一鍵喚醒區域網路裡關機的電腦。
-- **[多機管理](https://neutrinohub.net/hub/agents)**：家裡、實驗室的多台電腦都加進來，CPU、記憶體、顯示卡、溫度一眼看清。
-- **[用戶端權限](https://neutrinohub.net/hub/clients#权限种类)**：每個用戶端能用哪些應用程式、終端機、檔案、遠端桌面，分別開關，可以細到每個應用程式。
-- **[認證資訊保險庫](https://neutrinohub.net/hub/what_it_holds#保存的数据)**：檔案共用、遠端桌面的密碼和 SSH 金鑰由中樞產生和保管。
-- **[遠端執行](https://neutrinohub.net/access/terminal#运行一条命令)**：`nclient terminal exec` 在別的電腦上跑指令，腳本和 AI agent 都能用。
+- **[AI 閘道](https://neutrinohub.net/zh-tw/hub/ai_gateway)**：AI 提供者在中樞上設定一次，每台電腦上的 Claude Code、Codex 都能用。
+- **[遠端喚醒](https://neutrinohub.net/zh-tw/hub/agents#喚醒)**：在面板上一鍵喚醒區域網路裡關機的電腦。
+- **[多機管理](https://neutrinohub.net/zh-tw/hub/agents)**：家裡、實驗室的多台電腦都加進來，CPU、記憶體、顯示卡、溫度一眼看清。
+- **[用戶端權限](https://neutrinohub.net/zh-tw/hub/clients#權限種類)**：每個用戶端能用哪些應用程式、終端機、檔案、遠端桌面，分別開關，可以細到每個應用程式。
+- **[認證資訊保險庫](https://neutrinohub.net/zh-tw/hub/what_it_holds#儲存的資料)**：檔案共用、遠端桌面的密碼和 SSH 金鑰由中樞產生和保管。
+- **[遠端執行](https://neutrinohub.net/zh-tw/access/terminal#執行一條指令)**：`nclient terminal exec` 在別的電腦上跑指令，腳本和 AI agent 都能用。
 
 ## 為什麼選它
 
@@ -121,7 +121,7 @@ AI 工具更新快、設定多，有些預設來源安裝還慢。微子中樞�
 | 全球連線 | ✅ 免費 | ❌ 自己開連接埠 | ❌ 自己開連接埠 | ❌ $19.8/月 |
 | 付費方案 | ✅ 沒有 | ❌ 有 | ❌ 有 | ❌ 有 |
 
-價格和限制來自 2026-10-30 各家頁面。第三方服務以它們的頻寬和帳號規定為準。[完整比較](https://neutrinohub.net/compare)
+價格和限制來自 2026-10-30 各家頁面。第三方服務以它們的頻寬和帳號規定為準。[完整比較](https://neutrinohub.net/zh-tw/compare)
 
 ## 安裝
 
@@ -133,7 +133,7 @@ AI 工具更新快、設定多，有些預設來源安裝還慢。微子中樞�
 
    <img src="../images/web/search_hub_zh.svg" width="100%" alt="搜尋 Neutrino Hub 並打開" />
 
-1. 在手機或另一台電腦上安裝用戶端。iPhone 要[自己簽署](https://neutrinohub.net/access/ios)。
+1. 在手機或另一台電腦上安裝用戶端。iPhone 要[自己簽署](https://neutrinohub.net/zh-tw/access/ios)。
 
    [![下載：Windows、macOS、Linux、Android、iPhone](https://img.shields.io/badge/Windows%20%C2%B7%20macOS%20%C2%B7%20Linux%20%C2%B7%20Android%20%C2%B7%20iPhone-%E4%B8%8B%E8%BC%89-22d3ee?style=for-the-badge&labelColor=0a0e14&color=22d3ee)](https://github.com/iffiX/neutrino/releases/latest)
 
@@ -201,7 +201,7 @@ nhub setup
 
 </details>
 
-新增另一台電腦見[被控端](https://neutrinohub.net/hub/agents)，升級和解除安裝見[從 0.5 升級](https://neutrinohub.net/hub/upgrade)和[解除安裝](https://neutrinohub.net/hub/uninstall)。
+新增另一台電腦見[被控端](https://neutrinohub.net/zh-tw/hub/agents)，升級和解除安裝見[從 0.5 升級](https://neutrinohub.net/zh-tw/hub/upgrade)和[解除安裝](https://neutrinohub.net/zh-tw/hub/uninstall)。
 
 ## 部落格教學
 
@@ -226,7 +226,7 @@ Claude 內建的遠端只管 Claude。微子·中樞把 Claude Code、Codex、Op
 <details>
 <summary><b>AI 閘道怎麼用，要準備什麼</b></summary>
 
-API 金鑰或者訂閱帳號在中樞上新增一次，每台電腦上的 AI 工具都能用，也能用自己電腦上 Ollama 的本機模型。詳情見 [AI 閘道](https://neutrinohub.net/hub/ai_gateway)。
+API 金鑰或者訂閱帳號在中樞上新增一次，每台電腦上的 AI 工具都能用，也能用自己電腦上 Ollama 的本機模型。詳情見 [AI 閘道](https://neutrinohub.net/zh-tw/hub/ai_gateway)。
 
 </details>
 
@@ -254,13 +254,13 @@ API 金鑰或者訂閱帳號在中樞上新增一次，每台電腦上的 AI 工
 <details>
 <summary><b>安全嗎，要註冊嗎</b></summary>
 
-不需要註冊，加入連結由你在面板上產生，只有你許可的人才能存取。所有連線都經過中樞一個受保護的連接埠，裝置和中樞之間全程加密。詳情見[安全模型](https://neutrinohub.net/share/security)。
+不需要註冊，加入連結由你在面板上產生，只有你許可的人才能存取。所有連線都經過中樞一個受保護的連接埠，裝置和中樞之間全程加密。詳情見[安全模型](https://neutrinohub.net/zh-tw/share/security)。
 
 </details>
 
 ## 文件和社群
 
-- [文件](https://neutrinohub.net/)，新手從[快速上手](https://neutrinohub.net/quick-start)讀起
+- [文件](https://neutrinohub.net/zh-tw/)，新手從[快速上手](https://neutrinohub.net/zh-tw/quick-start)讀起
 - [LINUX DO 貼文](https://linux.do/t/topic/3433251)，[V2EX 貼文](https://www.v2ex.com/t/1267742)，[NodeSeek 貼文](https://www.nodeseek.com/post-1157807-1)
 - 歡迎提 PR、補文件、寫教學
 

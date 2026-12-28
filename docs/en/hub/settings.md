@@ -92,7 +92,7 @@ To **Regenerate certificate**, first select **Disable HTTPS**. After you confirm
 
 ![The Hub name section with Apply name marked](/guide/en/hub_settings_07_name.webp)
 
-After you change **Language** or **Appearance**, select the apply button of that section, and every page updates.
+After you change **Language** or **Appearance**, select the apply button of that section, and every page updates. **Language** offers eight languages: English, 简体中文, 繁體中文, 日本語, 한국어, Türkçe, Русский and Deutsch. A text missing in one language reads in English.
 
 ![The Language section](/guide/en/hub_settings_14_language.webp "Language")
 ![The Appearance section](/guide/en/hub_settings_15_theme.webp "Appearance")

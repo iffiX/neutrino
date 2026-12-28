@@ -1,4 +1,5 @@
 import type { DefaultTheme } from "vitepress";
+import type { SiteLocale } from "./locales/site_locale";
 
 export const GITHUB_URL = "https://github.com/iffiX/neutrino";
 
@@ -104,7 +105,10 @@ export const sidebar: DefaultTheme.SidebarItem[] = [
         text: "AI 编辑器",
         items: [
           { text: "VS Code", link: "/deploy/vscode" },
-          { text: "code-server", link: "/deploy/code_server" },
+          { text: "VSCodium", link: "/deploy/vs_codium" },
+          { text: "Grok Build 桌面端", link: "/deploy/grok_build_desktop" },
+          { text: "ZCode", link: "/deploy/zcode" },
+          { text: "OpenIDEA", link: "/deploy/openidea" },
         ],
       },
       {
@@ -261,6 +265,7 @@ const ENGLISH: Record<string, string> = {
   跑容器: "Containers",
   已有的服务和设备: "Existing services and devices",
   思源笔记: "SiYuan",
+  "Grok Build 桌面端": "Grok Build Desktop",
   容器: "Containers",
   加入已有的服务: "Add existing services",
   访问没有安装被控端的设备: "Devices without an agent",
@@ -293,11 +298,8 @@ function english(text: string): string {
   return ENGLISH[text] ?? text;
 }
 
-/** An internal link under /en/; the demo opens in English; outside links stay. */
+/** An internal link under /en/; the demo and outside links stay. */
 function englishLink(link: string): string {
-  if (link === DEMO_URL) {
-    return `${DEMO_URL}?lang=en`;
-  }
   return link.startsWith("/") ? `/en${link}` : link;
 }
 
@@ -323,3 +325,40 @@ export const navEn: DefaultTheme.NavItem[] = nav.map((item) =>
 );
 
 export const sidebarEn: DefaultTheme.SidebarItem[] = sidebar.map(englishItem);
+
+/** A translated language's nav: its words, links under /<key>/, the demo in that language. */
+export function translatedNav(locale: SiteLocale): DefaultTheme.NavItem[] {
+  const words = (text: string) => locale.labels[text] ?? english(text);
+  return nav.map((item) =>
+    "link" in item
+      ? {
+          ...item,
+          text: words(item.text),
+          link:
+            typeof item.link === "string"
+              ? translatedLink(item.link, locale)
+              : item.link,
+          activeMatch: item.activeMatch?.replace("^/", `^/${locale.key}/`),
+        }
+      : item,
+  );
+}
+
+/** A translated language's sidebar. */
+export function translatedSidebar(
+  locale: SiteLocale,
+): DefaultTheme.SidebarItem[] {
+  const words = (text: string) => locale.labels[text] ?? english(text);
+  const item = <T extends DefaultTheme.SidebarItem>(entry: T): T => ({
+    ...entry,
+    text: entry.text === undefined ? undefined : words(entry.text),
+    link:
+      entry.link === undefined ? undefined : translatedLink(entry.link, locale),
+    items: entry.items?.map(item),
+  });
+  return sidebar.map(item);
+}
+
+function translatedLink(link: string, locale: SiteLocale): string {
+  return link.startsWith("/") ? `/${locale.key}${link}` : link;
+}

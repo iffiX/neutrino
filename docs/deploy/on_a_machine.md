@@ -8,7 +8,7 @@ description: "微子中枢让你在面板上把应用一键安装到任何一个
 
 系统是指已加入中枢的一台电脑。安装中枢的电脑已经加入中枢，所以你一开始就有一个系统。
 
-下面以 code-server 为例，完整流程是添加模块、安装、启动、添加更多账户、停止、换版本和卸载。其他应用的步骤相同，不同的地方写在各自的页面上。面板上的 **模块** 就是应用。
+下面以 VSCodium 为例，完整流程是添加模块、安装、启动、添加更多账户、停止、换版本和卸载。其他应用的步骤相同，不同的地方写在各自的页面上。面板上的 **模块** 就是应用。
 
 ## 打开这个系统的页面
 
@@ -94,10 +94,10 @@ Windows 上的表单多一栏 **密码**，这里填写这个账户登录 Window
 
    ![模块列表，添加模块按钮标红](/guide/zh/deploy_on_a_machine_07_add_module.webp)
 
-1. 弹窗里每张卡片是一个应用。上面一排按钮按用途筛选，分类和本网站 **一键部署** 下的分类相同，最前面是 **全部**。右上角可以搜索。找到你要的应用，勾选卡片右上角的方框，这里勾选 code-server。卡片亮起，表示它已经添加到列表。你可以继续勾选其他应用，选完后按 **关闭**。
+1. 弹窗里每张卡片是一个应用。上面一排按钮按用途筛选，分类和本网站 **一键部署** 下的分类相同，最前面是 **全部**。右上角可以搜索。找到你要的应用，勾选卡片右上角的方框，这里勾选 VSCodium。卡片亮起，表示它已经添加到列表。你可以继续勾选其他应用，选完后按 **关闭**。
 
-   ![添加模块的弹窗，code-server 的卡片标红](/guide/zh/deploy_on_a_machine_08_catalog.webp "勾选 code-server")
-   ![code-server 的卡片亮了，关闭按钮标红](/guide/zh/deploy_on_a_machine_09_catalog_ticked.webp "按 关闭")
+   ![添加模块的弹窗，VSCodium 的卡片标红](/guide/zh/deploy_on_a_machine_08_catalog.webp "勾选 VSCodium")
+   ![VSCodium 的卡片亮了，关闭按钮标红](/guide/zh/deploy_on_a_machine_09_catalog_ticked.webp "按 关闭")
 
 这一步只添加一个标签，不安装任何软件。如果你不再需要这个标签，打开弹窗取消勾选。已经安装的应用不能取消勾选，你要先卸载它。
 
@@ -105,14 +105,14 @@ Windows 上的表单多一栏 **密码**，这里填写这个账户登录 Window
 
 ## 安装
 
-1. 在左边的列表里点 code-server 这一行，右边会显示它的标签。标题后面的 **外部源** 和 **账户服务** 是来源和种类，含义见[应用的分类](/deploy/app_kinds)。再按 **安装**。
+1. 在左边的列表里点 VSCodium 这一行，右边会显示它的标签。标题后面的 **外部源** 和 **账户服务** 是来源和种类，含义见[应用的分类](/deploy/app_kinds)。再按 **安装**。
 
-   ![模块列表，code-server 这一行标红](/guide/zh/deploy_on_a_machine_10_tab.webp "点 code-server")
-   ![code-server 标签显示未安装，安装按钮标红](/guide/zh/deploy_on_a_machine_11_install.webp "按 安装")
+   ![模块列表，VSCodium 这一行标红](/guide/zh/deploy_on_a_machine_10_tab.webp "点 VSCodium")
+   ![VSCodium 标签显示未安装，安装按钮标红](/guide/zh/deploy_on_a_machine_11_install.webp "按 安装")
 
-1. 标签会列出每一步。绿点表示已完成，黄点表示正在运行，灰点表示尚未开始。左边这一行同时显示 `1/2`，表示一共 2 步，现在是第 1 步。
+1. 标签会列出每一步。绿点表示已完成，黄点表示正在运行，灰点表示尚未开始。左边这一行同时显示 **1/4**，表示一共 4 步，现在是第 1 步。
 
-   ![标签显示安装中，下面列出两步，取消按钮标红](/guide/zh/deploy_on_a_machine_12_installing.webp)
+   ![标签显示安装中，下面列出四步，取消按钮标红](/guide/zh/deploy_on_a_machine_12_installing.webp)
 
 1. 标签变成 **已安装**，表示安装完成。这时应用还没有运行。
 
@@ -133,25 +133,25 @@ Ayakaleaf 第一次启动的时间较长，这段时间也有 **取消** 按钮�
 安装完成的应用是这个系统上的一个服务。按 **启动** 后它开始运行，按 **停止** 后它停止运行。终端、SSH 服务器和远程桌面是例外，它们没有 **启动** 和 **停止**。
 
 1. 按 **启动**，也就是上一张图里标红的按钮。
-1. 标签变成 **运行中**。code-server 已经以默认账户 lab 运行，不用再做设置。
+1. 标签变成 **运行中**。VSCodium 已经以默认账户 lab 运行，不用再做设置。
 
    ![标签显示运行中，配置按钮标红](/guide/zh/deploy_on_a_machine_19_running.webp)
 
-这时应用已经出现在客户端的 **应用** 页，名称后面带账户名，比如 `code-server (lab)`。使用方法见每个应用自己的页面。
+这时应用已经出现在客户端的 **应用** 页，名称后面带账户名，比如 **VSCodium (lab)**。使用方法见每个应用自己的页面。
 
 ## 添加更多账户
 
-终端、SSH 服务器、文件共享、VS Code、code-server、CloudCLI、Codeg、DeepSeek Harness、CodeBuddy Code、Kimi Code、思源笔记，以及 Claude Code、Codex、OpenCode、Grok Build、MiniMax Code、Qoder CLI、Copilot CLI、Gemini CLI、pi 和 Antigravity CLI 这些命令行程序可以添加更多账户。每启用一个账户，应用就以这个账户运行一个实例。默认账户一直启用，不能取消。要添加的账户先要出现在 **可用账户** 里，见[再添加一个账户](#再添加一个账户)。
+终端、SSH 服务器、文件共享、VS Code、VSCodium、OpenIDEA、CloudCLI、Codeg、DeepSeek Harness、CodeBuddy Code、Kimi Code、思源笔记，以及 Claude Code、Codex、OpenCode、Grok Build、MiniMax Code、Qoder CLI、Copilot CLI、Gemini CLI、pi 和 Antigravity CLI 这些命令行程序可以添加更多账户。每启用一个账户，应用就以这个账户运行一个实例。默认账户一直启用，不能取消。要添加的账户先要出现在 **可用账户** 里，见[再添加一个账户](#再添加一个账户)。
 
 1. 按 **配置**，下面会展开设置。在 **启用的账户** 里，默认账户 lab 已经勾选，是灰色的。勾选你要添加的账户，这里勾选 dev。
 
    ![启用的账户一栏，lab 已勾选，dev 这一行标红](/guide/zh/deploy_on_a_machine_15_tick_dev.webp)
 
-1. 下面的按钮亮起，按 **应用 code-server**。
+1. 下面的按钮亮起，按 **应用 VSCodium**。
 
-   ![勾选了 dev，应用 code-server 按钮标红](/guide/zh/deploy_on_a_machine_16_apply_dev.webp)
+   ![勾选了 dev，应用 VSCodium 按钮标红](/guide/zh/deploy_on_a_machine_16_apply_dev.webp)
 
-1. 几秒后 dev 后面出现 **运行中**，下面回到 **这里没有改动。** 这时客户端里多出 `code-server (dev)`。
+1. 几秒后 dev 后面出现 **运行中**，下面回到 **这里没有改动。** 这时客户端里多出 **VSCodium (dev)**。
 
    ![lab 和 dev 后面都显示运行中](/guide/zh/deploy_on_a_machine_17_applied_dev.webp)
 
@@ -184,24 +184,24 @@ Ayakaleaf 第一次启动的时间较长，这段时间也有 **取消** 按钮�
 
 ## 换版本
 
-**安装** 按钮安装的是微子·中枢测试过的版本，打开了[自动更新](#自动更新)的应用安装最新版本。标签上显示 `已安装 4.140.0 · 最新 4.150.0`，前面是当前版本，后面是发布者的最新版本。
+**安装** 按钮安装的是微子·中枢测试过的版本，打开了[自动更新](#自动更新)的应用安装最新版本。版本这一行显示两个版本号，比如 **已安装 1.143.17183** 和 **· 最新 1.143.17232**。前一个是当前版本，后一个是发布者的最新版本。当前版本就是最新版本时，这一行只显示 **已安装**。
 
 1. 按 **安装另一个版本…**。
 
    ![版本这一行，安装另一个版本按钮标红](/guide/zh/deploy_on_a_machine_33_version_button.webp)
 
-1. 弹窗里新版本排在上面。标 **已测试** 的是测试过的版本，比它新的版本标 **未测试**，打勾的是当前安装的版本。点你要的版本，这里选择 4.139.1。弹窗关闭后，标签开始 **切换到版本 4.139.1**，然后应用配置并启动。
+1. 弹窗里新版本排在上面。标 **已测试** 的是测试过的版本，比它新的版本标 **未测试**，打勾的是当前安装的版本。点你要的版本，这里选择 1.143.17183。弹窗关闭后，标签开始 **切换到版本 1.143.17183**，然后应用配置并启动。
 
-   ![版本列表，4.139.1 这一行标红](/guide/zh/deploy_on_a_machine_34_version_dialog.webp "点 4.139.1")
-   ![标签显示安装中，第一步是切换到版本 4.139.1](/guide/zh/deploy_on_a_machine_35_version_switching.webp "切换到这个版本")
+   ![版本列表，1.143.17183 这一行标红](/guide/zh/deploy_on_a_machine_34_version_dialog.webp "点 1.143.17183")
+   ![标签显示安装中，第一步是切换到版本 1.143.17183](/guide/zh/deploy_on_a_machine_35_version_switching.webp "切换到这个版本")
 
 1. 标签恢复为 **运行中**，版本这一行显示新的版本。
 
-   ![版本这一行显示已安装 4.139.1，更新按钮标红](/guide/zh/deploy_on_a_machine_36_version_older.webp)
+   ![版本这一行显示已安装 1.143.17183，更新按钮标红](/guide/zh/deploy_on_a_machine_36_version_older.webp)
 
 旁边的 **更新** 直接切换到发布者的最新版本，不是已测试的版本。最新版本可能是 **未测试** 的，如果遇到问题，你可以换回原来的版本。已经是最新版本时，这个按钮是灰色的。
 
-![已经是最新版本 4.150.0，更新按钮是灰色的](/guide/zh/deploy_on_a_machine_38_updated.webp)
+![已经是最新版本 1.143.17232，更新按钮是灰色的](/guide/zh/deploy_on_a_machine_38_updated.webp)
 
 如果你要回到测试过的版本，在弹窗里点最上面的 **跟随已测试的版本**。
 
@@ -221,7 +221,7 @@ Hermes WebUI、ComfyUI、DeepSeek Harness、文件共享、Linux 上的容器和
 
    ![卸载按钮标红](/guide/zh/deploy_on_a_machine_39_uninstall.webp)
 
-1. 弹窗的第二句话说明这个应用的数据保留还是删除。code-server 的设置和扩展保留在主目录里。如果应用要删除数据，这句话是红字，确认按钮也是红色的。确认后按 **卸载**。如果你要放弃卸载，按 **取消** 或者点弹窗外面。
+1. 弹窗的第二句话说明这个应用的数据保留还是删除。VSCodium 的设置和扩展保留在每个账户的主目录里。如果应用要删除数据，这句话是红字，确认按钮也是红色的。确认后按 **卸载**。如果你要放弃卸载，按 **取消** 或者点弹窗外面。
 
    ![卸载的弹窗，卸载按钮标红](/guide/zh/deploy_on_a_machine_40_uninstall_dialog.webp)
 

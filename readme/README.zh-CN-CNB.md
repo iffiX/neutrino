@@ -82,7 +82,7 @@ AI 工具更新快、配置多，有些默认源安装还慢。微子中枢点�
 | AI 聊天机器人 | [AstrBot](https://neutrinohub.net/deploy/astrbot) |
 | AI 本地模型 | [Ollama](https://neutrinohub.net/deploy/ollama) |
 | AI 生图和视频 | [ComfyUI](https://neutrinohub.net/deploy/comfyui) |
-| AI 编辑器 | [VS Code](https://neutrinohub.net/deploy/vscode)、[code-server](https://neutrinohub.net/deploy/code_server) |
+| AI 编辑器 | [VS Code](https://neutrinohub.net/deploy/vscode)、[VSCodium](https://neutrinohub.net/deploy/vs_codium)、[Grok Build 桌面端](https://neutrinohub.net/deploy/grok_build_desktop)、[ZCode](https://neutrinohub.net/deploy/zcode)、[OpenIDEA](https://neutrinohub.net/deploy/openidea) |
 | AI 写论文 | [Ayakaleaf](https://neutrinohub.net/deploy/ayakaleaf) |
 | AI 笔记 | [思源笔记](https://neutrinohub.net/deploy/siyuan) |
 | 放代码 | [Gitea](https://neutrinohub.net/deploy/gitea) |

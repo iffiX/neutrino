@@ -125,7 +125,7 @@ The Git sync feature of Ayakaleaf is unavailable.
 
 The Ayakaleaf tab has no **Configure** button. Apart from the version, the following settings can stay at their defaults.
 
-![The Ayakaleaf configuration with the AI model field](/guide/en/deploy_ayakaleaf_47_config.webp)
+![The Ayakaleaf row under Other apps in the account form](/guide/en/deploy_ayakaleaf_47_config.webp)
 
 | Setting                                  | Where                                                                                  | What it does                                                                                                                                                   |
 | ---------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |

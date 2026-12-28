@@ -233,7 +233,14 @@ export const APP_GROUPS = [
     label: "AI 编辑器",
     apps: [
       { name: "VS Code", icon: "vscode", link: "/deploy/vscode" },
-      { name: "code-server", icon: "code_server", link: "/deploy/code_server" },
+      { name: "VSCodium", icon: "vs_codium", link: "/deploy/vs_codium" },
+      {
+        name: "Grok Build 桌面端",
+        icon: "grok_build_desktop",
+        link: "/deploy/grok_build_desktop",
+      },
+      { name: "ZCode", icon: "zcode", link: "/deploy/zcode" },
+      { name: "OpenIDEA", icon: "openidea", link: "/deploy/openidea" },
     ],
   },
   {

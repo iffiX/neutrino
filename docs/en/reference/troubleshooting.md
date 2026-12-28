@@ -225,6 +225,18 @@ The hub could not start or stop the program of a way in. The reason follows the 
 
 The virtual network's subnet overlaps another virtual network or this system's network. Change the EasyTier address, or change the LAN address on the **Network** page. NetBird's range is changed in its console, as [Change the range NetBird assigns](/en/access/netbird#change-the-range-netbird-assigns) describes.
 
+### `overlay_range_blocked`
+
+This virtual network's range overlaps a network of this system itself, so the virtual network did not start. In the **Virtual network ranges** table on the Access page, the overlapping row reads **Overlap** and says where to change it. For EasyTier in manual mode, select **Pick another range** in its settings.
+
+### `easytier_range_exhausted`
+
+Every range in `10.0.0.0/8` is in use by a virtual network, so **Pick another range** finds none free. Turn off a virtual network you no longer use to free a range, then try again.
+
+### `easytier_range_console`
+
+For EasyTier in console mode, the range is changed in this network's settings in the EasyTier console, not in the panel.
+
 ### `overlay_route_overlap`
 
 A virtual network route overlaps this system's network. Change that route in the console that manages the virtual network.
@@ -574,11 +586,35 @@ The new version failed to start, and the original version is restored. Read the 
 
 ### `version_locked`
 
-The version of this app follows the system or the agent and cannot be chosen. Leave it as it is.
+This app's version is fixed and cannot be chosen.
+
+If the version follows the system or the agent, leave it as it is.
+
+If you installed the program on this system yourself, the hub lists only the version it has. Examples are your own Podman or Ollama, or VSCodium, OpenIDEA or Grok Build Desktop installed for the whole computer on Windows. To let the app change version, uninstall your own copy first.
 
 ### `apply_failed`
 
 This system cannot apply this configuration, and the message shows why. Fix the cause, then try again.
+
+### `module_obsolete`
+
+This module is no longer supported; see [App sources and kinds](/en/deploy/app_kinds#obsolete). A copy already installed can start, stop and be uninstalled, but it takes no new install, version change, component change or newly enabled account. Move from code-server to [VSCodium](/en/deploy/vs_codium).
+
+### `components_empty`
+
+At least one component stays ticked. To remove the whole app, select **Uninstall**.
+
+### `component_unsupported`, `component_unknown`
+
+This system cannot install this component; a system without a desktop, for example, cannot install a desktop program. The checkbox of such a component is grey.
+
+### `network_app_not_chosen`
+
+The module's **Web service** is not ticked, so no account can be enabled. Tick **Web service** first, then enable the account.
+
+### `module_make_failed`
+
+The hub failed to make OpenIDEA's module files from the publisher's files, and the file name and the reason follow. Check the free disk space on the hub's system, then select **Install** again, or choose another version.
 
 ### Grey cards
 
@@ -680,7 +716,7 @@ The npm install ran out of memory. Close other programs to free memory, then sel
 
 This CloudCLI already has an administrator with a different password. After a hub reset or reinstall, CloudCLI uses a new database automatically and keeps the old files.
 
-### `cloudcli_port_taken`, `code_server_port_taken`, `codeg_port_taken`, `siyuan_port_taken`, `codebuddy_code_port_taken`
+### `cloudcli_port_taken`, `code_server_port_taken`, `codeg_port_taken`, `siyuan_port_taken`, `codebuddy_code_port_taken`, `openidea_port_taken`
 
 The page shows that the port **is taken**, because another program uses it. Stop that program, then try again.
 
@@ -815,6 +851,10 @@ The SSH server lacks the key that the hub generated. Select **Apply SSH server**
 ### `entry_unknown`
 
 The app stopped publishing its page, for example because it stopped or was uninstalled. Reload the page, and select **Open** again if the row is still there.
+
+### `declared_service_name_invalid`
+
+A service name uses only English letters, digits, spaces, `-`, `_` and `.`. Change the name and try again.
 
 ### `forward_port_unavailable`
 
@@ -1051,7 +1091,7 @@ The hub's OAuth client has a problem, so the client gets no key. The client show
 
 ### `overlay_auto_connect_other`
 
-Another hub already has **Connect at start** on, and only one hub can have it at a time. Turn it off in that hub's **Configure** first, then turn it on here.
+Another hub already has **Use at start** on, and only one hub can have it at a time. Turn it off in that hub's **Configure** first, then turn it on here.
 
 ### `path_last`
 
@@ -1207,9 +1247,9 @@ Windows already connects to this server with another account. Disconnect that co
 
 The Windows client daemon service, which runs the files adapter, is missing or stopped. Run `sc query NeutrinoClientDaemon`. If the service is missing, reinstall the client.
 
-### `files_adapter_in_use`
+### `client_not_holder`
 
-The screen shows **The files adapter is in use by another account on this machine**. Have that account quit the client.
+The mount row shows **The client's system service did not accept this client; quit the client and open it again**. The client's system service mounts shares only for the client that holds this computer. Quit the client and open it again.
 
 ## Client: the terminal page
 

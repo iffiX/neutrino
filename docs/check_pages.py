@@ -17,7 +17,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SKIP = {"index.md", "app.md", "README.md", "SOURCES.md", "layout_demo.md"}
-EXPECTED_PAGES = 78
+EXPECTED_PAGES = 81
 
 VALUE_MIN, VALUE_MAX = 10, 60
 # The search description: its subject, its longest length, and words it never holds.
@@ -55,9 +55,10 @@ PICTURE_LIMITS = {"access/sakurafrp.md": 3, "access/openfrp.md": 3, "access/chml
 APP_PAGES = {
     f"deploy/{name}.md"
     for name in (
-        "cloudcli codeg hermes_webui vscode code_server terminal ssh gitea "
+        "cloudcli codeg hermes_webui vscode terminal ssh gitea "
         "ayakaleaf siyuan remote_desktop file_share containers claude_code codex opencode ollama astrbot comfyui dsh "
-        "codebuddy_code kimi_code grok_build minimax_code qoder_cli copilot_cli gemini_cli pi agy"
+        "codebuddy_code kimi_code grok_build minimax_code qoder_cli copilot_cli gemini_cli pi agy "
+        "vs_codium grok_build_desktop openidea zcode"
     ).split()
 }
 APP_HEADINGS = ["支持的系统", "安装", "使用", "分享", "注意", "设置", "卸载"]
@@ -265,7 +266,8 @@ def main() -> int:
         path
         for path in ROOT.rglob("*.md")
         if path.relative_to(ROOT).as_posix() not in SKIP
-        and not {"node_modules", ".vitepress", "en"} & set(path.relative_to(ROOT).parts)
+        and not {"node_modules", ".vitepress", "en", "zh-tw", "ja", "ko", "tr", "ru", "de"}
+        & set(path.relative_to(ROOT).parts)
     )
     wanted = sys.argv[1:]
     results = [

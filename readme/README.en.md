@@ -83,7 +83,7 @@ AI tools change fast, take a lot of setup, and some install slowly from their de
 | AI chat bots | [AstrBot](https://neutrinohub.net/en/deploy/astrbot) |
 | AI local models | [Ollama](https://neutrinohub.net/en/deploy/ollama) |
 | AI images and video | [ComfyUI](https://neutrinohub.net/en/deploy/comfyui) |
-| AI editors | [VS Code](https://neutrinohub.net/en/deploy/vscode), [code-server](https://neutrinohub.net/en/deploy/code_server) |
+| AI editors | [VS Code](https://neutrinohub.net/en/deploy/vscode), [VSCodium](https://neutrinohub.net/en/deploy/vs_codium), [Grok Build Desktop](https://neutrinohub.net/en/deploy/grok_build_desktop), [ZCode](https://neutrinohub.net/en/deploy/zcode), [OpenIDEA](https://neutrinohub.net/en/deploy/openidea) |
 | AI paper writing | [Ayakaleaf](https://neutrinohub.net/en/deploy/ayakaleaf) |
 | AI notes | [SiYuan](https://neutrinohub.net/en/deploy/siyuan) |
 | Hosting code | [Gitea](https://neutrinohub.net/en/deploy/gitea) |

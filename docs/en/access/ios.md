@@ -99,4 +99,4 @@ If you return within that time, the desktop stays connected. After that time, se
 
 ## Settings
 
-Change **Language** and **Theme**, then select **Save**. In **About**, this device appears by its model, such as iPhone, in place of the name you gave the phone. To upgrade, sign the new `.ipa` and install it, as [Install](#install) describes.
+Change **Language** and **Theme**, then select **Save**; the languages are the same eight as on the desktop client. In **About**, this device appears by its model, such as iPhone, in place of the name you gave the phone. To upgrade, sign the new `.ipa` and install it, as [Install](#install) describes.

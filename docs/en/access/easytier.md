@@ -96,6 +96,10 @@ The **Peers** section lists every device on the virtual network, and **Topology*
 
 To change the **Network secret** or the **Console address**, select **Replace** in its row, enter the new value, then select **Apply EasyTier settings**. To delete one, select **Forget**, then select **Forget** in the dialog. EasyTier stops until you save a value again.
 
+A new EasyTier network in manual mode takes a random `/24` range in `10.0.0.0/8`, away from the ranges home routers commonly use. If the **Virtual network ranges** table shows it overlapping another network, select **Pick another range** in EasyTier's settings and confirm in the dialog. Every system gets a new address, and the connected systems drop for a moment. In console mode, the range is changed in the EasyTier console.
+
+![The Pick another range button in EasyTier's settings, boxed in red](/guide/en/access_easytier_12_rotate.webp "Select Pick another range")
+
 Changing the mode restarts EasyTier, and connections through it drop for a moment. Relay traffic through EasyTier's servers counts against the console quota.
 
 The virtual network's switch under **Exposure** on the **Network** page is on by default. With it off, devices on the virtual network cannot connect to the hub.

@@ -100,6 +100,30 @@ docs. Each is used once, in words written for this product.
 | What the product does and what stays with the reader | Coolify: "Coolify coordinates", "You remain responsible for" | The reader knows who answers for what. |
 | A sentence saying which page to read first | Pangolin: "Read it first." | The reader stops wondering about order. |
 
+## Site translations
+
+The site exists in the eight languages of the interface. The Chinese pages at the
+root of `docs/` and the English pages under `docs/en/` are written from the outline,
+each from its own register file. The other six are translations:
+`docs/zh-tw/`, `docs/ja/`, `docs/ko/`, `docs/tr/`, `docs/ru/` and `docs/de/`, each
+holding the same files at the same paths. Each translates the page closest to its
+language: `zh-tw`, `ja` and `ko` translate the Chinese page, `tr`, `ru` and `de` the
+English page, and the other page is read beside it to check the meaning. Each language is written from its own
+register file: `traditional_chinese.md`, `japanese.md`, `korean.md`, `turkish.md`,
+`russian.md` and `german.md`. A translation changes in the same commit as its source
+page.
+
+| Rule | Why |
+| --- | --- |
+| A translation keeps its source page's headings, steps, tables, pictures, commands, numbers and frontmatter keys, in the same order and the same count, and translates the search title and description. | The pages stay one page in eight languages, and a check can compare them line by line. |
+| Product and feature names are the ones the table "The fixed names in every language" in [ui_text.md](../core-code-author/design/ui/ui_text.md) gives; an interface label is the text the interface shows in that language, taken from `hub/frontend/src/locales/<language>/` and `client/desktop/frontend/locales/<language>.json`. | The reader finds on screen the words the page names. |
+| `zh-tw` pages use the pictures under `/guide/zh/`; `ja` and `ko` use the `/guide/en/` file of each Chinese picture, and the `/guide/zh/` one where no English file exists; `tr`, `ru` and `de` use the English page's pictures. | The interface pictures exist in two languages only, and a third-party site may have only its Chinese screens. |
+| A link to another page of the site points to the same page in the translation's own tree. | The reader stays in one language. |
+| A code group's tab title is translated, and the code under it stays byte-identical. A glossary or menu map pairs the language's interface words with the source page's. | The tab title and the term column are words the reader reads; the code is what the reader types. |
+| The page reads as a native technical writer's page in its language, as its register file says: the voice, the step shape, the sentence length, the banned words and the language's handling of code placeholders, program output and third-party screens. The rules of `SKILL.md` hold in every language: no em dash, no narrated reasoning, no hint of how the page was made. | A sentence carried word for word keeps the Chinese clause order and reads as a translation; one register per language keeps eighty pages in one voice. |
+| A translation has two authors: a writer who translates the page, and a reader who did not write it and checks it against its source page, the other page, the language's register file, this section and `checklist.md`, listing every finding with its line. The writer fixes each finding, and the round ends when the reader finds none. | A writer does not see the errors of their own text, and a meaning lost in translation shows only beside the source. |
+| `python3 docs/check_translations.py` passes: the same pages as the Chinese tree, and the same headings, pictures, links and code blocks as each page's source. | Structure drift is mechanical and a script finds it faster than a reader. |
+
 ## Landing README
 
 Reader: someone on GitHub deciding in one screen whether to install. The README
@@ -114,8 +138,8 @@ tables, pictures, links, commands and numbers in the same order; its product and
 feature names are the ones the table "The fixed names in every language" in
 [ui_text.md](../core-code-author/design/ui/ui_text.md) gives, and its interface labels
 are the ones the interface shows in that language. `README.zh-TW.md` uses the `_zh`
-pictures and the Chinese site pages; the other five use the English pictures and the
-English site pages, because the site is Chinese and English only.
+pictures; the other five use the English pictures. Each links the site pages of its own
+language.
 `readme/README.zh-CN-CNB.md` is the copy the CNB mirror shows; it becomes the mainland
 tree's root `README.md`, so its paths are written from the root, without `../`. Line 15 of every README is
 the language row, the same eight names in the same order, 简体中文 · 繁體中文 ·

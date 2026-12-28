@@ -12,7 +12,7 @@ App 不在 App Store，也不在 TestFlight。你要下载 `.ipa` 文件，用�
 
 ## 安装
 
-1. 打开发布页，可以选择 [GitHub](https://github.com/iffiX/neutrino/releases/latest) 或 [CNB](https://cnb.cool/iffi-X/neutrino/-/releases)，两边的文件相同。下载 `neutrino-client-<版本>-ios.ipa`。
+1. 打开发布页，可以选择 [GitHub](https://github.com/iffiX/neutrino/releases/latest) 或 [CNB](https://cnb.cool/iffi-X/neutrino/-/releases)，两边的文件相同。下载 `neutrino-client-<version>-ios.ipa`。
 
 1. 用 USB 线把 iPhone 连到一台 Windows 电脑或 Mac，用 Sideloadly 签名并安装。Sideloadly 只有 Windows 和 macOS 版，Linux 电脑上不能运行。在 Windows 上，先从苹果官网安装 iTunes，不要用 Microsoft Store 里的版本。
 
@@ -97,4 +97,4 @@ App 会同时尝试连接中枢的每个地址，从最先连上的几个里选�
 
 ## 设置
 
-修改 **语言** 和 **主题** 后按 **保存**。**关于** 里的本机显示 iPhone 这样的型号，不是你给手机起的名称。升级时，你要把新的 `.ipa` 签名后安装，见[安装](#安装)。
+修改 **语言** 和 **主题** 后按 **保存**，语言和桌面客户端一样有八种。**关于** 里的本机显示 iPhone 这样的型号，不是你给手机起的名称。升级时，你要把新的 `.ipa` 签名后安装，见[安装](#安装)。

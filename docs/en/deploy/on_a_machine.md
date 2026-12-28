@@ -6,7 +6,7 @@ description: "Neutrino Hub installs apps on any system that joined it, from the 
 
 You can install an app from the panel on any system that has joined the hub. A system is a computer that has joined the hub, and the computer running the hub has joined already, so you start with one system.
 
-The steps use code-server as the example: add the module, install, start, add more accounts, stop, change the version and uninstall. Other apps follow the same steps, and each app's own page covers its differences. The panel calls an app a **module**.
+The steps use VSCodium as the example: add the module, install, start, add more accounts, stop, change the version and uninstall. Other apps follow the same steps, and each app's own page covers its differences. The panel calls an app a **module**.
 
 ## Open the system's page
 
@@ -92,23 +92,23 @@ The left side of the **Module configuration** area is the module list. At first 
 
    ![The module list with the Add module button boxed in red](/guide/en/deploy_on_a_machine_07_add_module.webp)
 
-1. In the dialog, each card is one app. The buttons along the top filter by purpose, with **All** first and then the same categories as this site's **Deploy** menu. The box in the top-right corner searches. Select the checkbox in the top-right corner of the app's card, here code-server. The card is highlighted when the app is in the list. You can select more apps, then select **Close**.
+1. In the dialog, each card is one app. The buttons along the top filter by purpose, with **All** first and then the same categories as this site's **Deploy** menu. The box in the top-right corner searches. Select the checkbox in the top-right corner of the app's card, here VSCodium. The card is highlighted when the app is in the list. You can select more apps, then select **Close**.
 
-   ![The Add module dialog with the code-server card boxed in red](/guide/en/deploy_on_a_machine_08_catalog.webp "Select code-server")
-   ![The code-server card highlighted, with the Close button boxed in red](/guide/en/deploy_on_a_machine_09_catalog_ticked.webp "Select Close")
+   ![The Add module dialog with the VSCodium card boxed in red](/guide/en/deploy_on_a_machine_08_catalog.webp "Select VSCodium")
+   ![The VSCodium card highlighted, with the Close button boxed in red](/guide/en/deploy_on_a_machine_09_catalog_ticked.webp "Select Close")
 
 This step only adds a tab, and the software stays uninstalled until the next section. To remove a tab you no longer need, open the dialog and deselect the app. You cannot deselect an installed app; uninstall it first. A grey card without a checkbox cannot be added, because this system cannot run the app.
 
 ## Install
 
-1. In the list on the left, select the code-server row, and its tab appears on the right. The **Upstream** and **Account service** chips after the title show its source and kind, which [App sources and kinds](/en/deploy/app_kinds) explains. Then select **Install**.
+1. In the list on the left, select the VSCodium row, and its tab appears on the right. The **Upstream** and **Account service** chips after the title show its source and kind, which [App sources and kinds](/en/deploy/app_kinds) explains. Then select **Install**.
 
-   ![The module list with the code-server row boxed in red](/guide/en/deploy_on_a_machine_10_tab.webp "Select code-server")
-   ![The code-server tab showing not installed, with the Install button boxed in red](/guide/en/deploy_on_a_machine_11_install.webp "Select Install")
+   ![The module list with the VSCodium row boxed in red](/guide/en/deploy_on_a_machine_10_tab.webp "Select VSCodium")
+   ![The VSCodium tab showing not installed, with the Install button boxed in red](/guide/en/deploy_on_a_machine_11_install.webp "Select Install")
 
-1. The tab lists every step. A green dot marks a finished step, a yellow dot a running step, and a grey dot a step not started yet. The row on the left also shows `1/2`, meaning step 1 of 2.
+1. The tab lists every step. A green dot marks a finished step, a yellow dot a running step, and a grey dot a step not started yet. The row on the left also shows **1/4**, meaning step 1 of 4.
 
-   ![The tab showing installing, with two steps listed and the Cancel button boxed in red](/guide/en/deploy_on_a_machine_12_installing.webp)
+   ![The tab showing installing, with four steps listed and the Cancel button boxed in red](/guide/en/deploy_on_a_machine_12_installing.webp)
 
 1. When the tab shows **installed**, the install is complete. The app is not running yet.
 
@@ -129,25 +129,25 @@ Ayakaleaf's first start takes longer, and the **Cancel** button also shows durin
 An installed app is a service on this system. **Start** runs it and **Stop** stops it. Terminal, SSH server and Remote desktop are exceptions, with no **Start** or **Stop**.
 
 1. Select **Start**, the button boxed in red in the previous picture.
-1. The tab shows **running**. code-server already runs as the default account lab, with nothing more to set.
+1. The tab shows **running**. VSCodium already runs as the default account lab, with nothing more to set.
 
    ![The tab showing running, with the Configure button boxed in red](/guide/en/deploy_on_a_machine_19_running.webp)
 
-The app now appears on the client's **Apps** page, with the account name after its name, for example `code-server (lab)`. Each app's own page explains how to use it.
+The app now appears on the client's **Apps** page, with the account name after its name, for example **VSCodium (lab)**. Each app's own page explains how to use it.
 
 ## Add more accounts
 
-Terminal, SSH server, File share, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code and SiYuan can add more accounts. So can the command-line programs Claude Code, Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi and Antigravity CLI. The app runs one instance for each account you enable. The default account stays enabled and cannot be cleared. An account must be in **Available accounts** before you enable it; see [Add another account](#add-another-account).
+Terminal, SSH server, File share, VS Code, VSCodium, OpenIDEA, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code and SiYuan can add more accounts. So can the command-line programs Claude Code, Codex, OpenCode, Grok Build, MiniMax Code, Qoder CLI, Copilot CLI, Gemini CLI, pi and Antigravity CLI. The app runs one instance for each account you enable. The default account stays enabled and cannot be cleared. An account must be in **Available accounts** before you enable it; see [Add another account](#add-another-account).
 
 1. Select **Configure**, and the settings open under the tab. Under **Enabled accounts**, the default account lab is already selected and grey. Select the account to add, here dev.
 
    ![The Enabled accounts field with lab selected and the dev row boxed in red](/guide/en/deploy_on_a_machine_15_tick_dev.webp)
 
-1. The button further down becomes active; select **Apply code-server**.
+1. The button further down becomes active; select **Apply VSCodium**.
 
-   ![dev selected, with the Apply code-server button boxed in red](/guide/en/deploy_on_a_machine_16_apply_dev.webp)
+   ![dev selected, with the Apply VSCodium button boxed in red](/guide/en/deploy_on_a_machine_16_apply_dev.webp)
 
-1. A few seconds later, dev shows **running**, and the bar under the list returns to **Nothing changed here.** The client now also lists `code-server (dev)`.
+1. A few seconds later, dev shows **running**, and the bar under the list returns to **Nothing changed here.** The client now also lists **VSCodium (dev)**.
 
    ![lab and dev both showing running](/guide/en/deploy_on_a_machine_17_applied_dev.webp)
 
@@ -178,24 +178,24 @@ A stopped app stays stopped through a restart of the computer, until you select 
 
 ## Change the version
 
-The **Install** button installs the version Neutrino Hub has tested, or the newest version for an app with [automatic update](#automatic-update) on. The tab shows `Installed 4.140.0 · newest 4.150.0`: the first number is the installed version, and the second is the publisher's newest version.
+The **Install** button installs the version Neutrino Hub has tested, or the newest version for an app with [automatic update](#automatic-update) on. When the version row shows **Installed 1.143.17183** and **· newest 1.143.17232**, the first number is the installed version and the second is the publisher's newest version. When the installed version is the newest, the row shows only **Installed**.
 
 1. Select **Install another version…**.
 
    ![The version row with the Install another version button boxed in red](/guide/en/deploy_on_a_machine_33_version_button.webp)
 
-1. The dialog lists newer versions first. **tested** marks the tested version, **untested** marks the versions newer than it, and a check mark shows the installed one. Select the version you want, here 4.139.1. The dialog closes, the tab starts **Switch to version 4.139.1**, and the app then configures and starts.
+1. The dialog lists newer versions first. **tested** marks the tested version, **untested** marks the versions newer than it, and a check mark shows the installed one. Select the version you want, here 1.143.17183. The dialog closes, the tab starts **Switch to version 1.143.17183**, and the app then configures and starts.
 
-   ![The version list with the 4.139.1 row boxed in red](/guide/en/deploy_on_a_machine_34_version_dialog.webp "Select 4.139.1")
-   ![The tab showing installing, with Switch to version 4.139.1 as the first step](/guide/en/deploy_on_a_machine_35_version_switching.webp "Switch to this version")
+   ![The version list with the 1.143.17183 row boxed in red](/guide/en/deploy_on_a_machine_34_version_dialog.webp "Select 1.143.17183")
+   ![The tab showing installing, with Switch to version 1.143.17183 as the first step](/guide/en/deploy_on_a_machine_35_version_switching.webp "Switch to this version")
 
 1. The tab returns to **running**, and the version row shows the new version.
 
-   ![The version row showing Installed 4.139.1, with the Update button boxed in red](/guide/en/deploy_on_a_machine_36_version_older.webp)
+   ![The version row showing Installed 1.143.17183, with the Update button boxed in red](/guide/en/deploy_on_a_machine_36_version_older.webp)
 
 The **Update** button beside it switches straight to the publisher's newest version, not to the tested one. The newest version can be **untested**, and if it causes problems, you can switch back to the previous version. The button is grey when the newest version is already installed.
 
-![Already on the newest version 4.150.0, with the Update button grey](/guide/en/deploy_on_a_machine_38_updated.webp)
+![Already on the newest version 1.143.17232, with the Update button grey](/guide/en/deploy_on_a_machine_38_updated.webp)
 
 To return to the tested version, select **Follow the tested version** at the top of the dialog.
 
@@ -215,7 +215,7 @@ Each app on each system has its own setting. It starts on for the apps in the **
 
    ![The Uninstall button boxed in red](/guide/en/deploy_on_a_machine_39_uninstall.webp)
 
-1. The second sentence of the dialog says whether the app's data is kept or deleted; code-server's settings and extensions stay in the home folder. If the app deletes data, that sentence and the confirm button are red. Select **Uninstall** to confirm. To keep the app, select **Cancel** or select outside the dialog.
+1. The second sentence of the dialog says whether the app's data is kept or deleted; VSCodium's settings and extensions stay in each account's home folder. If the app deletes data, that sentence and the confirm button are red. Select **Uninstall** to confirm. To keep the app, select **Cancel** or select outside the dialog.
 
    ![The uninstall dialog with the Uninstall button boxed in red](/guide/en/deploy_on_a_machine_40_uninstall_dialog.webp)
 

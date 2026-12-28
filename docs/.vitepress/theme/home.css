@@ -350,7 +350,7 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   flex: none;
-  width: 116px;
+  min-width: 116px;
   padding: 3px;
   border: 1px solid var(--home-line);
   border-radius: 999px;
@@ -376,6 +376,8 @@
 
 .home-slide-label {
   position: relative;
+  padding: 0 10px;
+  white-space: nowrap;
   color: var(--home-muted);
   text-align: center;
   transition: color 0.18s ease;
@@ -387,6 +389,7 @@
 }
 
 .home-command-site {
+  position: relative;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -398,6 +401,8 @@
 }
 
 .home-chip {
+  position: absolute;
+  right: calc(100% + 8px);
   flex: none;
   padding: 2px 8px;
   border: 1px solid rgba(21, 128, 61, 0.45);
