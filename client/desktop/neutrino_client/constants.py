@@ -203,6 +203,11 @@ CLIENT_CONTROL_SOCKET_NAME = "client.sock"
 CLIENT_CONTROL_PIPE_PREFIX = "\\\\.\\pipe\\"
 CLIENT_CONTROL_PIPE_NAME_PREFIX = "neutrino_client_"
 CLIENT_CONTROL_REQUEST_TIMEOUT_S = 5
+# How many times a socket path that refuses a connection is tried before it
+# is judged dead, the wait between two tries, and how long one try waits.
+CLIENT_SOCKET_LIVENESS_TRIES = 3
+CLIENT_SOCKET_LIVENESS_RETRY_S = 0.5
+CLIENT_SOCKET_LIVENESS_TIMEOUT_S = 1
 # The one route an elevated caller of any account may take: an installer
 # asking the client to quit.
 CLIENT_CONTROL_ELEVATED_ROUTE = "/api/quit"

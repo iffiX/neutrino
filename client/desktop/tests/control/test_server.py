@@ -3,11 +3,15 @@
 The socket answers every request of the account the kernel says is this
 person, elevated or not; an elevated caller of another account may only ask
 the client to quit, and any other account is refused, never guessed. The socket is 0600, a live socket is not
-stolen, and a handler exception answers typed without dropping the wire.
+stolen, a resident whose queue is full included, a second instance that starts
+and quits leaves the resident's socket, a stop leaves a socket another resident
+bound at the path, and a handler exception answers typed without dropping the
+wire.
 """
 
 import json
 import os
+import socket
 import time
 
 import pytest
@@ -164,6 +168,85 @@ def test_a_live_socket_is_not_stolen(control, tmp_path):
     assert second.bind() is False
     status, _state = over_socket(server, "GET", "/api/state")
     assert status == 200
+
+
+def test_a_second_instance_that_starts_and_quits_leaves_the_residents_socket(
+    control,
+):
+    server, resident, platform = control
+    held = os.stat(server.socket_path).st_ino
+
+    second = ControlServer(
+        resident=FakeResident(),
+        platform=FakeClientPlatform(),
+        log=lambda message: None,
+        socket_path=server.socket_path,
+    )
+    assert second.start() is False
+    second.stop()
+
+    assert os.stat(server.socket_path).st_ino == held
+    status, _state = over_socket(server, "GET", "/api/state")
+    assert status == 200
+
+
+def test_a_resident_whose_queue_is_full_is_not_stolen(tmp_path):
+    path = str(tmp_path / "client.sock")
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(path)
+    listener.listen(0)
+    held = os.stat(path).st_ino
+    queued = []
+    try:
+        while True:
+            pending = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            pending.setblocking(False)
+            queued.append(pending)
+            try:
+                pending.connect(path)
+            except BlockingIOError:
+                break
+        second = ControlServer(
+            resident=FakeResident(),
+            platform=FakeClientPlatform(),
+            log=lambda message: None,
+            socket_path=path,
+        )
+
+        assert second.start() is False
+        second.stop()
+        assert os.stat(path).st_ino == held
+    finally:
+        for pending in queued:
+            pending.close()
+        listener.close()
+
+
+def test_a_stop_leaves_a_socket_another_resident_bound_at_the_path(tmp_path):
+    path = tmp_path / "client.sock"
+    first = ControlServer(
+        resident=FakeResident(),
+        platform=FakeClientPlatform(),
+        log=lambda message: None,
+        socket_path=str(path),
+    )
+    assert first.start()
+    path.unlink()
+    later = ControlServer(
+        resident=FakeResident(),
+        platform=FakeClientPlatform(),
+        log=lambda message: None,
+        socket_path=str(path),
+    )
+    assert later.start()
+
+    first.stop()
+
+    assert path.exists()
+    status, _state = over_socket(later, "GET", "/api/state")
+    later.stop()
+    assert status == 200
+    assert not path.exists()
 
 
 def test_a_dead_socket_file_is_replaced(tmp_path):

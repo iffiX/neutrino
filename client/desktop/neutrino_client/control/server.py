@@ -33,27 +33,12 @@ from neutrino_client.constants import (
 )
 from neutrino_client.control import routes
 from neutrino_client.control.identity import peer_identity
+from neutrino_client.control.unix_socket import (
+    is_socket_live,
+    remove_own_socket,
+    socket_file_id,
+)
 from neutrino_client.exceptions import PlatformUnsupportedError
-
-
-def is_socket_live(path: str) -> bool:
-    """Whether a resident answers on a Unix socket path.
-
-    Args:
-        path: The socket path.
-
-    Returns:
-        True when a connection is accepted.
-    """
-    probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    try:
-        probe.settimeout(1)
-        probe.connect(path)
-        return True
-    except OSError:
-        return False
-    finally:
-        probe.close()
 
 
 class ControlServer:
@@ -145,13 +130,16 @@ class _ControlSocketHttpServer(ThreadingHTTPServer):
     # the fallback only keeps this module importable there.
     address_family = getattr(socket, "AF_UNIX", socket.AF_INET)
     is_bound = False
+    # The device and inode of the socket file this server bound; empty
+    # before the bind.
+    bound_id: tuple = ()
 
     def handle_error(self, request, client_address) -> None:
         """A dropped client goes to the resident's log, never to stderr."""
         self.control_log(traceback.format_exc())
 
     def server_bind(self) -> None:
-        """Bind the path: make its directory, drop a dead socket, mode 0600.
+        """Bind the path: make its directory, drop a socket no server answers on, mode 0600.
 
         Raises:
             OSError: When a live resident already answers on the path, which
@@ -166,19 +154,16 @@ class _ControlSocketHttpServer(ThreadingHTTPServer):
             os.unlink(self.server_address)
         socketserver.TCPServer.server_bind(self)
         os.chmod(self.server_address, 0o600)
+        self.bound_id = socket_file_id(self.server_address)
         self.server_name = "neutrino_client"
         self.server_port = 0
         self.is_bound = True
 
     def server_close(self) -> None:
-        """Close the socket and remove its path; a path never bound is left."""
+        """Remove the path while it names the file this server bound, then close the socket."""
+        if self.is_bound:
+            remove_own_socket(self.server_address, self.bound_id)
         super().server_close()
-        if not self.is_bound:
-            return
-        try:
-            os.unlink(self.server_address)
-        except OSError:
-            pass
 
 
 class _ControlRequestHandler(BaseHTTPRequestHandler):
