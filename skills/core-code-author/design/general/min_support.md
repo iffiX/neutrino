@@ -14,31 +14,31 @@ new floor is written down.
 
 | Package | glibc | What sets it | Oldest system |
 | --- | --- | --- | --- |
-| hub `.deb`, `.rpm` | 2.34 | the cryptography and bcrypt extensions in the environment the package installs (`hub/packaging/venv_tree.py:80`) | Debian 12, Ubuntu 22.04, RHEL 9 |
+| hub `.deb`, `.rpm` | 2.34 | the cryptography and bcrypt extensions in the environment the package installs (`hub/packaging/venv_tree.py:91`) | Debian 12, Ubuntu 22.04, RHEL 9 |
 | hub `.msi` | none | the agent `.msi` it carries and installs on its own machine at setup | Windows 10 1809 |
 | hub `.pkg` | none | `neutrino_transport`, built by Go 1.27, which names macOS 13 as its least system ("The Go programs") | macOS 13, arm64 and amd64 |
 | agent `.deb`, `.rpm` | 2.34 | the same floor as the hub's (`agent/packaging/constants.py`), chosen so the two packages require one system; RustDesk's host needs 2.27, and its display library `libdrmtap.so.0` and Codeg's binaries 2.34 | Debian 12, Ubuntu 22.04, RHEL 9 |
 | agent Arch package | 2.34 | the same tree and floor check as the `.deb`, RustDesk's host out of upstream's Arch package (`agent/packaging/build_pkg.py`) | Arch, a rolling release, x86-64 |
-| agent `.msi` | none | the pseudo console the shell stream runs PowerShell on (`agent/neutrino_agent/streams/windows_shell.py:76`) | Windows 10 1809 |
-| agent `.pkg` | none | `neutrino_transport` and `neutrino_ssh_server`, built by Go 1.27 for macOS 13; the RustDesk app asks for 12.3 (`packaging/shared/rustdesk_assets.py:41`) | macOS 13, arm64 and amd64 |
+| agent `.msi` | none | the pseudo console the shell stream runs PowerShell on (`agent/neutrino_agent/streams/windows_shell.py:244`) | Windows 10 1809 |
+| agent `.pkg` | none | `neutrino_transport` and `neutrino_ssh_server`, built by Go 1.27 for macOS 13; the RustDesk app asks for 12.3 (`packaging/shared/rustdesk_assets.py`) | macOS 13, arm64 and amd64 |
 | client `.deb` | 2.34 | `nclient`, compiled in `debian:12` (`packaging/build/build_client_desktop.py`) | Debian 12, Ubuntu 22.04 |
 | client `.rpm` | 2.34 | the same binary out of the same container (`packaging/build/build_client_desktop.py`) | RHEL 9, AlmaLinux 9 |
 | client Arch package | 2.34 | the same binary out of the same `debian:12` container (`packaging/build/build_client_desktop.py`) | Arch, a rolling release, x86-64 |
-| client `.pkg` | none | `neutrino_transport`, built by Go 1.27 for macOS 13; the RustDesk app asks for 12.3 (`packaging/shared/rustdesk_assets.py:41`) | macOS 13, arm64 and amd64 |
-| client `.msi` | none | the WebView2 Evergreen runtime and CPython 3.13 (`packaging/build/build_client_windows.py:41`, `packaging/build/build_client_windows.py:90`) | Windows 10 1809 |
+| client `.pkg` | none | `neutrino_transport`, built by Go 1.27 for macOS 13; the RustDesk app asks for 12.3 (`packaging/shared/rustdesk_assets.py`) | macOS 13, arm64 and amd64 |
+| client `.msi` | none | the WebView2 Evergreen runtime and CPython 3.13 (`packaging/build/build_client_windows.py:45`, `packaging/build/build_client_windows.py:103`) | Windows 10 1809 |
 | client `.apk` | none | `openProxyFileDescriptor`, which the Files provider serves a share's file through, from API level 26 (`minSdk` in `client/android/`) | Android 8.0 |
 | client `.ipa` | none | the deployment target 16.0 in `client/ios/project.yml`; iOS 16 is the last system of the iPhone X, the oldest phone the app is tested on | iOS 16 |
 
 Ubuntu 22.04 has glibc 2.35, above every Linux floor, and the hub's `.deb`
 reaches it because the DHCP client is named `dhcpcd-base | dhcpcd5`
-(`hub/neutrino_hub/system/constants.py:197`): Ubuntu has the first name from
+(`hub/neutrino_hub/system/constants.py:227`): Ubuntu has the first name from
 24.04 and the same daemon in the second before it, whose `dhcpcd.service` the
 `.deb`'s postinst disables ([hub_components/network.md](../hub_components/network.md),
 "The system's dhcpcd unit"). One table spells the names for every
 family, and both the control field of the `.deb` and the packages `nhub setup`
 checks read it (`hub/neutrino_hub/system/package_manager.py:420`), so a
 machine installs and is checked against whichever of the two names its
-repositories carry (`hub/neutrino_hub/system/package_manager.py:128`).
+repositories carry (`hub/neutrino_hub/system/package_manager.py:143`).
 
 The frpc and the cloudflared every hub package carries move no floor:
 upstream builds both with cgo off, so they are linked statically and name no
@@ -52,16 +52,16 @@ client's `.msi` and `.pkg` already carry, macOS's at 12.0
 
 On the RHEL family every `.rpm` names a package that is in EPEL: the hub's
 `fail2ban` and `arp-scan` (`hub/neutrino_hub/system/constants.py`), and the
-agent's and the client's `xdotool` (`agent/packaging/build_rpm.py:41`,
-`client/desktop/packaging/build_rpm.py:65`). EPEL is therefore a requirement
+agent's and the client's `xdotool` (`agent/packaging/build_rpm.py:43`,
+`client/desktop/packaging/build_rpm.py:62`). EPEL is therefore a requirement
 of all three there, and `install.sh` and the hub's install of an agent over
 SSH enable it, with CRB, before they install
 ([../agent_work_rule/release.md](../../agent_work_rule/release.md), "Hub").
 
 The client's `.rpm` reaches RHEL 9 and AlmaLinux 9 because either WebKit2 ABI
-satisfies it, and RHEL 9 has 4.0 (`client/desktop/packaging/build_rpm.py:54`).
+satisfies it, and RHEL 9 has 4.0 (`client/desktop/packaging/build_rpm.py:55`).
 The introspection library on RHEL 9 is older than the bindings need, so the
-package installs its own (`client/desktop/packaging/payload.py:127`).
+package installs its own (`client/desktop/packaging/payload.py:161`).
 
 The amd64 macOS packages are built on GitHub's `macos-15-intel` runner, the
 hub's and the agent's in both editions. GitHub provides its Intel macOS runners until autumn 2027, and
@@ -76,7 +76,7 @@ enforced by the declaration itself.
 ## The Go programs
 
 `neutrino_transport` and `neutrino_ssh_server` are built with Go 1.27.3,
-the toolchain `packaging/build` pins, and the Android and iOS libraries with
+the toolchain the two `go.mod` files and the release workflow pin, and the Android and iOS libraries with
 gomobile from `golang.org/x/mobile` at the version `transport/go.mod` pins
 ([../coding_style/go.md](../../coding_style/go.md)). The Android app's NetBird
 and Tailscale programs are built with the same Go and cgo against the NDK,
@@ -197,11 +197,11 @@ distribution provides.
 
 | Program | Minimum | What needs it | Where |
 | --- | --- | --- | --- |
-| nftables | 0.9 | `socket transparent` and `tproxy` in the proxy chains | `hub/neutrino_hub/modules/router/nft_renderer.py:118` |
-| dnsmasq | 2.73 | `min-cache-ttl`, the floor under every cached answer's TTL | `hub/neutrino_hub/modules/router/dnsmasq_renderer.py:63` |
-| systemd | 245 | `ProtectClock=` in the panel's unit, the newest directive any unit uses | `hub/neutrino_hub/data/services/neutrino_hub_web.service:28` |
-| iproute2 | 4.13 | `ip -json` for links, addresses and routes | `hub/neutrino_hub/modules/router/link_status.py:322` |
-| fail2ban | 0.11 | the `nftables-multiport` ban action the SSH jail sets | `hub/neutrino_hub/system/constants.py:166` |
+| nftables | 0.9 | `socket transparent` and `tproxy` in the proxy chains | `hub/neutrino_hub/modules/xray/router_part.py:174` |
+| dnsmasq | 2.73 | `min-cache-ttl`, the floor under every cached answer's TTL | `hub/neutrino_hub/modules/router/dnsmasq_renderer.py:73` |
+| systemd | 245 | `ProtectClock=` in the panel's unit, the newest directive any unit uses | `hub/neutrino_hub/data/services/neutrino_hub_web.service:31` |
+| iproute2 | 4.13 | `ip -json` for links, addresses and routes | `hub/neutrino_hub/modules/router/link_status.py:353` |
+| fail2ban | 0.11 | the `nftables-multiport` ban action the SSH jail sets | `hub/neutrino_hub/system/constants.py:272` |
 | wpa_supplicant, hostapd | 2.9 | SAE with `ieee80211w` for a WPA3 network; the access point renders WPA2 only | `hub/neutrino_hub/modules/router/supplicant_renderer.py:101` |
 | dhcpcd | 7.1 | `nohook`, which keeps the client off resolv.conf and the hostname | `hub/neutrino_hub/modules/router/dhcp_renderer.py:58` |
 | frpc | 0.52.0 | the TOML file the hub writes, which frpc reads from 0.52.0; SakuraFrp's and OpenFrp's config APIs return TOML for it | frpc's file ([hub_components/network.md](../hub_components/network.md), "Picking a tunnel"); the carried `FRP_VERSION` is at or above it |
@@ -250,10 +250,10 @@ releases a supported family provides.
 | The Visual C++ runtime on Windows, for ComfyUI and DeepSeek Harness | none of the system's | torch needs `msvcp140.dll` and its kin, which the module's Python does not carry, and so does DeepSeek Harness's office engine `dsoffice.exe`; the DLLs of PyPI's `msvc-runtime` wheel sit beside ComfyUI's `python.exe` and in DeepSeek Harness's `vc_runtime\` on its service's `PATH`, and nothing is installed for the system | `hub/neutrino_hub/data/manifests/comfyui.json`, `dsh.json` |
 | zstd on Linux | the distribution's, any | Ollama's `.tar.zst` archive, which `zstd -dc` reads for the agent's unpack; the Linux entries name it in `packages` | `hub/neutrino_hub/data/manifests/ollama.json` |
 | The Podman machine's memory, for Ayakaleaf | 3 GiB, its manifest's `memory_mib` of 2600 rounded up | Ayakaleaf's first start peaked at 2584 MB in a 4 GiB machine, and in a 2 GiB machine it finished only by swapping. The default, half the computer's memory up to 4 GiB, gives 3 GiB from a computer of 6 GiB, and the panel advises more while the container modules need it ([agent/modules/containers.md](../agent/modules/containers.md), "Memory for the container modules") | `hub/neutrino_hub/data/manifests/ayakaleaf.json` |
-| Samba | 4.15 | the session list; `smbstatus --json` exists from 4.16, and below it the text tables of `-p` and `-S` are parsed | `agent/neutrino_agent/modules/samba/applier.py:356` |
-| systemd | 236 | `systemd-run --collect` for the transient unit a self-update runs in | `agent/neutrino_agent/core/self_update.py:216` |
-| systemd | 243 | `OOMPolicy=` on the transient service a CloudCLI install runs as and in the Ollama module's unit; systemd 249 refuses it on a scope | `agent/neutrino_agent/modules/cloudcli/linux_applier.py` |
-| util-linux | any | `runuser` for stepping down to an account | `agent/neutrino_agent/platforms/linux.py:211` |
+| Samba | 4.15 | the session list; `smbstatus --json` exists from 4.16, and below it the text tables of `-p` and `-S` are parsed | `agent/neutrino_agent/modules/samba/applier.py:1159` |
+| systemd | 236 | `systemd-run --collect` for the transient unit a self-update runs in | `agent/neutrino_agent/core/self_update.py:238` |
+| systemd | 243 | `OOMPolicy=` on the transient service a CloudCLI install runs as and in the Ollama module's unit; systemd 249 refuses it on a scope | `agent/neutrino_agent/modules/cloudcli/hooks.py:1432`, `agent/neutrino_agent/modules/ollama/linux_applier.py:133` |
+| util-linux | any | `runuser` for stepping down to an account | `agent/neutrino_agent/platforms/linux.py:247` |
 | acl | any | `setfacl` and `getfacl` for the read entry of each SSH server instance's run folder; a dependency of the `.deb` and the `.rpm`, and of Arch's `systemd` | `agent/neutrino_agent/modules/shared/account_service/linux.py` |
 | Windows PowerShell | 5.1, with the SmbShare, NetSecurity, ScheduledTasks and LocalAccounts modules, all in Windows 10 1607 | the PowerShell host's function library on Windows: the file share, the scheduled tasks, the thermal zones | `agent/neutrino_agent/data/windows/powershell_host.ps1` |
 | `sharing`, `sysadminctl`, `pwpolicy`, `dscl`, `pfctl` | macOS 12 | the file share on macOS | `agent/neutrino_agent/modules/samba/darwin_applier.py` |
@@ -284,26 +284,26 @@ versions").
 
 | Component | Minimum | What needs it | Where |
 | --- | --- | --- | --- |
-| WebKitGTK | the 4.0 or the 4.1 ABI | the window itself; `ctypes.CDLL` opens the newest library the machine has and pins the bindings to that API version | `client/desktop/neutrino_client/constants.py:88`, `client/desktop/neutrino_client/gui/webkitgtk.py:196` |
-| girepository | 1.72, installed by the package | PyGObject 3.50 compiles against calls that arrived in 1.72, and RHEL 9 has 1.68 | `client/desktop/packaging/payload.py:127` |
-| libffi | 8 | the bindings compiled in `debian:12` link it | `client/desktop/packaging/payload.py:136` |
-| AyatanaAppIndicator3 | optional | the tray; without `libayatana-appindicator3.so.1` the tray is drawn as a GTK status icon | `client/desktop/neutrino_client/gui/tray_linux.py:17`, `client/desktop/neutrino_client/gui/tray_linux.py:98` |
-| pyobjc | 12.2.2, from wheels tagged macOS 10.13 | the macOS window | `packaging/build/build_client_macos.py:131` |
-| Windows Installer | 5.0 | the `.msi`, which WiX 6 writes at that version by default | `packaging/shared/wix_build.py:28` |
+| WebKitGTK | the 4.0 or the 4.1 ABI | the window itself; `ctypes.CDLL` opens the newest library the machine has and pins the bindings to that API version | `client/desktop/neutrino_client/constants.py:246`, `client/desktop/neutrino_client/gui/webkitgtk.py:282` |
+| girepository | 1.72, installed by the package | PyGObject 3.50 compiles against calls that arrived in 1.72, and RHEL 9 has 1.68 | `client/desktop/packaging/payload.py:161` |
+| libffi | 8 | the bindings compiled in `debian:12` link it | `client/desktop/packaging/payload.py:172` |
+| AyatanaAppIndicator3 | optional | the tray; without `libayatana-appindicator3.so.1` the tray is drawn as a GTK status icon | `client/desktop/neutrino_client/gui/tray_linux.py:18`, `client/desktop/neutrino_client/gui/tray_linux.py:98` |
+| pyobjc | 12.2.2, from wheels tagged macOS 10.13 | the macOS window | `packaging/build/build_client_macos.py:228` |
+| Windows Installer | 5.0 | the `.msi`, which WiX 6 writes at that version by default | `packaging/shared/wix_build.py` |
 
 ## Why the client's floor comes from its build container
 
 The client is the one package that compiles C where it is built. Nuitka
 generates C for `nclient`, and the container's linker
 binds every libc call to the newest symbol version that container's glibc
-defines (`packaging/shared/nuitka_build.py:57`). An older machine refuses those
+defines (`packaging/build/build_client_desktop.py:32`). An older machine refuses those
 symbol versions whatever its distribution is called.
 
 Building the `.rpm` in `fedora:41` produced a package RHEL 9 could not load:
 glibc 2.40 resolves `strtol` and `sscanf` to the `__isoc23_*` symbols that
 arrived in 2.38, so the binaries asked for 2.38 on a family whose oldest
 member has 2.34. Both Linux clients are built in `debian:12` now
-(`packaging/build/build_client_desktop.py:27`), which puts every symbol at 2.34 or below
+(`packaging/build/build_client_desktop.py:44`), which puts every symbol at 2.34 or below
 and leaves the RHEL-family names to the spec file.
 
 The hub and the agent compile nothing in their containers. The hub installs
@@ -314,7 +314,7 @@ floor of each is the highest version those files name. The hub's `.msi` and
 ## How the floor is kept
 
 **Nothing is compiled during a hub build.** The pip install passes
-`--only-binary=:all:` (`hub/packaging/venv_tree.py:355`), so a dependency
+`--only-binary=:all:` (`hub/packaging/venv_tree.py:512`), so a dependency
 with no wheel for the machine fails the build instead of being compiled
 quietly against the container's glibc. Every package the hub declares has a
 cp313 wheel for x86-64 and for aarch64, the highest tag among them being
@@ -327,8 +327,8 @@ runner's Homebrew OpenSSL loads on the runner and on nothing else.
 **Every finished tree is read back.** `require_glibc_floor` walks each ELF in
 the staged tree, takes the highest `GLIBC_` version any of them names, and
 exits when it is above `PACKAGING_GLIBC_FLOOR`
-(`hub/packaging/venv_tree.py:633`, `agent/packaging/payload.py:343`,
-`client/desktop/packaging/payload.py:437`), the Arch builds among them. The
+(`hub/packaging/venv_tree.py:786`, `agent/packaging/payload.py:457`,
+`client/desktop/packaging/payload.py:625`), the Arch builds among them. The
 constant is 2.34 in all three
 packages (`hub/packaging/constants.py:13`, `agent/packaging/constants.py:12`,
 `client/desktop/packaging/constants.py:13`). A build whose tree needs more than
@@ -336,7 +336,7 @@ that fails at that line, before anything is published.
 
 **The formats declare the floor differently.** An `.rpm` gets its glibc
 requirement from a scan of its own payload, with only the interpreter's library
-excluded (`client/desktop/packaging/build_rpm.py:97`), so `dnf` rejects a
+excluded (`client/desktop/packaging/build_rpm.py:94`), so `dnf` rejects a
 package the machine is too old for. A `.deb` declares no libc dependency at
 all, and `apt` installs it on a machine below the floor, where the first run
 fails on the missing symbol version. An Arch package declares none either, and
