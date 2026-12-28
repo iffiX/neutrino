@@ -102,7 +102,7 @@ install -d -m 700 /etc/neutrino/hub
 install -d -m 755 /var/lib/neutrino /var/log/neutrino
 install -d -m 755 /var/lib/neutrino/hub
 install -d -m 755 /var/lib/neutrino/hub/generated
-install -d -m 755 /var/log/neutrino/hub
+install -d -m 755 -o root -g root /var/log/neutrino/hub
 systemctl daemon-reload >/dev/null 2>&1 || true
 
 # An upgrade can change the unit files and the software they start, and

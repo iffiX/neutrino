@@ -802,3 +802,18 @@ def test_every_linux_package_opens_the_state_and_log_parents(tmp_path):
         assert text.index(line) < text.index(
             "install -d -m 755 /var/lib/neutrino/hub\n"
         )
+
+
+def test_every_linux_package_gives_the_log_root_to_root(tmp_path):
+    """An earlier hub gave ``/var/log/neutrino/hub`` to xray, and an upgrade
+    gives it back."""
+    build_deb._lay_out(tmp_path, "9.9.9", "amd64", "somebody")
+    postinst = (tmp_path / "DEBIAN/postinst").read_text()
+    spec = _spec()
+    post = spec[spec.index("%post\n") : spec.index("%preun")]
+    script = build_pkg.install_script()
+    install = script[script.index("post_install()") : script.index("post_upgrade()")]
+    upgrade = script[script.index("post_upgrade()") : script.index("pre_remove()")]
+
+    for text in (postinst, post, install, upgrade):
+        assert "install -d -m 755 -o root -g root /var/log/neutrino/hub\n" in text
