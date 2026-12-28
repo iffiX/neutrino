@@ -120,11 +120,59 @@ jobs:
       - if: hashFiles('agent/sshserver/go.mod') != ''
         run: python3 packaging/build/build_ssh_server.py --target ${{ matrix.target }} --output-dir dist
 
+      # The known vulnerabilities each of Neutrino's built programs carries
+      # (design/security/review.md, "The tools"); the draft waits for it.
+      # Tailscale's two programs are its pinned release, whose notices are
+      # read at each release.
+      - name: govulncheck on the built programs
+        run: |
+          for program in dist/go/${{ matrix.target }}/neutrino_*; do
+            go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -mode binary "$program"
+          done
+
       - uses: actions/upload-artifact@v7
         with:
           name: go_${{ matrix.target }}
           path: dist/go/${{ matrix.target }}/*
           if-no-files-found: error
+
+  # The known vulnerabilities of every dependency by its version, reported
+  # and never blocking (design/security/review.md, "The tools"): the same
+  # three scanners as ci.yml's job of the name, for the tagged tree.
+  dependencies:
+    name: dependency scanners, report only
+    needs: [version]
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.5"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: osv-scanner
+        run: go run github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.1 scan source -r . || true
+
+      - name: pip-audit
+        run: |
+          pip install pip-audit==2.10.1
+          for package in hub agent client/desktop; do pip-audit "./$package" || true; done
+
+      - name: cargo audit
+        run: |
+          cargo install cargo-audit --locked --version 0.23.0
+          cc_switch="$(python3 -c 'import sys; sys.path.insert(0, "packaging/build"); import build_cc_switch_headless as b; print(b.checkout("")[1])' | tail -1)"
+          mkdir -p "$RUNNER_TEMP/easytier"
+          easytier="$(python3 -c 'import sys, pathlib; sys.path.insert(0, "packaging/build"); import build_core_easytier as b; print(b.fetch_source(pathlib.Path(sys.argv[1])))' "$RUNNER_TEMP/easytier" | tail -1)"
+          cargo audit -f "$cc_switch/src-tauri/Cargo.lock" || true
+          cargo audit -f "$easytier/Cargo.lock" || true
 
   # cc-switch-headless for every target, built once for both editions from
   # this tree and the pinned upstream tag
@@ -946,6 +994,7 @@ jobs:
     needs:
       [
         version,
+        go_programs,
         cc_switch_headless,
         hub,
         hub_macos,
