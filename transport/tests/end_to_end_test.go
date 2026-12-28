@@ -609,8 +609,8 @@ func TestFramesAgainstTheGolden(t *testing.T) {
 		model string
 		frame []byte
 	}{
-		{"ChannelPong", session.PongFrame([]byte(`{"type":"ping","nonce":"n"}`))},
-		{"ChannelRefused", session.RefusedFrame(session.NewRefusal("replaced", nil))},
+		{"ChannelPong", must(session.PongFrame([]byte(`{"type":"ping","nonce":"n"}`)))},
+		{"ChannelRefused", must(session.RefusedFrame(session.NewRefusal("replaced", nil)))},
 	}
 	for _, c := range cases {
 		model, ok := golden.Models[c.model]
@@ -703,4 +703,13 @@ func TestForwardBindsBeforeTheFirstDial(t *testing.T) {
 		}
 		conn.Close()
 	}
+}
+
+// must returns value, and panics on err: the tests build their frames and
+// records from literals JSON always holds.
+func must[T any](value T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return value
 }

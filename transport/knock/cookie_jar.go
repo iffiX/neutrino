@@ -33,41 +33,51 @@ func NewCookieJar(hubPublic []byte, now func() time.Time) (*CookieJar, error) {
 	if err != nil {
 		return nil, fmt.Errorf("cookie cipher: %w", err)
 	}
-	jar := &CookieJar{aead: aead, now: now, header: EncodeHeader(hubPublic, KnockTypeCookieReply)}
+	header, err := EncodeHeader(hubPublic, KnockTypeCookieReply)
+	if err != nil {
+		return nil, err
+	}
+	jar := &CookieJar{aead: aead, now: now, header: header}
 	if err := jar.rotate(); err != nil {
 		return nil, err
 	}
 	return jar, nil
 }
 
-// Cookie is the cookie for one peer address under the current secret.
-func (j *CookieJar) Cookie(address net.IP) []byte {
+// Cookie is the cookie for one peer address under the current secret. It
+// returns an error when the random source fails to make a new secret.
+func (j *CookieJar) Cookie(address net.IP) ([]byte, error) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.now().Sub(j.madeAt) >= CookieSecretLifetime {
 		if err := j.rotate(); err != nil {
-			panic(err)
+			return nil, err
 		}
 	}
 	return keyedMac(j.secret, addressBytes(address))
 }
 
 // IsMac2Valid reports whether the knock's mac2 was made under the cookie of
-// address under the current secret.
+// address under the current secret; false when no cookie can be made.
 func (j *CookieJar) IsMac2Valid(knock *Knock, address net.IP) bool {
-	return knock.VerifyMac2(j.Cookie(address))
+	cookie, err := j.Cookie(address)
+	return err == nil && knock.VerifyMac2(cookie)
 }
 
 // Reply is the cookie reply to a knock from address: the header with the
 // cookie reply's type, a nonce, and the cookie sealed with the knock's mac1
-// as associated data.
+// as associated data. It returns an error when the random source fails.
 func (j *CookieJar) Reply(knock *Knock, address net.IP) ([]byte, error) {
 	reply := make([]byte, KnockHeaderBytes+CookieNonceBytes, CookieReplyBytes)
 	copy(reply, j.header)
 	if _, err := rand.Read(reply[KnockHeaderBytes:]); err != nil {
 		return nil, fmt.Errorf("cookie nonce: %w", err)
 	}
-	return j.aead.Seal(reply, reply[KnockHeaderBytes:], j.Cookie(address), knock.Mac1), nil
+	cookie, err := j.Cookie(address)
+	if err != nil {
+		return nil, err
+	}
+	return j.aead.Seal(reply, reply[KnockHeaderBytes:], cookie, knock.Mac1), nil
 }
 
 func (j *CookieJar) rotate() error {

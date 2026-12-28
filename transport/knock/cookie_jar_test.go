@@ -52,7 +52,11 @@ func TestCookieReply(t *testing.T) {
 	if _, err := OpenReply(reply, hubPublic, bytes.Repeat([]byte{1}, 16)); !errors.Is(err, ErrCookieReplyMalformed) {
 		t.Fatalf("another mac1 opens the reply: %v", err)
 	}
-	if _, err := OpenReply(EncodeHeader(hubPublic, KnockTypeAnswer), hubPublic, first.Mac1); !errors.Is(err, ErrNotCookieReply) {
+	answerHeader, err := EncodeHeader(hubPublic, KnockTypeAnswer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := OpenReply(answerHeader, hubPublic, first.Mac1); !errors.Is(err, ErrNotCookieReply) {
 		t.Fatalf("err %v, want not a cookie reply", err)
 	}
 	raw, err := Encode([]byte("message one"), hubPublic, cookie)

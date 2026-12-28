@@ -113,14 +113,26 @@ func (rs *RelaySession) OpenEvent() map[string]any {
 // session after the peer had time to read it.
 func (rs *RelaySession) writeRefusedAndEnd(refusal *session.Refusal) {
 	rs.hub.logRefused("refused", refusal, "address", rs.Address)
-	_ = rs.control.WriteFrame(session.RefusedFrame(refusal))
+	rs.writeRefused(refusal)
 	rs.endSoon(EndClosedByHub)
 }
 
 // refuse sends refused {code, params} on a live session and ends it.
 func (rs *RelaySession) refuse(refusal *session.Refusal, reason string) {
-	_ = rs.control.WriteFrame(session.RefusedFrame(refusal))
+	rs.writeRefused(refusal)
 	rs.endSoon(reason)
+}
+
+// writeRefused writes a refused frame; a refusal whose params JSON cannot
+// hold goes as its code alone.
+func (rs *RelaySession) writeRefused(refusal *session.Refusal) {
+	frame, err := session.RefusedFrame(refusal)
+	if err != nil {
+		frame, err = session.RefusedFrame(session.NewRefusal(refusal.Code, nil))
+	}
+	if err == nil {
+		_ = rs.control.WriteFrame(frame)
+	}
 }
 
 // endSoon closes the session's relayed streams and ends the session once the
@@ -222,7 +234,9 @@ func (rs *RelaySession) readFrames() {
 		}
 		switch {
 		case frameType == session.FramePing:
-			_ = rs.control.WriteFrame(session.PongFrame(frame))
+			if pong, err := session.PongFrame(frame); err == nil {
+				_ = rs.control.WriteFrame(pong)
+			}
 		case rs.IsProbe:
 		case frameType == session.FrameService && rs.isClientOrGuest():
 			go rs.answerService(frame)
@@ -264,7 +278,9 @@ func (rs *RelaySession) answerService(frame []byte) {
 		}
 		reply["params"] = params
 	}
-	_ = rs.control.WriteFrame(session.MakeFrame(session.FrameReply, reply))
+	if frame, err := session.MakeFrame(session.FrameReply, reply); err == nil {
+		_ = rs.control.WriteFrame(frame)
+	}
 }
 
 // acceptStreams takes every stream the peer opens after the control stream,
@@ -358,7 +374,7 @@ func (rs *RelaySession) handleStream(stream *yamux.Stream) {
 	}
 	kind, err := session.OpenKind(open.Payload)
 	if err != nil {
-		_, _ = stream.Write(session.CloseRecord(session.CodeKindUnknown, nil))
+		_ = session.WriteClose(stream, session.CodeKindUnknown, nil)
 		stream.Close()
 		return
 	}
@@ -366,7 +382,7 @@ func (rs *RelaySession) handleStream(stream *yamux.Stream) {
 	case rs.IsProbe && kind == session.KindBench:
 		rs.serveBench(record, open.Payload)
 	case rs.IsProbe:
-		_, _ = stream.Write(session.CloseRecord(session.CodeKindUnknown, map[string]any{"kind": kind}))
+		_ = session.WriteClose(stream, session.CodeKindUnknown, map[string]any{"kind": kind})
 		stream.Close()
 	case rs.isClientOrGuest() && kind == session.KindConnect:
 		rs.relayConnect(record, open.Payload)
@@ -379,7 +395,7 @@ func (rs *RelaySession) handleStream(stream *yamux.Stream) {
 		rs.hub.handOff.Announce(id, record)
 		rs.hub.python.Event("stream", map[string]any{"stream": id, "session": rs.ID, "open": json.RawMessage(open.Payload)})
 	default:
-		_, _ = stream.Write(session.CloseRecord(session.CodeKindUnknown, map[string]any{"kind": kind}))
+		_ = session.WriteClose(stream, session.CodeKindUnknown, map[string]any{"kind": kind})
 		stream.Close()
 	}
 }
@@ -420,7 +436,7 @@ func (rs *RelaySession) askEntry(open []byte) (*entryTarget, *session.Refusal) {
 func (rs *RelaySession) relayConnect(record *RecordStream, open []byte) {
 	stream := record.Stream
 	if rs.isClientOrGuest() && !rs.takeConnect() {
-		_, _ = stream.Write(session.CloseRecord(session.CodeConnectLimit, map[string]any{"limit": session.ConnectStreamsMax}))
+		_ = session.WriteClose(stream, session.CodeConnectLimit, map[string]any{"limit": session.ConnectStreamsMax})
 		stream.Close()
 		return
 	}
@@ -429,7 +445,7 @@ func (rs *RelaySession) relayConnect(record *RecordStream, open []byte) {
 	}
 	target, refusal := rs.askEntry(open)
 	if refusal != nil {
-		_, _ = stream.Write(session.CloseRecord(refusal.Code, refusal.Params))
+		_ = session.WriteClose(stream, refusal.Code, refusal.Params)
 		stream.Close()
 		return
 	}
@@ -509,7 +525,7 @@ func (rs *RelaySession) relayRecords(record *RecordStream, open []byte) {
 	stream := record.Stream
 	target, refusal := rs.askEntry(open)
 	if refusal != nil {
-		_, _ = stream.Write(session.CloseRecord(refusal.Code, refusal.Params))
+		_ = session.WriteClose(stream, refusal.Code, refusal.Params)
 		stream.Close()
 		return
 	}
@@ -701,7 +717,7 @@ func (s *relayStream) closeWith(refusal *session.Refusal) {
 		far, isRaw := s.far, s.isRaw
 		s.isClosed = true
 		if !isRaw && refusal != nil {
-			_, _ = s.peer.Write(session.CloseRecord(refusal.Code, refusal.Params))
+			_ = session.WriteClose(s.peer, refusal.Code, refusal.Params)
 		}
 		s.mu.Unlock()
 		if resetter, ok := s.peer.(interface{ Reset() error }); ok && isRaw {

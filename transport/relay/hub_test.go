@@ -393,7 +393,7 @@ func (p *peer) connect(t *testing.T, address string, hubPublic []byte, psk []byt
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := stream.Write(session.OpenRecord(session.KindControl, nil)); err != nil {
+	if _, err := stream.Write(must(session.OpenRecord(session.KindControl, nil))); err != nil {
 		t.Fatal(err)
 	}
 	control := session.NewControlStream(stream)
@@ -406,7 +406,7 @@ func (p *peer) connect(t *testing.T, address string, hubPublic []byte, psk []byt
 
 func (c *connected) hello(t *testing.T, id string, role string) {
 	t.Helper()
-	frame := session.MakeFrame(session.FrameHello, map[string]any{"id": id, "protocol": knock.PROTOCOL, "role": role, "name": "n", "software": "neutrino_agent/0.6.0"})
+	frame := must(session.MakeFrame(session.FrameHello, map[string]any{"id": id, "protocol": knock.PROTOCOL, "role": role, "name": "n", "software": "neutrino_agent/0.6.0"}))
 	if err := c.control.WriteFrame(frame); err != nil {
 		t.Fatal(err)
 	}
@@ -436,7 +436,7 @@ func (p *peer) admit(t *testing.T, hub *testHub, address, id string) (*connected
 		t.Fatalf("session_open %v", opened)
 	}
 	hub.python.waitFrame(t, session.FrameHello)
-	welcome := session.MakeFrame(session.FrameWelcome, map[string]any{"id": "hub", "protocol": knock.PROTOCOL, "role": "hub", "name": "h", "software": "neutrino_hub/0.6.0", "time": 1.5})
+	welcome := must(session.MakeFrame(session.FrameWelcome, map[string]any{"id": "hub", "protocol": knock.PROTOCOL, "role": "hub", "name": "h", "software": "neutrino_hub/0.6.0", "time": 1.5}))
 	if err := hub.hub.WriteFrame(sessionID, welcome, false); err != nil {
 		t.Fatal(err)
 	}
@@ -452,17 +452,17 @@ func TestAdmissionAndFrames(t *testing.T) {
 	agent := newPeer(t, hub, "dev1", "agent")
 	c, sessionID := agent.admit(t, hub, address, "dev1")
 
-	_ = c.control.WriteFrame(session.MakeFrame(session.FramePing, map[string]any{"nonce": "abc"}))
+	_ = c.control.WriteFrame(must(session.MakeFrame(session.FramePing, map[string]any{"nonce": "abc"})))
 	kind, frame := c.readFrame(t)
 	if kind != session.FramePong || string(frame) != `{"nonce":"abc","type":"pong"}` {
 		t.Fatalf("pong %s %s", kind, frame)
 	}
-	_ = c.control.WriteFrame(session.MakeFrame(session.FrameReport, map[string]any{"state_hash": "x"}))
+	_ = c.control.WriteFrame(must(session.MakeFrame(session.FrameReport, map[string]any{"state_hash": "x"})))
 	report := hub.python.waitFrame(t, session.FrameReport)
 	if report.session != sessionID {
 		t.Fatalf("report on %s, want %s", report.session, sessionID)
 	}
-	if err := hub.hub.WriteFrame(sessionID, session.MakeFrame(session.FrameState, map[string]any{"hash": "y"}), false); err != nil {
+	if err := hub.hub.WriteFrame(sessionID, must(session.MakeFrame(session.FrameState, map[string]any{"hash": "y"})), false); err != nil {
 		t.Fatal(err)
 	}
 	if kind, _ := c.readFrame(t); kind != session.FrameState {
@@ -509,7 +509,7 @@ func TestRefusalsAtTheDoor(t *testing.T) {
 	}
 
 	c = agent.connect(t, address, hub.key.Public, agent.psk(), false)
-	_ = c.control.WriteFrame(session.MakeFrame(session.FrameReport, nil))
+	_ = c.control.WriteFrame(must(session.MakeFrame(session.FrameReport, nil)))
 	kind, frame = c.readFrame(t)
 	if kind != session.FrameRefused || session.ParseRefused(frame).Code != session.CodeHelloInvalid {
 		t.Fatalf("a report as the first frame: %s %s", kind, frame)
@@ -602,7 +602,7 @@ func TestJoin(t *testing.T) {
 	joiner := &peer{role: "agent"}
 	joiner.key, _ = handshake.GenerateKey()
 	c := joiner.connect(t, address, hub.key.Public, handshake.ZeroPsk, true)
-	join := session.MakeFrame(session.FrameJoin, map[string]any{"ticket": "ticket-1", "role": "agent", "protocol": knock.PROTOCOL, "machine_id": "m", "name": "n", "software": "neutrino_agent/0.6.0", "platform": map[string]any{"os": "linux"}})
+	join := must(session.MakeFrame(session.FrameJoin, map[string]any{"ticket": "ticket-1", "role": "agent", "protocol": knock.PROTOCOL, "machine_id": "m", "name": "n", "software": "neutrino_agent/0.6.0", "platform": map[string]any{"os": "linux"}}))
 	_ = c.control.WriteFrame(join)
 	kind, frame := c.readFrame(t)
 	if kind != session.FrameJoined {
@@ -726,7 +726,7 @@ func TestGuestHandshakeTime(t *testing.T) {
 		if err != nil {
 			t.Fatalf("accepted %s ago: %v", step.age, err)
 		}
-		if _, err := channel.Write(gate.GuestOpenRecord(gate.GuestOpen{Protocol: knock.PROTOCOL, Ticket: guestTicket})); err != nil {
+		if _, err := channel.Write(must(gate.GuestOpenRecord(gate.GuestOpen{Protocol: knock.PROTOCOL, Ticket: guestTicket}))); err != nil {
 			t.Fatal(err)
 		}
 		message := make([]byte, gate.GateGuestOpenBytesMax)
@@ -812,7 +812,7 @@ func TestSessionCloseReachesASlowGuest(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { channel.Close() })
-	if _, err := channel.Write(gate.GuestOpenRecord(gate.GuestOpen{Protocol: knock.PROTOCOL, Ticket: guestTicket})); err != nil {
+	if _, err := channel.Write(must(gate.GuestOpenRecord(gate.GuestOpen{Protocol: knock.PROTOCOL, Ticket: guestTicket}))); err != nil {
 		t.Fatal(err)
 	}
 	message := make([]byte, gate.GateGuestOpenBytesMax)
@@ -831,7 +831,7 @@ func TestSessionCloseReachesASlowGuest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := stream.Write(session.OpenRecord(session.KindControl, nil)); err != nil {
+	if _, err := stream.Write(must(session.OpenRecord(session.KindControl, nil))); err != nil {
 		t.Fatal(err)
 	}
 	guest := &connected{session: sess, control: session.NewControlStream(stream)}
@@ -841,7 +841,7 @@ func TestSessionCloseReachesASlowGuest(t *testing.T) {
 	guest.hello(t, guestShareID, RelayRoleGuest)
 	sessionID := python.waitEvent(t, "session_open")["session"].(string)
 	python.waitFrame(t, session.FrameHello)
-	welcome := session.MakeFrame(session.FrameWelcome, map[string]any{"id": "hub", "protocol": knock.PROTOCOL, "role": "hub", "name": "h", "software": "neutrino_hub/0.6.0", "time": 1.5})
+	welcome := must(session.MakeFrame(session.FrameWelcome, map[string]any{"id": "hub", "protocol": knock.PROTOCOL, "role": "hub", "name": "h", "software": "neutrino_hub/0.6.0", "time": 1.5}))
 	if err := hub.WriteFrame(sessionID, welcome, false); err != nil {
 		t.Fatal(err)
 	}
@@ -880,4 +880,13 @@ func TestSessionCloseReachesASlowGuest(t *testing.T) {
 	if ended["session"] != sessionID || ended["reason"] != EndClosedByHub {
 		t.Fatalf("ended %v", ended)
 	}
+}
+
+// must returns value, and panics on err: the tests build their frames and
+// records from literals JSON always holds.
+func must[T any](value T, err error) T {
+	if err != nil {
+		panic(err)
+	}
+	return value
 }

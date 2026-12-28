@@ -11,4 +11,6 @@ var (
 	ErrCookieReplyMalformed = errors.New("cookie reply malformed")
 	// ErrNotCookieReply is an answer whose first byte is not a cookie reply's.
 	ErrNotCookieReply = errors.New("not a cookie reply")
+	// ErrMagicNotFound is a hub key no counter gives a magic for.
+	ErrMagicNotFound = errors.New("no magic for the key")
 )

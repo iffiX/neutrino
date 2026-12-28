@@ -88,7 +88,7 @@ func (h *fakeHub) answer(conn net.Conn) {
 	if err != nil {
 		return
 	}
-	_, _ = conn.Write(knock.EncodeHeader(h.key.Public, knock.KnockTypeAnswer))
+	_, _ = conn.Write(must(knock.EncodeHeader(h.key.Public, knock.KnockTypeAnswer)))
 	if err := WriteLengthPrefixed(conn, message2); err != nil {
 		return
 	}
@@ -133,10 +133,10 @@ func TestDialUnderLoadKnocksAgainWithTheCookie(t *testing.T) {
 	result.Conn.Close()
 	first := <-hub.knocks
 	second := <-hub.knocks
-	if first.VerifyMac2(hub.jar.Cookie(net.ParseIP("127.0.0.1"))) {
+	if first.VerifyMac2(must(hub.jar.Cookie(net.ParseIP("127.0.0.1")))) {
 		t.Fatal("the first knock already carried a cookie")
 	}
-	if !second.VerifyMac2(hub.jar.Cookie(net.ParseIP("127.0.0.1"))) {
+	if !second.VerifyMac2(must(hub.jar.Cookie(net.ParseIP("127.0.0.1")))) {
 		t.Fatal("the second knock carries no valid mac2")
 	}
 }

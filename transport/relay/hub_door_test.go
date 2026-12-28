@@ -109,7 +109,7 @@ func refusalOf(t *testing.T, address string, data []byte) (int, time.Duration, e
 func TestRefusedConnectionsAreHeldThenReset(t *testing.T) {
 	hub := newTestHub(t)
 	hostPort, _ := session.ParseAddress(hub.listen(t))
-	magic := knock.Magic(hub.key.Public)
+	magic := must(knock.Magic(hub.key.Public))
 	stunFrame, _ := stunProbe(t, guestUfrag)
 	cases := []struct {
 		name  string
@@ -174,7 +174,7 @@ func TestDoorReadsToTheDrawnLength(t *testing.T) {
 		t.Fatal(err)
 	}
 	key, _ := handshake.GenerateKey()
-	magic := knock.Magic(key.Public)
+	magic := must(knock.Magic(key.Public))
 	longKnock := wrongMacKnock(t, key.Public, 120)
 	shortKnock := wrongMacKnock(t, key.Public, 20)
 	probe, usernameEnd := stunProbe(t, "nobody0123456789abcdef01")
@@ -267,7 +267,7 @@ func TestAnswerIsPadded(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		peer, _ := handshake.GenerateKey()
 		payload.Time = time.Now().UnixNano()
-		initiator, err := handshake.NewInitiator(peer, hub.key.Public, handshake.ZeroPsk, payload.Marshal())
+		initiator, err := handshake.NewInitiator(peer, hub.key.Public, handshake.ZeroPsk, must(payload.Marshal()))
 		if err != nil {
 			t.Fatal(err)
 		}

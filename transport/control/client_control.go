@@ -588,7 +588,7 @@ func (l *clientLink) closeStreams(peer *PeerSession) {
 			return
 		}
 		go func(stream *yamux.Stream) {
-			_, _ = stream.Write(session.CloseRecord(session.CodeKindUnknown, nil))
+			_ = session.WriteClose(stream, session.CodeKindUnknown, nil)
 			stream.Close()
 		}(stream)
 	}

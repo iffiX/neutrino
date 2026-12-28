@@ -73,7 +73,7 @@ func (h *HandOff) expire(id string, entry *handedStream) {
 	}
 	h.mu.Unlock()
 	if ok && current == entry {
-		_, _ = entry.stream.Stream.Write(session.CloseRecord(session.CodeControlUnavailable, nil))
+		_ = session.WriteClose(entry.stream.Stream, session.CodeControlUnavailable, nil)
 		entry.stream.Stream.Close()
 	}
 }

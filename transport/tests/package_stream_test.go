@@ -71,7 +71,7 @@ func TestACloseRecordFollowsALargeBody(t *testing.T) {
 				return
 			}
 		}
-		_, _ = hubConn.Write(session.CloseRecord("", map[string]any{"sha256": "x"}))
+		_, _ = hubConn.Write(must(session.CloseRecord("", map[string]any{"sha256": "x"})))
 		hubConn.Close()
 	}()
 

@@ -44,7 +44,7 @@ func serveAgentStreams(t *testing.T, c *connected, publishedPort int) {
 				switch body.Kind {
 				case session.KindConnect:
 					if body.Port != publishedPort {
-						_, _ = stream.Write(session.CloseRecord("port_not_published", map[string]any{"port": body.Port}))
+						_, _ = stream.Write(must(session.CloseRecord("port_not_published", map[string]any{"port": body.Port})))
 						stream.Close()
 						return
 					}
@@ -75,7 +75,7 @@ func openStream(t *testing.T, c *connected, kind string, args map[string]any) (*
 	if err != nil {
 		t.Fatal(err)
 	}
-	payload := session.OpenRecord(kind, args)[session.RecordHeaderBytes:]
+	payload := must(session.OpenRecord(kind, args))[session.RecordHeaderBytes:]
 	record, refusal, err := OpenOn(stream, json.RawMessage(payload))
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +174,7 @@ func TestFarStreamPastTheMemoryCapIsReset(t *testing.T) {
 		t.Fatal(err)
 	}
 	_ = stream.SetReadDeadline(time.Now().Add(5 * time.Second))
-	payload := session.OpenRecord(session.KindConnect, map[string]any{"id": "files"})[session.RecordHeaderBytes:]
+	payload := must(session.OpenRecord(session.KindConnect, map[string]any{"id": "files"}))[session.RecordHeaderBytes:]
 	if _, refusal, err := OpenOn(stream, json.RawMessage(payload)); !errors.Is(err, yamux.ErrStreamReset) {
 		t.Fatalf("a connect whose far stream is past the cap: %v %v", refusal, err)
 	}
@@ -503,7 +503,7 @@ func TestACloseBeforeTheAcceptKeepsTheAcceptOut(t *testing.T) {
 	}
 	peer.mu.Lock()
 	defer peer.mu.Unlock()
-	refusal := session.CloseRecord(session.CodeAgentOffline, nil)
+	refusal := must(session.CloseRecord(session.CodeAgentOffline, nil))
 	if len(peer.writes) != 1 || !bytes.Equal(peer.writes[0], refusal) {
 		t.Fatalf("writes %q, want the close record alone", peer.writes)
 	}

@@ -292,10 +292,14 @@ func sendJoinOrLeave(peer *PeerSession, raw []byte, isJoin bool, protocol int) (
 	} else {
 		fields = map[string]any{}
 	}
-	if err := peer.WriteFrame(session.MakeFrame(frameType, fields)); err != nil {
+	frame, err := session.MakeFrame(frameType, fields)
+	if err != nil {
+		return nil, session.NewRefusal(CodeBodyInvalid, nil)
+	}
+	if err := peer.WriteFrame(frame); err != nil {
 		return nil, hubUnreachable(err)
 	}
-	frame, err := peer.ReadFrame()
+	frame, err = peer.ReadFrame()
 	if err != nil {
 		return nil, hubUnreachable(err)
 	}
@@ -473,7 +477,7 @@ func (l *agentLink) handleStream(stream *yamux.Stream) {
 	}
 	kind, err := session.OpenKind(open.Payload)
 	if err != nil {
-		_, _ = stream.Write(session.CloseRecord(session.CodeKindUnknown, nil))
+		_ = session.WriteClose(stream, session.CodeKindUnknown, nil)
 		stream.Close()
 		return
 	}
@@ -505,7 +509,7 @@ func (l *agentLink) serveConnect(record *relay.RecordStream, open []byte) {
 		if !ok {
 			refusal = session.NewRefusal(session.CodeControlUnavailable, nil)
 		}
-		_, _ = stream.Write(session.CloseRecord(refusal.Code, refusal.Params))
+		_ = session.WriteClose(stream, refusal.Code, refusal.Params)
 		stream.Close()
 		return
 	}
@@ -516,7 +520,7 @@ func (l *agentLink) serveConnect(record *relay.RecordStream, open []byte) {
 	if fields.Protocol == session.ProtocolUDP {
 		farEnd, refusal := relay.NewUdpFarEnd(stream, address, fields.Port)
 		if refusal != nil {
-			_, _ = stream.Write(session.CloseRecord(refusal.Code, refusal.Params))
+			_ = session.WriteClose(stream, refusal.Code, refusal.Params)
 			stream.Close()
 			return
 		}
@@ -529,7 +533,7 @@ func (l *agentLink) serveConnect(record *relay.RecordStream, open []byte) {
 	}
 	conn, refusal := relay.DialFarEnd(l.ctx, address, fields.Port)
 	if refusal != nil {
-		_, _ = stream.Write(session.CloseRecord(refusal.Code, refusal.Params))
+		_ = session.WriteClose(stream, refusal.Code, refusal.Params)
 		stream.Close()
 		return
 	}

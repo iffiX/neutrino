@@ -21,8 +21,12 @@ func TestPaddingStaysInItsRange(t *testing.T) {
 
 func TestPaddedPayloadParses(t *testing.T) {
 	want := Payload{Protocol: PROTOCOL, Role: KnockRoleClient, IsJoin: true, Time: 1761600000000000000}
+	data, err := want.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, padding := range [][]byte{nil, bytes.Repeat([]byte{'}'}, KnockPaddingBytesMax), {0, 0xff, '{', '"'}} {
-		got, err := ParsePayload(append(want.Marshal(), padding...))
+		got, err := ParsePayload(append(data, padding...))
 		if err != nil || got != want {
 			t.Fatalf("padding %x: %+v %v", padding, got, err)
 		}

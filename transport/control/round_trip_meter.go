@@ -68,8 +68,8 @@ func (m *roundTripMeter) send(ctx context.Context, count int, stop <-chan struct
 		m.sentAt = append(m.sentAt, time.Now())
 		m.answered = append(m.answered, 0)
 		m.mu.Unlock()
-		frame := session.MakeFrame(session.FramePing, map[string]any{"nonce": m.prefix + strconv.Itoa(index)})
-		if m.write(frame) != nil {
+		frame, err := session.MakeFrame(session.FramePing, map[string]any{"nonce": m.prefix + strconv.Itoa(index)})
+		if err != nil || m.write(frame) != nil {
 			return
 		}
 		select {

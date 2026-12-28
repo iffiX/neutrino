@@ -14,7 +14,7 @@ func TestControlStreamLines(t *testing.T) {
 	near, far := net.Pipe()
 	writer := NewControlStream(near)
 	reader := NewControlStream(far)
-	big := MakeFrame(FrameState, map[string]any{"blob": string(bytes.Repeat([]byte{'s'}, 3*RecordBytesMax))})
+	big := must(MakeFrame(FrameState, map[string]any{"blob": string(bytes.Repeat([]byte{'s'}, 3*RecordBytesMax))}))
 	frames := [][]byte{[]byte(`{"type":"hello","id":"b1"}`), big, []byte(`{"type":"ping","nonce":"1"}`)}
 	go func() {
 		for _, frame := range frames {
@@ -24,7 +24,7 @@ func TestControlStreamLines(t *testing.T) {
 			}
 		}
 		_ = writer.WriteRaw(EncodeRecord(RecordResize, []byte(`{"cols":1}`)))
-		_ = writer.WriteRaw(CloseRecord("", nil))
+		_ = writer.WriteRaw(must(CloseRecord("", nil)))
 	}()
 	for _, want := range frames {
 		got, err := reader.ReadFrame()
@@ -67,7 +67,7 @@ func TestControlStreamAnswer(t *testing.T) {
 	near, far := net.Pipe()
 	go func() {
 		_, _ = near.Write(AcceptRecord())
-		_, _ = near.Write(CloseRecord(CodeHelloInvalid, nil))
+		_, _ = near.Write(must(CloseRecord(CodeHelloInvalid, nil)))
 	}()
 	reader := NewControlStream(far)
 	if refusal, err := reader.ReadAnswer(); err != nil || refusal != nil {
