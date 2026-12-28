@@ -506,8 +506,8 @@ class RouterOverlay:
         is_enabled: Whether the hub runs this engine. A row stored without
             the field, the 0.4.0 shape, is a running one.
         is_exposed: Whether the hub's own ports answer the overlay's
-            senders; the forward chain and the proxy's overlay scope follow
-            it too. Kept while the engine is off.
+            senders; the forward chain follows it too. Kept while the engine
+            is off.
     """
 
     provider: str
