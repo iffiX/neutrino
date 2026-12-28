@@ -1124,10 +1124,10 @@ VS_CODIUM_SOURCES = [
 @pytest.mark.parametrize(
     "family, packages",
     [
-        ("debian", ["libegl1", "libgles2"]),
-        ("rhel", ["libglvnd-egl", "libglvnd-gles"]),
-        ("arch", ["libglvnd"]),
-        ("alpine", None),
+        ("debian", ["libegl1", "libgles2", "zstd"]),
+        ("rhel", ["libglvnd-egl", "libglvnd-gles", "zstd"]),
+        ("arch", ["libglvnd", "zstd"]),
+        ("alpine", ["zstd"]),
     ],
 )
 @pytest.mark.parametrize("arch", ["amd64", "arm64"])
@@ -1141,11 +1141,21 @@ def test_openidea_installs_the_gl_libraries_its_appimage_loads_per_family(
     generic = manifest["platforms"][f"linux-{arch}"]
 
     assert entry_params(entry).get("packages") == packages
-    assert key == (f"linux-{arch}" if packages is None else f"linux-{family}-{arch}")
-    without = {
-        name: value for name, value in entry_params(entry).items() if name != "packages"
-    }
-    assert without == entry_params(generic)
+    assert key == (f"linux-{arch}" if family == "alpine" else f"linux-{family}-{arch}")
+    assert _without_packages(entry_params(entry)) == _without_packages(
+        entry_params(generic)
+    )
+
+
+def _without_packages(params: dict) -> dict:
+    return {name: value for name, value in params.items() if name != "packages"}
+
+
+@pytest.mark.parametrize("name", ["openidea", "grok_build_desktop"])
+def test_a_zstd_appimage_s_linux_entries_install_zstd_for_its_icon(name):
+    for key, entry in load_module_manifests()[name]["platforms"].items():
+        if key.startswith("linux"):
+            assert "zstd" in entry_params(entry)["packages"], key
 
 
 def test_vs_codium_pins_its_web_server_and_desktop_program_per_platform():

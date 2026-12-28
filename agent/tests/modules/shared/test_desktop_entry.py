@@ -2,7 +2,8 @@
 
 What is pinned: the Linux desktop file named after the module with its
 ``Exec`` quoted as the Desktop Entry specification says and its icon copied
-beside the system's, both removed by name; the macOS link in the
+beside the system's, an AppImage's icon read out of its image where the
+recipe names none, both removed by name; the macOS link in the
 Applications folder made and removed only where it points into the module,
 a person's entry of that name left as it is; the Windows Start menu
 shortcut written and removed through the PowerShell host only where its
@@ -13,10 +14,12 @@ Windows, and always on macOS.
 
 import ntpath
 import os
+from pathlib import Path
 
 import pytest
 
 from neutrino_agent.modules.shared import desktop_entry
+from tests.modules.shared.test_appimage_icon import elf_head
 
 
 class FakePlatform:
@@ -108,6 +111,38 @@ def test_a_linux_shortcut_s_variables_and_spaces_are_quoted(linux):
         "Exec=env APPIMAGE_EXTRACT_AND_RUN=1 "
         f'"{module_dir}/desktop/My App/run\\\\$1" %F'
     )
+    assert "Icon=" not in (entries / "neutrino-zcode.desktop").read_text()
+
+
+def test_an_appimage_s_shortcut_takes_the_icon_its_image_carries(linux):
+    entries, icons, module_dir = linux
+    image = Path(__file__).parent / "appimage_images" / "nested_link_gzip.squashfs"
+    program = Path(module_dir) / "OpenIDEA.AppImage"
+    program.write_bytes(elf_head() + image.read_bytes())
+    (icons).mkdir()
+    (icons / "neutrino-openidea.svg").write_text("<svg/>")
+    desktop = {
+        "name": "OpenIDEA",
+        "program": "OpenIDEA.AppImage",
+        "environment": {"APPIMAGE_EXTRACT_AND_RUN": "1"},
+    }
+
+    desktop_entry.make_shortcut(FakePlatform("linux"), "openidea", module_dir, desktop)
+
+    text = (entries / "neutrino-openidea.desktop").read_text()
+    assert f"Icon={icons}/neutrino-openidea.png" in text.splitlines()
+    assert (icons / "neutrino-openidea.png").read_bytes().startswith(b"\x89PNG")
+    assert os.listdir(icons) == ["neutrino-openidea.png"]
+
+
+def test_an_appimage_whose_image_gives_no_icon_gets_a_shortcut_with_none(linux):
+    entries, icons, module_dir = linux
+    image = Path(__file__).parent / "appimage_images" / "outside_link_gzip.squashfs"
+    (Path(module_dir) / "ZCode.AppImage").write_bytes(elf_head() + image.read_bytes())
+    desktop = {"name": "ZCode", "program": "ZCode.AppImage"}
+
+    desktop_entry.make_shortcut(FakePlatform("linux"), "zcode", module_dir, desktop)
+
     assert "Icon=" not in (entries / "neutrino-zcode.desktop").read_text()
 
 

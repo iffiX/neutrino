@@ -1,5 +1,5 @@
 {
-  "_comment": "OpenIDEA, l0ng-ai's open source IDE, in two components. web: openidea-server --web per account behind the agent's forwarder, its program made by the hub's cache from the gzip file the release publishes for each system (recipe openidea_server), and its front end made from the version's amd64 deb (recipe openidea_frontend); each made digest is the git tree of the tested version's made file, each upstream digest the one GitHub gives the asset. desktop: the msi on Windows, which installs for every account and makes its own Start menu entry, the dmg on macOS, and the AppImage on Linux, kept as OpenIDEA.AppImage in the module's directory and started with APPIMAGE_EXTRACT_AND_RUN=1; the AppImage loads libEGL.so.1 and libGLESv2.so.2, which each family's Linux entry installs from the system's packages: libegl1 and libgles2 on Debian, libglvnd-egl and libglvnd-gles on RHEL, libglvnd on Arch. Web mode starts at 0.1.54, the feed's min_release, and Windows' server at 0.1.63.",
+  "_comment": "OpenIDEA, l0ng-ai's open source IDE, in two components. web: openidea-server --web per account behind the agent's forwarder, its program made by the hub's cache from the gzip file the release publishes for each system (recipe openidea_server), and its front end made from the version's amd64 deb (recipe openidea_frontend); each made digest is the git tree of the tested version's made file, each upstream digest the one GitHub gives the asset. desktop: the msi on Windows, which installs for every account and makes its own Start menu entry, the dmg on macOS, and the AppImage on Linux, kept as OpenIDEA.AppImage in the module's directory and started with APPIMAGE_EXTRACT_AND_RUN=1; the AppImage loads libEGL.so.1 and libGLESv2.so.2, which each family's Linux entry installs from the system's packages: libegl1 and libgles2 on Debian, libglvnd-egl and libglvnd-gles on RHEL, libglvnd on Arch; every Linux entry installs zstd, through which the agent reads the shortcut's icon out of the AppImage's zstd image. Web mode starts at 0.1.54, the feed's min_release, and Windows' server at 0.1.63.",
   "name": "openidea",
   "title": "OpenIDEA",
   "description": "l0ng-ai's open source IDE: one page per account, opened from a client with a token, and the desktop program",
@@ -69,7 +69,7 @@
         "method": "hub",
         "params": {
           "version": "0.1.63",
-          "packages": ["libegl1", "libgles2"],
+          "packages": ["libegl1", "libgles2", "zstd"],
           "releases": [
             {
               "kind": "github",
@@ -140,7 +140,7 @@
         "method": "hub",
         "params": {
           "version": "0.1.63",
-          "packages": ["libglvnd-egl", "libglvnd-gles"],
+          "packages": ["libglvnd-egl", "libglvnd-gles", "zstd"],
           "releases": [
             {
               "kind": "github",
@@ -211,7 +211,7 @@
         "method": "hub",
         "params": {
           "version": "0.1.63",
-          "packages": ["libglvnd"],
+          "packages": ["libglvnd", "zstd"],
           "releases": [
             {
               "kind": "github",
@@ -282,6 +282,7 @@
         "method": "hub",
         "params": {
           "version": "0.1.63",
+          "packages": ["zstd"],
           "releases": [
             {
               "kind": "github",
@@ -352,7 +353,7 @@
         "method": "hub",
         "params": {
           "version": "0.1.63",
-          "packages": ["libegl1", "libgles2"],
+          "packages": ["libegl1", "libgles2", "zstd"],
           "releases": [
             {
               "kind": "github",
@@ -423,7 +424,7 @@
         "method": "hub",
         "params": {
           "version": "0.1.63",
-          "packages": ["libglvnd-egl", "libglvnd-gles"],
+          "packages": ["libglvnd-egl", "libglvnd-gles", "zstd"],
           "releases": [
             {
               "kind": "github",
@@ -494,7 +495,7 @@
         "method": "hub",
         "params": {
           "version": "0.1.63",
-          "packages": ["libglvnd"],
+          "packages": ["libglvnd", "zstd"],
           "releases": [
             {
               "kind": "github",
@@ -565,6 +566,7 @@
         "method": "hub",
         "params": {
           "version": "0.1.63",
+          "packages": ["zstd"],
           "releases": [
             {
               "kind": "github",

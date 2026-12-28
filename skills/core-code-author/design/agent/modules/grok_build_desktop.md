@@ -41,8 +41,10 @@ address a download link of the version's line leads to.
 
 The `desktop` component's shortcut is named Grok Build
 ([../module_template.md](../module_template.md), "Shortcuts"). On Linux its
-`Exec` sets `APPIMAGE_EXTRACT_AND_RUN=1` before the AppImage, and it has no
-icon of its own, since the agent reads no image out of an AppImage. On
+`Exec` sets `APPIMAGE_EXTRACT_AND_RUN=1` before the AppImage, and its icon is
+the one the AppImage carries, read out of its zstd image through the
+system's `zstd`, which each Linux entry's `packages` installs
+([../module_template.md](../module_template.md), "Shortcuts"). On
 macOS it is `/Applications/Grok Build.app`, a link to the bundle. On
 Windows the manifest names no program: the installer makes its own Start
 menu entry for every account.
