@@ -3,7 +3,8 @@
 What these pin: Open sits at the row's right before Share for the app's
 first web entry and never beside an address; it hides while a client's token
 opened the session or the page's own address is a client's loopback forward,
-and is disabled while the entry reads unhealthy; the tab opens before the
+and is disabled while the entry reads unhealthy or the browser is not on
+the hub itself, with its reason; the tab opens before the
 request and with no opener, and goes to the entry's scheme and path at the
 panel's own host and the forward's port, the token added; the Terminals panel
 follows Files and has no button; the list reads again at a machine's report
@@ -18,6 +19,7 @@ FRONTEND_SRC_DIR = Path(__file__).resolve().parents[2] / "frontend/src"
 LOCALES_DIR = FRONTEND_SRC_DIR / "locales"
 WORDS = (
     "ui.services.open",
+    "ui.services.open_on_client",
     "ui.services.group_terminal",
     "ui.services.terminals_empty",
     "ui.services.terminal_where",
@@ -65,13 +67,26 @@ def test_open_hides_on_a_page_reached_through_a_clients_loopback_forward():
     token, and its own address still names the client's loopback."""
     source = page_source()
 
-    assert 'import { hubHost, isThroughClient } from "../origins";' in source
+    assert 'import { hubHost, isOnHub, isThroughClient } from "../origins";' in source
     assert "useApiResource<PanelSettings>(SETTINGS_PATH)" in source
     assert 'const SETTINGS_PATH = "/hub/setting";' in source
     assert (
         "const isOpenShown = !isOpenedByClient && settings.data !== null && "
         "!isThroughClient(settings.data);"
     ) in source
+
+
+def test_open_is_disabled_with_its_reason_off_the_hub_itself():
+    source = page_source()
+    end = function_body("AppRow")
+    end = end[end.index('<span className="app_row_end">') :]
+
+    assert "const isOpenOnHub = isOpenShown && isOnHub(settings.data);" in source
+    assert "isOpenOnHub={isOpenOnHub}" in source
+    assert (
+        "disabled={ !isOpenOnHub || isOpening || webEntry.is_healthy === false }" in end
+    )
+    assert 'title={isOpenOnHub ? undefined : t("ui.services.open_on_client")}' in end
 
 
 def test_the_tab_opens_before_the_request_with_no_opener():

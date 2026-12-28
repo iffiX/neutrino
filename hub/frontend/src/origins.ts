@@ -38,12 +38,23 @@ export function isOffPanelPort(ports: PanelPorts | null): boolean {
   return pagePort !== (isOnHttps ? ports.https_listen_port : ports.listen_port);
 }
 
+/** Whether this page's host is a loopback host. */
+function isLoopbackPage(): boolean {
+  const { hostname } = window.location;
+  return (
+    LOOPBACK_HOSTS.includes(hostname) || hostname.endsWith(LOOPBACK_SUFFIX)
+  );
+}
+
 /** Whether this page came through a client's Panel button. */
 export function isThroughClient(ports: PanelPorts | null): boolean {
-  const { hostname } = window.location;
-  const isLoopbackHost =
-    LOOPBACK_HOSTS.includes(hostname) || hostname.endsWith(LOOPBACK_SUFFIX);
-  return isLoopbackHost && isOffPanelPort(ports);
+  return isLoopbackPage() && isOffPanelPort(ports);
+}
+
+/** Whether this page is a browser on the hub itself: a loopback host on one
+ * of the panel's own ports. */
+export function isOnHub(ports: PanelPorts | null): boolean {
+  return ports !== null && isLoopbackPage() && !isOffPanelPort(ports);
 }
 
 /** The hub's host for an address: the page's own, or the placeholder. */

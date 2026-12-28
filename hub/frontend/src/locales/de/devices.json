@@ -471,6 +471,7 @@
   "ui.web_shares.title": "App-Freigaben",
   "ui.web_shares.until_revoked": "Bis zum Widerruf",
   "ui.services.open": "Öffnen",
+  "ui.services.open_on_client": "Im Client öffnen",
   "ui.services.group_terminal": "Terminals",
   "ui.services.terminals_empty": "Noch keine Terminalsitzungen",
   "ui.services.terminal_where": "{account} auf {machine}",

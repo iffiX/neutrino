@@ -550,7 +550,6 @@ def _serve_panel(arguments) -> int:
         return 1
     _prepare_transport()
     _finish_first_run()
-    _listen_app_forwards(arguments.host)
     asyncio.run(_serve_together(servers, sockets=sockets))
     _stop_samplers()
     return 0
@@ -580,13 +579,6 @@ def _prepare_transport() -> None:
             f"error: the transport is not ready ({command_failure_text(error)})",
             file=sys.stderr,
         )
-
-
-def _listen_app_forwards(host: str) -> None:
-    """Have the app forwards listen on the address the panel listens on."""
-    from neutrino_hub.web.app import shared_runtime
-
-    shared_runtime().app_forwards.listen_host = host
 
 
 def _stop_samplers() -> None:

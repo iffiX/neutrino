@@ -471,6 +471,7 @@
   "ui.web_shares.title": "應用程式分享",
   "ui.web_shares.until_revoked": "直到撤銷",
   "ui.services.open": "開啟",
+  "ui.services.open_on_client": "請用用戶端開啟",
   "ui.services.group_terminal": "終端機",
   "ui.services.terminals_empty": "還沒有終端機工作階段",
   "ui.services.terminal_where": "{machine} 上的 {account}",
