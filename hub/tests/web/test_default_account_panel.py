@@ -274,7 +274,7 @@ def test_a_machine_with_no_default_greys_the_tabs_like_an_offline_one():
     ) in page
     assert "isEnabled={isLive && !isBusy && !isRowCancelling}" in page
     assert "disabled={!isLive || isBusy}" in page
-    assert "canPress={isLive && !isInTransit && conflict === null}" in page
+    assert "canPress={isLive && !isInTransit}" in page
     assert (
         '<fieldset className="modules_config" '
         "disabled={!isLive || conflict !== null} >"

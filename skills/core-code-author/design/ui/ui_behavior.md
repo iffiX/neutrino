@@ -1036,7 +1036,9 @@ page opens and the picked one kept in the address as `?module=`, each
 row the module's icon (`images/icons/modules/<module>.svg`, the generic glyph
 for a module without one), its title and its state dot, with a warning sign
 in the warn tone left of the dot on a row that reads `is_obsolete`, labelled
-`ui.modules.obsolete`, and under it **+ Add module**, a
+`ui.modules.obsolete`, and a warning triangle in the error tone left of
+the dot on a row whose `conflict` is not null, labelled
+`ui.modules.conflict_mark`, and under it **+ Add module**, a
 bordered button as wide as the list; on the right the picked module's tab.
 A tab reads, top to bottom: its state line, which holds the module's title,
 its chips and its state; `ui.modules.log_title` and the
@@ -1393,11 +1395,11 @@ cannot run beside: Ollama's, the remote desktop's RustDesk or VSCodium's
 
 | Part | Idiom |
 | --- | --- |
-| The line | under the tab's title and chips, before the steps and the version line: the warning sign and `ui.modules.conflict_found {name, version, source}` in the warn tone, `source` worded `ui.modules.conflict_source_package`, `ui.modules.conflict_source_script` or `ui.modules.conflict_source_app` |
-| **Remove the conflicting install** (`ui.modules.conflict_remove`) | a bordered `button--danger` at the left of the tab's buttons, apart from the right-hand group, its own line when the two do not fit on one and at the left of it still; a tab of a module the agent carries shows the button in a row of its own. The first press arms it: its label turns to `ui.modules.conflict_remove_armed`, and it is filled in the error colour with its text in the background colour, as the clients' armed button is ([../client.md](../client.md), "The button rule"). The second press within 5 seconds sends `POST /api/agent/module/conflict/remove` ([protocol.md](../protocol.md), "`/api/agent/module`"). After 5 seconds, or on another tab, the button is unarmed again. It is disabled while the agent is offline, the machine has no default account, a press is on its way, or the module is in transit |
-| The right-hand group | every button disabled, **Install**, **Start**, **Stop**, **Uninstall** in its dimmed red and **Configure**, and the version block's **Update**, **Install another version…**, **Automatic update** and its components; each shows `ui.modules.conflict_first` on hover |
+| The line | under the tab's title and chips, before the steps and the version line: the warning triangle and `ui.modules.conflict_found {name, version, source}` in the error tone, `source` worded `ui.modules.conflict_source_package`, `ui.modules.conflict_source_script` or `ui.modules.conflict_source_app` |
+| **Remove the conflicting install** (`ui.modules.conflict_remove`) | a bordered `button--danger`, the one button of the tab's action row, at the right edge where the module's buttons stand; a tab of a module the agent carries shows the button in a row of its own. The first press arms it: its label turns to `ui.modules.conflict_remove_armed`, and it is filled in the error colour with its text in the background colour, as the clients' armed button is ([../client.md](../client.md), "The button rule"). The second press within 5 seconds sends `POST /api/agent/module/conflict/remove` ([protocol.md](../protocol.md), "`/api/agent/module`"). After 5 seconds, or on another tab, the button is unarmed again. It is disabled while the agent is offline, the machine has no default account, a press is on its way, or the module is in transit |
+| The module's buttons | not shown: **Install**, **Start**, **Stop**, **Uninstall** and **Configure**, and the version block's **Update**, **Install another version…**, **Automatic update** and its components; the version line stays |
 | The module's panel | disabled, its apply bars reading `ui.modules.conflict_first` as their reason, the remote desktop's switch among them; the RustDesk card's **Reset seat password** disabled with the same reason on hover, and the AnyDesk and TeamViewer cards as they are |
-| After the removal | the row's `conflict` reads null: the line and the red button go, and the right-hand group comes back as the row's state says |
+| After the removal | the row's `conflict` reads null: the line, the list's mark and the red button go, and the module's buttons come back as the row's state says |
 
 Gitea, Containers and the file share take a person's copy over and never
 show a conflict. The agent reports no `conflict` yet, and the route and the

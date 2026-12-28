@@ -772,7 +772,8 @@ A module row that reports a person's conflicting copy
 | `ui.modules.conflict_source_package`, `ui.modules.conflict_source_script`, `ui.modules.conflict_source_app`, the `{source}` of the line | system package, publisher's install script, publisher's app | 系统软件包、官方安装脚本、官方应用 |
 | `ui.modules.conflict_remove`, the red button | Remove the conflicting install | 卸载已存在的冲突版本 |
 | `ui.modules.conflict_remove_armed`, the button armed | Click again to remove | 再点一次以卸载 |
-| `ui.modules.conflict_first`, the reason of every other button and of the panel's apply bars | Remove the conflicting install first. | 先卸载已存在的冲突版本。 |
+| `ui.modules.conflict_first`, the reason of the panel's apply bars and of **Reset seat password** | Remove the conflicting install first. | 先卸载已存在的冲突版本。 |
+| `ui.modules.conflict_mark`, the label of the mark in the module list | Conflicting install | 存在冲突版本 |
 
 ## The Cancel of a first install's words
 

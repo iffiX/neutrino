@@ -584,6 +584,7 @@
   "ui.modules.conflict_remove": "Çakışan kurulumu kaldır",
   "ui.modules.conflict_remove_armed": "Kaldırmak için yeniden tıklayın",
   "ui.modules.conflict_first": "Önce çakışan kurulumu kaldırın.",
+  "ui.modules.conflict_mark": "Çakışan kurulum",
   "ui.modules.uninstall_armed_ollama": "Kaldır ve modelleri sil",
   "ui.modules.uninstall_armed_comfyui": "Kaldır, modelleri ve çıktıları sil",
   "ui.modules.uninstall_body": "Modülün programları, hizmetleri ve hub'ın yazdığı yapılandırma kaldırılır.",

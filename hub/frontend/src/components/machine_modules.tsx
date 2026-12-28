@@ -951,8 +951,8 @@ export function MachineModules({
                     deviceId={deviceId}
                     module={activeRow.name}
                     title={moduleTitle(activeRow.name, activeRow.title)}
-                    canPress={isLive && !isInTransit && conflict === null}
-                    blockedReason={conflictReason}
+                    canPress={isLive && !isInTransit}
+                    isPressHidden={conflict !== null}
                     isSwitching={
                       reportedRow !== undefined && isVersionSwitch(reportedRow)
                     }
@@ -1070,7 +1070,7 @@ export function MachineModules({
                   {conflict !== null && (
                     <button
                       type="button"
-                      className={`button button--danger modules_actions_conflict ${isConflictArmed ? "button--armed" : ""}`}
+                      className={`button button--danger ${isConflictArmed ? "button--armed" : ""}`}
                       disabled={!isLive || isBusy || isInTransit}
                       onClick={() => void removeConflict()}
                     >
@@ -1086,8 +1086,8 @@ export function MachineModules({
                       )}
                     </button>
                   )}
-                  {!isCarriedRow && (
-                    <div className="modules_actions_group">
+                  {!isCarriedRow && conflict === null && (
+                    <>
                       {isCancelShown ? (
                         <CancelButton
                           isCancelling={isRowCancelling}
@@ -1109,18 +1109,16 @@ export function MachineModules({
                                   isRetried(activeRow, WANT_RUNNING))))
                           }
                           disabledReason={
-                            conflictReason !== null
-                              ? conflictReason
-                              : isPresent
-                                ? t("ui.modules.install_present")
-                                : activeRow.is_obsolete
-                                  ? t("code.module_obsolete", {
-                                      module: moduleTitle(
-                                        activeRow.name,
-                                        activeRow.title,
-                                      ),
-                                    })
-                                  : undefined
+                            isPresent
+                              ? t("ui.modules.install_present")
+                              : activeRow.is_obsolete
+                                ? t("code.module_obsolete", {
+                                    module: moduleTitle(
+                                      activeRow.name,
+                                      activeRow.title,
+                                    ),
+                                  })
+                                : undefined
                           }
                           isBusy={busyAction === "install"}
                           onClick={() => void askInstall()}
@@ -1139,7 +1137,6 @@ export function MachineModules({
                                 isRetried(activeRow, "running") ||
                                 isRequiredModuleNeeded(activeRow))
                             }
-                            disabledReason={conflictReason ?? undefined}
                             isBusy={busyAction === "start"}
                             onClick={() => void act("start")}
                           />
@@ -1153,7 +1150,6 @@ export function MachineModules({
                                 isRetried(activeRow, "stopped") ||
                                 isKeeperStoppable(activeRow))
                             }
-                            disabledReason={conflictReason ?? undefined}
                             isBusy={busyAction === "stop"}
                             onClick={askStop}
                           />
@@ -1166,11 +1162,9 @@ export function MachineModules({
                           (isPresent || FAILED_STATES.includes(activeRow.state))
                         }
                         disabledReason={
-                          conflictReason !== null
-                            ? conflictReason
-                            : activeRow.state === "absent"
-                              ? t("ui.modules.uninstall_absent")
-                              : undefined
+                          activeRow.state === "absent"
+                            ? t("ui.modules.uninstall_absent")
+                            : undefined
                         }
                         armedLabel={
                           isUninstallArmed && armedUninstallKey !== undefined
@@ -1185,7 +1179,6 @@ export function MachineModules({
                           type="button"
                           className="button"
                           disabled={!canAct || !(isPresent || isConfigRefused)}
-                          title={conflictReason ?? undefined}
                           aria-expanded={isConfiguring}
                           onClick={() => void configure()}
                         >
@@ -1201,7 +1194,7 @@ export function MachineModules({
                           )}
                         </button>
                       )}
-                    </div>
+                    </>
                   )}
                 </div>
               )}
@@ -1410,7 +1403,8 @@ interface ModuleListRowProps {
 }
 
 /** One row of the module list: the module's glyph, its title and a dot, and
- * the warning sign of a module no longer supported left of the dot. */
+ * left of the dot the warning sign of a module no longer supported and the
+ * red warning sign of a module with a person's conflicting copy. */
 function ModuleListRow({ row, isOn, onSelect }: ModuleListRowProps) {
   const title = moduleTitle(row.name, row.title);
   return (
@@ -1437,6 +1431,15 @@ function ModuleListRow({ row, isOn, onSelect }: ModuleListRowProps) {
           className="modules_list_row_obsolete"
           title={t("ui.modules.obsolete")}
           aria-label={t("ui.modules.obsolete")}
+        >
+          <Icon name="alert" size={13} />
+        </span>
+      )}
+      {row.conflict !== null && (
+        <span
+          className="modules_list_row_conflict"
+          title={t("ui.modules.conflict_mark")}
+          aria-label={t("ui.modules.conflict_mark")}
         >
           <Icon name="alert" size={13} />
         </span>

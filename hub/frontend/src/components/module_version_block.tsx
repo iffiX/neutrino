@@ -54,9 +54,8 @@ interface ModuleVersionBlockProps {
   /** Whether a press can be sent: the machine online and the module not in
    * transit. */
   canPress: boolean;
-  /** Why no press can be sent, shown on hover over each button; null
-   * without one. */
-  blockedReason?: string | null;
+  /** Whether the buttons are hidden, the version line alone shown. */
+  isPressHidden?: boolean;
   /** Whether a version switch runs on the module. */
   isSwitching: boolean;
   /** The module's components; empty for a module of one component. */
@@ -72,7 +71,7 @@ export function ModuleVersionBlock({
   module,
   title,
   canPress,
-  blockedReason = null,
+  isPressHidden = false,
   isSwitching,
   components,
   isObsolete,
@@ -203,75 +202,73 @@ export function ModuleVersionBlock({
           )}
         </span>
       )}
-      <span className="module_version_buttons">
-        <button
-          type="button"
-          className="button button--small"
-          disabled={!canUpdate || busyVersion !== null}
-          title={blockedReason ?? undefined}
-          onClick={() => void choose(view.newest)}
-        >
-          {busyVersion === view.newest && !isPicking ? (
-            <Spinner size={12} />
-          ) : (
-            <Icon name="download" size={13} />
-          )}
-          {t("ui.modules.update")}
-        </button>
-        <button
-          type="button"
-          className="button button--small"
-          disabled={!canPick}
-          title={blockedReason ?? undefined}
-          onClick={() => {
-            setIsPicking(true);
-          }}
-        >
-          {t("ui.modules.install_version")}
-        </button>
-        {!view.is_locked && (
+      {!isPressHidden && (
+        <span className="module_version_buttons">
           <button
             type="button"
-            className={
-              view.is_auto_update
-                ? "button button--small module_version_auto module_version_auto--on"
-                : "button button--small module_version_auto"
-            }
-            aria-pressed={view.is_auto_update}
-            disabled={!canPress || isTogglingAuto || isObsolete}
-            title={blockedReason ?? undefined}
-            onClick={() => void toggleAutoUpdate()}
+            className="button button--small"
+            disabled={!canUpdate || busyVersion !== null}
+            onClick={() => void choose(view.newest)}
           >
-            <span className="module_version_box" aria-hidden="true" />
-            {t("ui.modules.auto_update")}
+            {busyVersion === view.newest && !isPicking ? (
+              <Spinner size={12} />
+            ) : (
+              <Icon name="download" size={13} />
+            )}
+            {t("ui.modules.update")}
           </button>
-        )}
-        {components.length > 1 &&
-          components.map((component) => (
+          <button
+            type="button"
+            className="button button--small"
+            disabled={!canPick}
+            onClick={() => {
+              setIsPicking(true);
+            }}
+          >
+            {t("ui.modules.install_version")}
+          </button>
+          {!view.is_locked && (
             <button
-              key={component.id}
               type="button"
               className={
-                component.is_chosen
+                view.is_auto_update
                   ? "button button--small module_version_auto module_version_auto--on"
                   : "button button--small module_version_auto"
               }
-              aria-pressed={component.is_chosen}
-              disabled={
-                !canPress ||
-                isSettingComponents ||
-                isObsolete ||
-                !component.is_supported ||
-                (component.is_chosen && chosenCount === 1)
-              }
-              title={blockedReason ?? undefined}
-              onClick={() => void toggleComponent(component)}
+              aria-pressed={view.is_auto_update}
+              disabled={!canPress || isTogglingAuto || isObsolete}
+              onClick={() => void toggleAutoUpdate()}
             >
               <span className="module_version_box" aria-hidden="true" />
-              {componentTitle(component)}
+              {t("ui.modules.auto_update")}
             </button>
-          ))}
-      </span>
+          )}
+          {components.length > 1 &&
+            components.map((component) => (
+              <button
+                key={component.id}
+                type="button"
+                className={
+                  component.is_chosen
+                    ? "button button--small module_version_auto module_version_auto--on"
+                    : "button button--small module_version_auto"
+                }
+                aria-pressed={component.is_chosen}
+                disabled={
+                  !canPress ||
+                  isSettingComponents ||
+                  isObsolete ||
+                  !component.is_supported ||
+                  (component.is_chosen && chosenCount === 1)
+                }
+                onClick={() => void toggleComponent(component)}
+              >
+                <span className="module_version_box" aria-hidden="true" />
+                {componentTitle(component)}
+              </button>
+            ))}
+        </span>
+      )}
       {error !== null && !isPicking && (
         <span className="field_error module_version_error">{error}</span>
       )}

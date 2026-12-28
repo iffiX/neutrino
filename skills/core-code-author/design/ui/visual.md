@@ -42,7 +42,8 @@ colours in both themes.
 - **warn (amber)** — a step in flight, unsaved changes, a refusal that can be
   overridden, a machine whose setup is incomplete, a module no longer
   supported
-- **error (red)** — failed, stopped, and the destructive action itself
+- **error (red)** — failed, stopped, a module blocked by a person's conflicting
+  copy, and the destructive action itself
 
 A button that removes something is red-outlined whether it says Uninstall,
 Deactivate or Delete. A button with no outline reads as one that cannot be

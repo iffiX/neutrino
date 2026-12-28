@@ -2,11 +2,12 @@
 
 What these pin: the words in both languages and a key of each in all eight;
 the row's ``conflict`` in the hub's model and the panel's type; the line under
-the title; the red button at the left of the buttons, armed on the first
-press, posting the conflict's route on the second; every other button, the
-version block's and the panel's apply bars disabled with one reason; the arm
-kept per machine, module and button; Ollama's and ComfyUI's Uninstall armed
-with the label of what goes, every other module's asking in its dialog.
+the title and the marks of the module list; the red button as the one
+action, armed on the first press, posting the conflict's route on the
+second; the version block's buttons hidden and the panel's apply bars
+disabled with one reason; the arm kept per machine, module and button;
+Ollama's and ComfyUI's Uninstall armed with the label of what goes, every
+other module's asking in its dialog.
 """
 
 import json
@@ -30,6 +31,7 @@ WORDS = {
         "ui.modules.conflict_remove": "Remove the conflicting install",
         "ui.modules.conflict_remove_armed": "Click again to remove",
         "ui.modules.conflict_first": "Remove the conflicting install first.",
+        "ui.modules.conflict_mark": "Conflicting install",
         "ui.modules.uninstall_armed_ollama": "Uninstall and delete models",
         "ui.modules.uninstall_armed_comfyui": (
             "Uninstall and delete models and outputs"
@@ -43,6 +45,7 @@ WORDS = {
         "ui.modules.conflict_remove": "卸载已存在的冲突版本",
         "ui.modules.conflict_remove_armed": "再点一次以卸载",
         "ui.modules.conflict_first": "先卸载已存在的冲突版本。",
+        "ui.modules.conflict_mark": "存在冲突版本",
         "ui.modules.uninstall_armed_ollama": "卸载并删除模型",
         "ui.modules.uninstall_armed_comfyui": "卸载并删除模型和输出",
     },
@@ -103,16 +106,17 @@ def test_the_line_names_the_copy_under_the_title():
         assert f'{source_word}: "ui.modules.conflict_source_{source_word}",' in (page())
 
 
-def test_the_red_button_sits_left_of_the_group_and_arms_first():
+def test_the_red_button_is_the_one_action():
     text = page()
 
     assert "{(!isCarriedRow || conflict !== null) && (" in text
-    left = text.index("modules_actions_conflict")
-    group = text.index('<div className="modules_actions_group">')
-    assert left < group
+    assert "{!isCarriedRow && conflict === null && (" in text
+    assert text.index("{conflict !== null && ( <button") < text.index(
+        "{!isCarriedRow && conflict === null && ("
+    )
     assert (
-        "className={`button button--danger modules_actions_conflict "
-        '${isConflictArmed ? "button--armed" : ""}`}'
+        'className={`button button--danger ${isConflictArmed ? "button--armed" '
+        ': ""}`}'
     ) in text
     assert (
         "if (!isConflictArmed) { setArmed(armedMark(CONFLICT_BUSY)); "
@@ -122,26 +126,36 @@ def test_the_red_button_sits_left_of_the_group_and_arms_first():
     assert 'const CONFLICT_REMOVE_PATH = "/agent/module/conflict/remove";' in text
 
 
-def test_every_other_button_is_dead_with_one_reason():
+def test_the_version_buttons_hide_and_the_panel_waits():
     text = page()
 
     assert (
         "const conflictReason = conflict === null ? null : "
         't("ui.modules.conflict_first");'
     ) in text
-    assert (
-        "const canAct = activeRow !== undefined && isLive && !isBusy && "
-        "!isInTransit && conflict === null;"
-    ) in text
-    assert text.count("disabledReason={conflictReason ?? undefined}") == 2
-    assert text.count("conflictReason !== null ? conflictReason") == 2
-    assert "title={conflictReason ?? undefined}" in text
-    assert "canPress={isLive && !isInTransit && conflict === null}" in text
-    assert "blockedReason={conflictReason}" in text
+    assert "isPressHidden={conflict !== null}" in text
     assert "disabled={!isLive || conflict !== null}" in text
     assert "blockedHint: conflictReason ?? blockedHint," in text
     block = source(COMPONENTS_DIR / "module_version_block.tsx")
-    assert block.count("title={blockedReason ?? undefined}") == 4
+    assert '{!isPressHidden && ( <span className="module_version_buttons">' in block
+
+
+def test_the_list_marks_a_conflict_and_an_obsolete_module():
+    text = page()
+
+    assert (
+        "{row.conflict !== null && ( <span "
+        'className="modules_list_row_conflict" '
+        'title={t("ui.modules.conflict_mark")} '
+        'aria-label={t("ui.modules.conflict_mark")} > '
+        '<Icon name="alert" size={13} />'
+    ) in text
+    css = source(COMPONENTS_DIR / "machine_modules.css")
+    assert (
+        ".modules_list_row_conflict { display: inline-flex; flex: none; "
+        "color: var(--color-error); }"
+    ) in css
+    assert "margin: 0; color: var(--color-error); font-size: 13px; }" in css
 
 
 def test_an_arm_belongs_to_one_machine_module_and_button():
@@ -174,11 +188,9 @@ def test_ollama_and_comfyui_uninstall_arm_with_what_goes():
     ) in text
 
 
-def test_the_group_keeps_the_right_edge():
+def test_the_armed_button_is_filled_red():
     css = source(COMPONENTS_DIR / "machine_modules.css")
 
-    assert ".modules_actions_conflict { margin-right: auto; }" in css
-    assert "justify-content: flex-end; margin-left: auto; }" in css
     assert (
         ".button--armed, .button--armed:hover:not(:disabled) { "
         "border-color: var(--color-error); background: var(--color-error); "

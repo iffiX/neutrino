@@ -584,6 +584,7 @@
   "ui.modules.conflict_remove": "Kollidierende Installation entfernen",
   "ui.modules.conflict_remove_armed": "Zum Entfernen erneut klicken",
   "ui.modules.conflict_first": "Zuerst die kollidierende Installation entfernen.",
+  "ui.modules.conflict_mark": "Kollidierende Installation",
   "ui.modules.uninstall_armed_ollama": "Deinstallieren und Modelle löschen",
   "ui.modules.uninstall_armed_comfyui": "Deinstallieren, Modelle und Ausgaben löschen",
   "ui.modules.uninstall_body": "Die Programme des Moduls, seine Dienste und die Konfiguration, die der Hub geschrieben hat, werden entfernt.",

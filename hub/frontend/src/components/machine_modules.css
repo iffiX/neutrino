@@ -73,6 +73,12 @@
   color: var(--color-warn);
 }
 
+.modules_list_row_conflict {
+  display: inline-flex;
+  flex: none;
+  color: var(--color-error);
+}
+
 /* As wide as the list, under its last row. */
 .modules_list_add {
   flex: none;
@@ -116,23 +122,6 @@
   justify-content: flex-end;
 }
 
-/* The module's own presses, held at the right edge, apart from the removal
-   of a person's conflicting copy at the left. */
-.modules_actions_group {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  align-items: center;
-  justify-content: flex-end;
-  margin-left: auto;
-}
-
-/* The removal of a person's conflicting copy keeps the left edge, on a line
-   of its own too. */
-.modules_actions_conflict {
-  margin-right: auto;
-}
-
 /* A button whose next press acts, filled red. */
 .button--armed,
 .button--armed:hover:not(:disabled) {
@@ -147,7 +136,7 @@
   gap: var(--space-2);
   align-items: center;
   margin: 0;
-  color: var(--color-warn);
+  color: var(--color-error);
   font-size: 13px;
 }
 
