@@ -60,7 +60,7 @@ sessions in its `~/.zcode`.
 ## The uninstall
 
 An uninstall removes the shortcut and `zcode/` under the state root. Its
-line in the uninstall dialog is "Each account's settings and sessions in
+line in a first install's Cancel dialog is "Each account's settings and sessions in
 ~/.zcode stay." `details` is `{version, has_module_copy}`, and the module reads `running` once configured, as a command line program does ([../module_template.md](../module_template.md), "How a module runs"). Its journal is the agent's lines
 that name the module ([../../agent.md](../../agent.md), "Which modules each
 system runs").

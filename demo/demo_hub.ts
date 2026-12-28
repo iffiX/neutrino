@@ -46,6 +46,7 @@ import {
   sample,
 } from "./demo_fixtures";
 import { DemoAccess } from "./demo_access";
+import { demoDataPaths } from "./demo_data_paths";
 import { DemoNetwork, demoDnsLog } from "./demo_network";
 import { DemoOllama, sampleModel, samplePull } from "./demo_ollama";
 import type { DemoOllamaModel, DemoOllamaPull } from "./demo_ollama";
@@ -92,6 +93,7 @@ import type {
   InterfaceSettings,
   ModuleCatalogView,
   ModuleConflict,
+  ModuleDataPath,
   ModuleDeviceState,
   ModuleTask,
   ModuleVersionView,
@@ -180,6 +182,9 @@ interface DemoModuleState {
   /** A copy of the software the person installed beside the module; null
    * when none. */
   conflict: ModuleConflict | null;
+  /** The data paths an Uninstall kept; null for the module's sample paths
+   * while it is installed. */
+  keptPaths: ModuleDataPath[] | null;
 }
 
 interface DemoDevice {
@@ -351,6 +356,7 @@ function moduleState(
     isAutoUpdate: null,
     components: null,
     conflict: null,
+    keptPaths: null,
   };
 }
 
@@ -564,6 +570,14 @@ function delay(ms: number): Promise<void> {
 export function textField(body: DemoBody, name: string): string {
   const value = body[name];
   return typeof value === "string" ? value : "";
+}
+
+/** The texts of a body's list field, empty when it holds none. */
+function listField(body: DemoBody, name: string): string[] {
+  const value = body[name];
+  return Array.isArray(value)
+    ? value.filter((entry): entry is string => typeof entry === "string")
+    : [];
 }
 
 /** The number of a body's field, 0 when it holds none. */
@@ -1562,6 +1576,7 @@ export class DemoHub {
       params: {},
       details: this.moduleDetails(device, spec),
       conflict: held.conflict,
+      data_paths: this.dataPathsOf(device, spec.name),
       is_supported: true,
       is_carried: spec.isCarried,
       is_shown: isModuleShown(held, spec),
@@ -2386,6 +2401,21 @@ export class DemoHub {
     );
   }
 
+  /** The data paths a machine reports for a module: what an Uninstall
+   * kept, else the sample paths while the module is installed. */
+  private dataPathsOf(device: DemoDevice, name: string): ModuleDataPath[] {
+    const held = device.modules[name];
+    if (held === undefined) {
+      return [];
+    }
+    if (held.keptPaths !== null) {
+      return held.keptPaths;
+    }
+    return held.state === "absent"
+      ? []
+      : demoDataPaths(name, device.platformOs);
+  }
+
   /** Removes the person's copy beside a module. */
   private removeConflict(body: DemoBody): DeviceModuleListView {
     const device = this.device(textField(body, "device_id"));
@@ -2416,6 +2446,7 @@ export class DemoHub {
       throw new DemoRefusal("module_obsolete", { module: name });
     }
     if (action === "install") {
+      held.keptPaths = null;
       this.installRequired(device, spec);
       held.isShown = true;
       this.runTask(
@@ -2447,6 +2478,10 @@ export class DemoHub {
         "stopped",
       );
     } else {
+      const deleted = listField(body, "delete");
+      held.keptPaths = this.dataPathsOf(device, name).filter(
+        (entry) => !deleted.includes(entry.id),
+      );
       this.runTask(
         device,
         spec,

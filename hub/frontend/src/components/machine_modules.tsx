@@ -16,6 +16,7 @@ import { ModuleCatalogModal } from "./module_catalog_modal";
 import { ModuleIcon } from "./module_icon";
 import { ModuleLog } from "./module_log";
 import { ModuleTaskSteps, REBOOT_REQUIRED_CODE } from "./module_task_steps";
+import { ModuleUninstallModal } from "./module_uninstall_modal";
 import { ModuleVersionBlock } from "./module_version_block";
 import { OllamaPanels } from "./ollama_panels";
 import { RemoteDesktopPanels } from "./remote_desktop_panels";
@@ -49,6 +50,7 @@ import type { StatusTone } from "./status_dot";
 import type {
   DeviceModuleListView,
   DeviceModuleRequest,
+  DeviceModuleUninstallRequest,
   DeviceModuleView,
   DeviceRequest,
   EnabledAccountsView,
@@ -329,16 +331,6 @@ const CONFLICT_SOURCE_KEYS: Record<string, string> = {
   app: "ui.modules.conflict_source_app",
 };
 
-/** The modules whose Uninstall deletes their data and arms on the first
- * press, each with the words of its armed label. */
-const ARMED_UNINSTALL_KEYS: Record<string, string> = {
-  ollama: "ui.modules.uninstall_armed_ollama",
-  comfyui: "ui.modules.uninstall_armed_comfyui",
-};
-
-/** The mark of an armed Uninstall. */
-const UNINSTALL_ARMED = "uninstall";
-
 /** How long an armed button waits for its second press. */
 const ARMED_HOLD_MS = 5 * 1000;
 
@@ -427,6 +419,7 @@ export function MachineModules({
   const [isMachineAsked, setIsMachineAsked] = useState(false);
   // The modules this page saw cancelling, by name, until the uninstall ends.
   const [cancels, setCancels] = useState<string[]>([]);
+  const [isUninstallAsked, setIsUninstallAsked] = useState(false);
   // The button whose next press acts, as `armedMark` names it.
   const [armed, setArmed] = useState<string | null>(null);
   const confirm = useConfirm();
@@ -456,7 +449,6 @@ export function MachineModules({
   const armedMark = (button: string) =>
     `${deviceId}/${activeModule ?? ""}/${button}`;
   const isConflictArmed = armed === armedMark(CONFLICT_BUSY);
-  const isUninstallArmed = armed === armedMark(UNINSTALL_ARMED);
   const isAgentOnline = modules.data?.is_agent_online ?? false;
   const isDefaultMissing = defaultAccount === "";
   // A machine offline, or one with no default account, takes no orders.
@@ -535,16 +527,23 @@ export function MachineModules({
     }));
   };
 
-  const act = async (action: ModuleAction, busy: string = action) => {
+  // `deleted` names the data paths an Uninstall deletes with the module.
+  const act = async (
+    action: ModuleAction,
+    busy: string = action,
+    deleted?: string[],
+  ) => {
     if (activeModule === null) {
       return;
     }
     setBusyAction(busy);
     setActionError(null);
-    const request: DeviceModuleRequest = {
+    const named: DeviceModuleRequest = {
       device_id: deviceId,
       module: activeModule,
     };
+    const request: DeviceModuleRequest | DeviceModuleUninstallRequest =
+      deleted === undefined ? named : { ...named, delete: deleted };
     try {
       const answer = await apiPost<DeviceModuleListView>(
         `/agent/module/${action}`,
@@ -699,33 +698,13 @@ export function MachineModules({
     });
   };
 
-  // Uninstall on a module whose data goes with it arms on the first press
-  // and acts on the second. Uninstall on any other module asks first.
+  // Uninstall asks which of the module's data paths go with it.
   const askUninstall = () => {
     if (activeRow === undefined) {
       return;
     }
-    if (ARMED_UNINSTALL_KEYS[activeRow.name] !== undefined) {
-      if (!isUninstallArmed) {
-        setArmed(armedMark(UNINSTALL_ARMED));
-        setActionError(null);
-        return;
-      }
-      setArmed(null);
-      void act("uninstall");
-      return;
-    }
-    confirm.ask({
-      title: t("ui.modules.uninstall_title", {
-        module: moduleTitle(activeRow.name, activeRow.title),
-        device: deviceName,
-      }),
-      body: t("ui.modules.uninstall_body"),
-      detail: uninstallLine(activeRow.uninstall_data),
-      isDanger: activeRow.uninstall_data?.is_deleted === true,
-      confirmLabel: t("ui.modules.uninstall"),
-      onConfirm: () => void act("uninstall"),
-    });
+    setActionError(null);
+    setIsUninstallAsked(true);
   };
 
   // The removal of a person's conflicting copy arms on the first press and
@@ -803,8 +782,6 @@ export function MachineModules({
     !isBusy &&
     !isInTransit &&
     conflict === null;
-  const armedUninstallKey =
-    activeRow === undefined ? undefined : ARMED_UNINSTALL_KEYS[activeRow.name];
   const isPresent =
     activeRow !== undefined && PRESENT_STATES.includes(activeRow.state);
   const isConfigRefused =
@@ -1166,11 +1143,6 @@ export function MachineModules({
                             ? t("ui.modules.uninstall_absent")
                             : undefined
                         }
-                        armedLabel={
-                          isUninstallArmed && armedUninstallKey !== undefined
-                            ? t(armedUninstallKey)
-                            : null
-                        }
                         isBusy={busyAction === "uninstall"}
                         onClick={askUninstall}
                       />
@@ -1233,6 +1205,22 @@ export function MachineModules({
           }}
         />
       )}
+      {isUninstallAsked && activeRow !== undefined && (
+        <ModuleUninstallModal
+          title={t("ui.modules.uninstall_title", {
+            module: moduleTitle(activeRow.name, activeRow.title),
+            device: deviceName,
+          })}
+          dataPaths={activeRow.data_paths}
+          onConfirm={(deleted) => {
+            setIsUninstallAsked(false);
+            void act("uninstall", "uninstall", deleted);
+          }}
+          onCancel={() => {
+            setIsUninstallAsked(false);
+          }}
+        />
+      )}
       {confirm.modal}
     </div>
   );
@@ -1243,9 +1231,6 @@ interface ActionButtonProps {
   isEnabled: boolean;
   /** Why the press is dead, shown on hover while it is. */
   disabledReason?: string;
-  /** The label of an armed button, whose next press acts; null while it is
-   * not armed. */
-  armedLabel?: string | null;
   isBusy: boolean;
   onClick: () => void;
 }
@@ -1254,15 +1239,13 @@ function ActionButton({
   action,
   isEnabled,
   disabledReason,
-  armedLabel = null,
   isBusy,
   onClick,
 }: ActionButtonProps) {
-  const isArmed = armedLabel !== null;
   return (
     <button
       type="button"
-      className={`button ${action === "uninstall" ? "button--danger" : ""} ${isArmed ? "button--armed" : ""}`}
+      className={`button ${action === "uninstall" ? "button--danger" : ""}`}
       disabled={!isEnabled}
       title={isEnabled ? undefined : disabledReason}
       onClick={onClick}
@@ -1272,7 +1255,7 @@ function ActionButton({
       ) : (
         <Icon name={ACTION_ICONS[action]} size={14} />
       )}
-      {armedLabel ?? t(ACTION_KEYS[action])}
+      {t(ACTION_KEYS[action])}
     </button>
   );
 }

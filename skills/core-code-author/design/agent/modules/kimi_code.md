@@ -165,6 +165,6 @@ instance's service, `kimi_code/` under the state root, the records, and
 each enabled account's line, `env.sh` and Windows entry as
 [../module_install.md](../module_install.md), "What an uninstall removes",
 says. `~/.kimi-code`, the token the agent wrote among it, stays. Its line in
-the uninstall dialog is "Each account's settings and sessions in
+a first install's Cancel dialog is "Each account's settings and sessions in
 ~/.kimi-code stay, and so does a copy of Kimi Code installed outside this
 module."

@@ -92,7 +92,7 @@ adapter it installs, so neither requires this module
 **An uninstall keeps every account's own files.** It removes `codex/` under
 the state root, the record, and each enabled account's line, `env.sh` and
 Windows entry as [../module_install.md](../module_install.md), "What an
-uninstall removes", says. Its line in the uninstall dialog is "Each account's
+uninstall removes", says. Its line in a first install's Cancel dialog is "Each account's
 settings in ~/.codex stay, and so does a copy of Codex installed outside
 this module."
 

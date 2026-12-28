@@ -75,7 +75,7 @@ account's `grokbuild` row is on ([../ai_tools.md](../ai_tools.md)).
 **An uninstall keeps every account's own files.** It removes
 `grok_build/` under the state root, the record, and each enabled account's
 line, `env.sh` and Windows entry, and keeps each account's Grok Build
-directory and `~/.grok`. Its line in the uninstall dialog is "Each
+directory and `~/.grok`. Its line in a first install's Cancel dialog is "Each
 account's settings and sessions in ~/.grok stay, and so does its copy of
 Grok Build in {data_dir}."
 
