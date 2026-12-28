@@ -60,6 +60,7 @@
   "code.ayakaleaf_setup_failed": "Первый запуск Ayakaleaf остановился на шаге {step}: {detail}",
   "code.ayakaleaf_guest_failed": "Ayakaleaf не смог создать гостевую учётную запись на шаге {step}: {detail}",
   "code.command_failed": "{detail}",
+  "code.config_invalid": "Недопустимая настройка модуля: значение {field} не подходит для этого модуля.",
   "code.config_unwritable": "Хаб не смог сохранить это на свой диск: {detail}",
   "code.connect_failed": "Узел не ответил.",
   "code.core_module_always_running": "{name}: основная служба, она всегда работает.",

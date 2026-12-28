@@ -60,6 +60,7 @@
   "code.ayakaleaf_setup_failed": "Ayakaleafの初回起動が{step}の手順で止まりました：{detail}",
   "code.ayakaleaf_guest_failed": "Ayakaleafが{step}の手順でゲストアカウントを作成できませんでした：{detail}",
   "code.command_failed": "{detail}",
+  "code.config_invalid": "無効なモジュール設定：{field}はこのモジュールで使える値ではありません。",
   "code.config_unwritable": "ハブがこの項目を自身のディスクに保存できませんでした：{detail}",
   "code.connect_failed": "ホストが応答しませんでした。",
   "code.core_module_always_running": "{name}はコアサービスのため、常に実行している必要があります。",

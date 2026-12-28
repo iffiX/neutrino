@@ -60,6 +60,7 @@
   "code.ayakaleaf_setup_failed": "Ayakaleaf의 첫 시작이 {step} 단계에서 멈췄습니다: {detail}",
   "code.ayakaleaf_guest_failed": "Ayakaleaf가 {step} 단계에서 게스트 계정을 만들지 못했습니다: {detail}",
   "code.command_failed": "{detail}",
+  "code.config_invalid": "잘못된 모듈 설정: {field}은(는) 이 모듈에 사용할 수 없는 값입니다.",
   "code.config_unwritable": "허브가 이 항목을 자체 디스크에 저장할 수 없습니다: {detail}",
   "code.connect_failed": "호스트가 응답하지 않습니다.",
   "code.core_module_always_running": "{name}은(는) 핵심 서비스이므로 계속 실행되어야 합니다.",

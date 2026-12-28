@@ -44,7 +44,8 @@ ROLE_LINK_KINDS = PHYSICAL_LINK_KINDS + (LINK_KIND_VLAN,)
 # that is the whole rule — a 4G card in MBIM or ECM mode reports it and takes
 # a lease like any wired port, while a CAN adapter (280), a PPP session (512),
 # an 802.15.4 radio (804), an InfiniBand card (32) and a modem handing up bare
-# IP (519, 65534) do not. What is and is not driven is in design/network.md.
+# IP (519, 65534) do not. What is and is not driven is in
+# design/hub_components/network.md.
 LINK_ARPHRD_ETHER = 1
 # systemd's predictable naming gives every WWAN interface this prefix. What it
 # separates is a cellular card from a wired port, both of which speak ethernet
