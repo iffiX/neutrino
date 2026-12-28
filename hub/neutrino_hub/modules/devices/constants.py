@@ -579,11 +579,11 @@ DEVICE_AGENT_MODULES = (
 DEVICE_PASSWORD_OS = "windows"
 # The shape of an account name a machine reports: at most 256 characters,
 # none of them a control character, and no ``-`` first. On Linux and macOS
-# no white space and none of the characters that end a configuration word,
-# open a shell expansion or separate a path; on Windows any printable name
-# with none of the characters Windows refuses in one.
+# no white space but a space and none of the characters that end a
+# configuration word, open a shell expansion or separate a path; on Windows
+# any printable name with none of the characters Windows refuses in one.
 DEVICE_ACCOUNT_CHARS_MAX = 256
-DEVICE_ACCOUNT_REFUSED_PATTERN = r"[\s#\"'`$\\%/]"
+DEVICE_ACCOUNT_REFUSED_PATTERN = r"[^\S ]|[#\"'`$\\%/]"
 DEVICE_WINDOWS_ACCOUNT_REFUSED_CHARS = '"/\\[]:;|=,+*?<>'
 # A module's per-account data directory on each system (module_template.md,
 # "Disk layout"). An uninstall line's ``{data_dir}`` names it. A machine that

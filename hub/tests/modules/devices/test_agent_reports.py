@@ -374,8 +374,14 @@ HOSTILE_ACCOUNT = 'x #"\n    proxycommand touch /tmp/neutrino_test\n#'
 @pytest.mark.parametrize(
     "platform, kept",
     [
-        (PLATFORM, ["alice", "Bob.Smith-2", "张三", "anna@corp.example", "x"]),
-        ({"os": "darwin"}, ["alice", "Bob.Smith-2", "张三", "anna@corp.example", "x"]),
+        (
+            PLATFORM,
+            ["alice", "Bob.Smith-2", "lab user", "张三", "anna@corp.example", "x"],
+        ),
+        (
+            {"os": "darwin"},
+            ["alice", "Bob.Smith-2", "lab user", "张三", "anna@corp.example", "x"],
+        ),
         (
             {"os": "windows"},
             ["alice", "Bob.Smith-2", "lab user", "张三", "anna@corp.example", "x"],
@@ -396,6 +402,7 @@ def test_a_report_keeps_only_the_accounts_its_system_can_name(box, platform, kep
         "x",
         HOSTILE_ACCOUNT,
         "x\ry",
+        "lab\tuser",
         "-oProxyCommand=x",
         'x"y',
         "a/b",

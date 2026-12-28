@@ -42,8 +42,8 @@ def is_account_name(name: str, *, platform_os: str) -> bool:
 
     Returns:
         True for a printable name of at most 256 characters that does not
-        start with ``-``: on Linux and macOS one with no white space and
-        none of ``#``, a quote, a backtick, ``$``, ``\\``, ``%`` and ``/``; on
+        start with ``-``: on Linux and macOS one with no white space but a
+        space and none of ``#``, a quote, a backtick, ``$``, ``\\``, ``%`` and ``/``; on
         Windows one with none of the characters Windows refuses.
     """
     if not 0 < len(name) <= DEVICE_ACCOUNT_CHARS_MAX:
