@@ -12,6 +12,10 @@ While the daemon is stopped any account can make a pipe of its name, so the
 daemon's pipe is opened at identification level, where the server reads who
 called and cannot act as the caller, and nothing is sent unless the pipe's
 owner is SYSTEM or the administrators, which no other account can make it.
+The same holds for a person's own pipes: the transport's is used only while
+the transport the resident started serves it, by
+``GetNamedPipeServerProcessId``, and a resident's control pipe only while the
+account it is named for, SYSTEM or the administrators own it.
 Every Win32 call rides one seam class, so nothing here needs Windows to
 import or to test.
 """
@@ -22,9 +26,14 @@ from __future__ import annotations
 
 import ctypes
 import io
+import re
 import threading
 import time
 
+from neutrino_client.constants import (
+    CLIENT_CONTROL_PIPE_NAME_PREFIX,
+    CLIENT_CONTROL_PIPE_PREFIX,
+)
 from neutrino_client.platforms import win32
 
 # Read and write on a pipe, without FILE_CREATE_PIPE_INSTANCE: what an
@@ -37,6 +46,27 @@ PIPE_RETRY_DELAY_S = 0.5
 # makes its next instance only after it took a client.
 PIPE_BUSY_WAIT_MS = 1000
 PIPE_BUSY_TIMEOUT_S = 10.0
+
+
+def pipe_safe_name(account: str) -> str:
+    """An account name with the characters a pipe name refuses replaced."""
+    return re.sub(r"[^A-Za-z0-9_.-]", "_", account)
+
+
+def control_pipe_name(account: str) -> str:
+    """The control pipe of one account's resident.
+
+    Args:
+        account: The account.
+
+    Returns:
+        The pipe name.
+    """
+    return (
+        CLIENT_CONTROL_PIPE_PREFIX
+        + CLIENT_CONTROL_PIPE_NAME_PREFIX
+        + pipe_safe_name(account)
+    )
 
 
 def pipe_security_sddl(owner_sid: str) -> str:
@@ -55,43 +85,57 @@ def pipe_security_sddl(owner_sid: str) -> str:
 
 
 def open_duplex_pipe(
-    pipe_name: str, *, api=None, is_system_served: bool = False
+    pipe_name: str,
+    *,
+    api=None,
+    is_system_served: bool = False,
+    server_pid: int = 0,
 ) -> "DuplexPipeConnection":
-    """Dial a pipe as a client to read and write at once, as the transport's is.
+    """Dial a pipe at identification level, to read and write at once.
 
     Args:
         pipe_name: The pipe to open.
         api: The Win32 seam; None uses the real one.
-        is_system_served: The pipe of a service of SYSTEM's, opened at
-            identification level and used only while SYSTEM or the
-            administrators own it.
+        is_system_served: The pipe of a service of SYSTEM's, used only while
+            SYSTEM or the administrators own it.
+        server_pid: Otherwise, the process the pipe must be served by, the
+            transport the resident started.
 
     Returns:
         A connection with ``recv``, ``sendall``, ``shutdown`` and ``close``.
 
     Raises:
-        OSError: When nothing answers on the pipe.
-        PermissionError: When a pipe of SYSTEM's is owned by anyone else.
+        OSError: When nothing answers on the pipe, or Windows does not say
+            who serves it.
+        PermissionError: When a pipe of SYSTEM's is owned by anyone else, or
+            another process serves the transport's pipe; the handle is
+            closed with nothing written.
     """
     pipe_api = api if api is not None else Win32PipeApi()
-    if not is_system_served:
-        return DuplexPipeConnection(
-            api=pipe_api, handle=pipe_api.open_duplex(pipe_name)
-        )
     handle = pipe_api.open_duplex(pipe_name, is_identified=True)
     try:
-        owner = pipe_api.owner_sid(handle)
+        if is_system_served:
+            owner = pipe_api.owner_sid(handle)
+            is_trusted = owner in win32.SYSTEM_PIPE_OWNER_SIDS
+            refusal = f"{pipe_name} is owned by {owner}, not SYSTEM"
+        else:
+            served_by = pipe_api.server_pid(handle)
+            is_trusted = bool(server_pid) and served_by == server_pid
+            refusal = (
+                f"{pipe_name} is served by process {served_by}, not the"
+                f" transport {server_pid}"
+            )
     except OSError:
         pipe_api.close(handle)
         raise
-    if owner not in win32.SYSTEM_PIPE_OWNER_SIDS:
+    if not is_trusted:
         pipe_api.close(handle)
-        raise PermissionError(f"{pipe_name} is owned by {owner}, not SYSTEM")
+        raise PermissionError(refusal)
     return DuplexPipeConnection(api=pipe_api, handle=handle)
 
 
 def open_pipe_connection(pipe_name: str, *, api=None) -> "PipeConnection":
-    """Dial the resident's control pipe as a client.
+    """Dial a resident's control pipe as a client, at identification level.
 
     Args:
         pipe_name: The pipe to open.
@@ -101,10 +145,26 @@ def open_pipe_connection(pipe_name: str, *, api=None) -> "PipeConnection":
         A connection the HTTP client machinery can use.
 
     Raises:
-        OSError: When nothing answers on the pipe.
+        OSError: When nothing answers on the pipe, or Windows does not say
+            who owns it.
+        PermissionError: When the pipe's owner is neither the account it is
+            named for, SYSTEM nor the administrators; the handle is closed
+            with nothing written.
     """
     pipe_api = api if api is not None else Win32PipeApi()
-    handle = pipe_api.open_client(pipe_name)
+    handle = pipe_api.open_client(pipe_name, is_identified=True)
+    try:
+        owner = pipe_api.owner_sid(handle)
+        is_trusted = owner in win32.SYSTEM_PIPE_OWNER_SIDS or (
+            control_pipe_name(pipe_api.account_of_sid(owner)).lower()
+            == pipe_name.lower()
+        )
+    except OSError:
+        pipe_api.close(handle)
+        raise
+    if not is_trusted:
+        pipe_api.close(handle)
+        raise PermissionError(f"{pipe_name} is owned by {owner}, not its account")
     return PipeConnection(api=pipe_api, handle=handle)
 
 
@@ -170,11 +230,13 @@ class Win32PipeApi:
             return True
         return ctypes.get_last_error() == win32.ERROR_PIPE_CONNECTED
 
-    def open_client(self, pipe_name: str) -> int:
+    def open_client(self, pipe_name: str, *, is_identified: bool = False) -> int:
         """Open the pipe as a client.
 
         Args:
             pipe_name: The pipe name.
+            is_identified: Let the server read who called and never act as
+                the caller.
 
         Returns:
             The client handle.
@@ -182,7 +244,10 @@ class Win32PipeApi:
         Raises:
             OSError: When the pipe cannot be opened.
         """
-        return self._open(pipe_name, 0)
+        flags = 0
+        if is_identified:
+            flags |= win32.SECURITY_SQOS_PRESENT | win32.SECURITY_IDENTIFICATION
+        return self._open(pipe_name, flags)
 
     def open_duplex(self, pipe_name: str, *, is_identified: bool = False) -> int:
         """Open the pipe as a client for overlapped reads and writes.
@@ -239,6 +304,60 @@ class Win32PipeApi:
                 self._kernel32.LocalFree(text)
         finally:
             self._kernel32.LocalFree(descriptor)
+
+    def server_pid(self, handle: int) -> int:
+        """The process serving the pipe a handle is open on.
+
+        Args:
+            handle: A client's handle.
+
+        Returns:
+            The process id.
+
+        Raises:
+            OSError: When Windows does not say.
+        """
+        pid = win32.DWORD(0)
+        if not self._kernel32.GetNamedPipeServerProcessId(
+            ctypes.c_void_p(handle), ctypes.byref(pid)
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        return int(pid.value)
+
+    def account_of_sid(self, sid: str) -> str:
+        """The account name a string SID belongs to, without its domain.
+
+        Args:
+            sid: The string SID.
+
+        Returns:
+            The account name.
+
+        Raises:
+            OSError: When the SID cannot be read or names no account.
+        """
+        binary = ctypes.c_void_p()
+        if not self._advapi32.ConvertStringSidToSidW(sid, ctypes.byref(binary)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            name = ctypes.create_unicode_buffer(256)
+            domain = ctypes.create_unicode_buffer(256)
+            name_size = ctypes.c_ulong(len(name))
+            domain_size = ctypes.c_ulong(len(domain))
+            use = ctypes.c_ulong(0)
+            if not self._advapi32.LookupAccountSidW(
+                None,
+                binary,
+                name,
+                ctypes.byref(name_size),
+                domain,
+                ctypes.byref(domain_size),
+                ctypes.byref(use),
+            ):
+                raise ctypes.WinError(ctypes.get_last_error())
+            return name.value
+        finally:
+            self._kernel32.LocalFree(binary)
 
     def read_overlapped(
         self, handle: int, size: int, *, timeout_s: "float | None" = None

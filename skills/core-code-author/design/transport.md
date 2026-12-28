@@ -879,12 +879,13 @@ Every connection to the listener opens with one JSON line that holds
 connection whose first line holds another secret, or none within one
 second, is closed with nothing written.
 
-On Windows the hub's Python and the agent send that line only after
-`GetNamedPipeServerProcessId` on the open pipe names the transport they
-started as their child, and close the pipe unused otherwise. Any account can
-make a pipe of a name no process holds, for example while the transport
-starts again, and the first line on every connection is the secret; the
-agent's connections also carry its private key in `dial`.
+On Windows the hub's Python, the agent and the client's resident send that
+line only after `GetNamedPipeServerProcessId` on the open pipe names the
+transport they started as their child, and close the pipe unused otherwise.
+Any account can make a pipe of a name no process holds, for example while the
+transport starts again, and the first line on every connection is the
+secret; the agent's connections also carry its private key in `dial`, and the
+client's its bindings' keys in `dial` and `join`.
 
 | Role | How the transport receives the secret |
 | --- | --- |

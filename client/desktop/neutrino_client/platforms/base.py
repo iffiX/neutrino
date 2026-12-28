@@ -401,11 +401,13 @@ class ClientPlatform:
         """
         raise ControlSocketUnavailableError("no transport socket here")
 
-    def connect_transport(self, path: str):
+    def connect_transport(self, path: str, server_pid: int = 0):
         """One local connection to the transport, both ways at once.
 
         Args:
             path: The socket path the transport listens on.
+            server_pid: The transport the resident started; a socket's
+                folder of the person's own does that work.
 
         Returns:
             A connection with ``recv``, ``sendall``, ``shutdown`` and

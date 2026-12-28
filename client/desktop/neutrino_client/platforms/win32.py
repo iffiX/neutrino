@@ -674,6 +674,10 @@ class Win32Libraries:
             ctypes.c_void_p,
             ctypes.POINTER(DWORD),
         ]
+        self.kernel32.GetNamedPipeServerProcessId.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(DWORD),
+        ]
         self.kernel32.QueryFullProcessImageNameW.argtypes = [
             ctypes.c_void_p,
             DWORD,
@@ -744,6 +748,10 @@ class Win32Libraries:
         ]
         self.advapi32.ConvertSidToStringSidW.argtypes = [
             ctypes.c_void_p,
+            ctypes.c_void_p,
+        ]
+        self.advapi32.ConvertStringSidToSidW.argtypes = [
+            ctypes.c_wchar_p,
             ctypes.c_void_p,
         ]
         self.advapi32.GetSecurityInfo.restype = DWORD

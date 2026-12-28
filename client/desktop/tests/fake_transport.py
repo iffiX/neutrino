@@ -31,7 +31,7 @@ RECORD_CLOSE = 8
 WAIT_S = 5
 
 
-def unix_connect(path: str) -> socket.socket:
+def unix_connect(path: str, server_pid: int = 0) -> socket.socket:
     """One connection to a Unix socket, as the platform opens the transport's."""
     connection = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     try:

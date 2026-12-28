@@ -108,6 +108,13 @@ class ClientTransportProcess:
         """The socket path or pipe name the transport listens on."""
         return self._listen
 
+    @property
+    def pid(self) -> int:
+        """The running transport's process id; 0 while none was started."""
+        with self._lock:
+            process = self._process
+        return process.pid if process is not None else 0
+
     def start(self) -> str:
         """Start the transport and hand it a fresh secret.
 
@@ -206,9 +213,12 @@ class ClientTransportChannel:
     ):
         """
         Args:
-            connect: ``connect(listen)`` opens one local connection to the
-                transport: ``recv``, ``sendall``, ``shutdown``, ``close``;
-                raises ``OSError`` while nothing listens.
+            connect: ``connect(listen, server_pid)`` opens one local
+                connection to the transport: ``recv``, ``sendall``,
+                ``shutdown``, ``close``; ``server_pid`` is the process the
+                channel started, 0 for a transport already listening; raises
+                ``OSError`` while nothing listens or another process serves
+                the pipe.
             process: The :class:`ClientTransportProcess` the channel starts
                 and starts again; None for a transport already listening.
             listen: Where a transport already listening listens; ignored
@@ -419,7 +429,7 @@ class ClientTransportChannel:
         if not self._ready.is_set():
             raise GatewayUnreachable("the client's transport is not running")
         try:
-            connection = self._connect(self._listen)
+            connection = self._connect(self._listen, self._server_pid())
         except OSError as error:
             raise GatewayUnreachable(f"the client's transport is unreachable: {error}")
         try:
@@ -481,7 +491,7 @@ class ClientTransportChannel:
         deadline = time.monotonic() + self._start_timeout_s
         while not self._stop.is_set():
             try:
-                control = self._connect(self._listen)
+                control = self._connect(self._listen, self._server_pid())
                 control.sendall(_line({"secret": secret, "op": TRANSPORT_OP_CONTROL}))
             except OSError as error:
                 if time.monotonic() >= deadline:
@@ -498,6 +508,10 @@ class ClientTransportChannel:
             self._events.put(("ready", None))
             return control
         return None
+
+    def _server_pid(self) -> int:
+        """The transport this channel started; 0 for one already listening."""
+        return self._process.pid if self._process is not None else 0
 
     def _read_control(self, control) -> None:
         """Read the control connection's lines until it ends."""

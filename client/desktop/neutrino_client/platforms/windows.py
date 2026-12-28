@@ -30,7 +30,6 @@ import time
 
 from neutrino_client.constants import (
     CLIENT_AGENT_PROGRAM_SUBDIR_WINDOWS,
-    CLIENT_CONTROL_PIPE_NAME_PREFIX,
     CLIENT_CONTROL_PIPE_PREFIX,
     CLIENT_DEFAULT_LANGUAGE,
     CLIENT_DAEMON_PIPE_WINDOWS,
@@ -85,7 +84,11 @@ from neutrino_client.platforms.base import (
 )
 from neutrino_client.platforms.windows_console import WindowsRawConsole
 from neutrino_client.platforms.windows_identity import WindowsIdentityApi
-from neutrino_client.platforms.windows_pipe import open_duplex_pipe
+from neutrino_client.platforms.windows_pipe import (
+    control_pipe_name,
+    open_duplex_pipe,
+    pipe_safe_name,
+)
 from neutrino_client.words import language_for_tag
 
 # This person's client directory under the roaming and the local profile
@@ -119,11 +122,6 @@ WINDOWS_DRIVE_LETTER = re.compile(r"[A-Za-z]:")
 def _program_data() -> str:
     """``%ProgramData%``, or its usual value when the variable is unset."""
     return os.environ.get("PROGRAMDATA", "") or WINDOWS_PROGRAM_DATA_DEFAULT
-
-
-def _pipe_safe_name(account: str) -> str:
-    """An account name with the characters a pipe name refuses replaced."""
-    return re.sub(r"[^A-Za-z0-9_.-]", "_", account)
 
 
 # What WNetAddConnection2 answers a share with, as the typed refusals every
@@ -345,11 +343,7 @@ class WindowsPlatform(ClientPlatform):
         Returns:
             The pipe name.
         """
-        return (
-            CLIENT_CONTROL_PIPE_PREFIX
-            + CLIENT_CONTROL_PIPE_NAME_PREFIX
-            + _pipe_safe_name(account)
-        )
+        return control_pipe_name(account)
 
     def current_account(self) -> str:
         """The account this process runs as."""
@@ -360,22 +354,25 @@ class WindowsPlatform(ClientPlatform):
         return (
             CLIENT_CONTROL_PIPE_PREFIX
             + CLIENT_TRANSPORT_PIPE_NAME_PREFIX
-            + _pipe_safe_name(self.current_account())
+            + pipe_safe_name(self.current_account())
         )
 
-    def connect_transport(self, path: str):
+    def connect_transport(self, path: str, server_pid: int = 0):
         """One connection to the transport's pipe, read and written at once.
 
         Args:
             path: The pipe's name.
+            server_pid: The process the pipe must be served by, the
+                transport the resident started.
 
         Returns:
             The connection.
 
         Raises:
             OSError: When nothing answers on the pipe.
+            PermissionError: When another process serves it.
         """
-        return open_duplex_pipe(path)
+        return open_duplex_pipe(path, server_pid=server_pid)
 
     def restrict_to_person(self, path: str) -> None:
         """Leave a file to this account alone: its access list grants it and
@@ -706,7 +703,7 @@ class WindowsPlatform(ClientPlatform):
 
     def relaunch_task_name(self) -> str:
         """The relaunch task of this account."""
-        return CLIENT_RELAUNCH_TASK_PREFIX_WINDOWS + _pipe_safe_name(
+        return CLIENT_RELAUNCH_TASK_PREFIX_WINDOWS + pipe_safe_name(
             self.current_account()
         )
 

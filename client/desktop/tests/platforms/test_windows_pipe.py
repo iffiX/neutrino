@@ -376,3 +376,125 @@ def test_the_daemons_pipe_is_opened_at_identification_level(monkeypatch):
         | win32.SECURITY_IDENTIFICATION,
         win32.FILE_FLAG_OVERLAPPED,
     ]
+
+
+def test_a_control_pipe_is_opened_at_identification_level(monkeypatch):
+    """The resident may read who called and never act as the caller."""
+    api, kernel32 = busy_api(monkeypatch, busy=0)
+    flags = []
+    kernel32.CreateFileW = lambda *args: flags.append(args[5]) or 77
+
+    api.open_client(r"\\.\pipe\neutrino_client_lab", is_identified=True)
+
+    win32 = windows_pipe.win32
+    assert flags == [win32.SECURITY_SQOS_PRESENT | win32.SECURITY_IDENTIFICATION]
+
+
+class FakeOwnPipe:
+    """The client end of a person's own pipe: who serves it and who owns it."""
+
+    def __init__(self, *, served_by=4242, owner="S-1-5-21-1-2-3-1001"):
+        self.served_by = served_by
+        self.owner = owner
+        self.accounts = {"S-1-5-21-1-2-3-1001": "lab", "S-1-5-21-1-2-3-1002": "iris"}
+        self.opened = []
+        self.written = []
+        self.closed = []
+
+    def open_duplex(self, pipe_name, *, is_identified=False):
+        self.opened.append((pipe_name, is_identified))
+        return 5
+
+    def open_client(self, pipe_name, *, is_identified=False):
+        self.opened.append((pipe_name, is_identified))
+        return 6
+
+    def server_pid(self, handle):
+        if isinstance(self.served_by, OSError):
+            raise self.served_by
+        return self.served_by
+
+    def owner_sid(self, handle):
+        return self.owner
+
+    def account_of_sid(self, sid):
+        if sid not in self.accounts:
+            raise OSError(1332, "no account")
+        return self.accounts[sid]
+
+    def write(self, handle, data):
+        self.written.append(data)
+
+    def write_overlapped(self, handle, data, *, timeout_s=None):
+        self.written.append(data)
+
+    def cancel(self, handle):
+        pass
+
+    def close(self, handle):
+        self.closed.append(handle)
+
+
+TRANSPORT_PIPE = r"\\.\pipe\neutrino_client_transport_lab"
+
+
+def test_the_transport_pipe_served_by_the_started_transport_is_used():
+    api = FakeOwnPipe(served_by=4242)
+
+    connection = windows_pipe.open_duplex_pipe(TRANSPORT_PIPE, api=api, server_pid=4242)
+    connection.sendall(b"secret\n")
+
+    assert api.opened == [(TRANSPORT_PIPE, True)]
+    assert api.written == [b"secret\n"]
+
+
+@pytest.mark.parametrize("server_pid", [4242, 0])
+def test_a_transport_pipe_another_process_serves_gets_nothing(server_pid):
+    """Any account may make the pipe of a free name and wait for the secret."""
+    api = FakeOwnPipe(served_by=999 if server_pid else 0)
+
+    with pytest.raises(PermissionError):
+        windows_pipe.open_duplex_pipe(TRANSPORT_PIPE, api=api, server_pid=server_pid)
+
+    assert api.written == []
+    assert api.closed == [5]
+
+
+def test_a_transport_pipe_whose_server_cannot_be_read_is_closed():
+    api = FakeOwnPipe(served_by=OSError(5, "denied"))
+
+    with pytest.raises(OSError):
+        windows_pipe.open_duplex_pipe(TRANSPORT_PIPE, api=api, server_pid=4242)
+
+    assert api.closed == [5]
+
+
+@pytest.mark.parametrize(
+    "pipe_name, owner",
+    [
+        (r"\\.\pipe\neutrino_client_lab", "S-1-5-21-1-2-3-1001"),
+        (r"\\.\pipe\NEUTRINO_CLIENT_LAB", "S-1-5-21-1-2-3-1001"),
+        (r"\\.\pipe\neutrino_client_iris", "S-1-5-21-1-2-3-1002"),
+        (r"\\.\pipe\neutrino_client_lab", "S-1-5-32-544"),
+    ],
+)
+def test_a_control_pipe_its_account_owns_is_used(pipe_name, owner):
+    api = FakeOwnPipe(owner=owner)
+
+    connection = windows_pipe.open_pipe_connection(pipe_name, api=api)
+
+    assert api.opened == [(pipe_name, True)]
+    assert connection.pipe_handle == 6
+    assert api.closed == []
+
+
+@pytest.mark.parametrize("owner", ["S-1-5-21-1-2-3-1002", "S-1-5-21-9-9-9-1003"])
+def test_a_control_pipe_another_account_owns_is_closed_unused(owner):
+    """A join link sent to a pipe another account made reaches that account."""
+    api = FakeOwnPipe(owner=owner)
+
+    with pytest.raises((PermissionError, OSError)):
+        windows_pipe.open_pipe_connection(r"\\.\pipe\neutrino_client_lab", api=api)
+
+    assert api.written == []
+    assert api.closed == [6]

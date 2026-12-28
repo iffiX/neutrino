@@ -221,6 +221,67 @@ def test_no_stream_opens_while_the_transport_is_down(transport):
         idle.command("round", {"binding": "c1"})
 
 
+class StartedTransport:
+    """A transport process the channel starts: its pid and its listener."""
+
+    def __init__(self, listen: str, secret: str):
+        self.listen = listen
+        self.secret = secret
+        self.pid = 0
+
+    def start(self) -> str:
+        self.pid = 4242
+        return self.secret
+
+    def stop(self) -> None:
+        self.pid = 0
+
+
+def test_each_connection_names_the_transport_the_channel_started(transport):
+    process = StartedTransport(transport.listen, transport.secret)
+    asked = []
+
+    def connect(listen, server_pid):
+        asked.append(server_pid)
+        return unix_connect(listen)
+
+    channel = ClientTransportChannel(
+        connect=connect, process=process, log=lambda line: None
+    )
+    channel.start()
+    assert channel.wait_ready(WAIT_S)
+    channel.open_stream("c1", {"kind": "connect", "id": "x"}).close()
+    channel.stop()
+
+    assert asked and set(asked) == {4242}
+
+
+def test_a_listener_another_process_serves_is_sent_no_secret(transport):
+    """A Windows pipe of the transport's name another account made first."""
+    process = StartedTransport(transport.listen, transport.secret)
+    refused = []
+
+    def refuse(listen, server_pid):
+        refused.append(server_pid)
+        raise PermissionError("served by process 999, not the transport")
+
+    channel = ClientTransportChannel(
+        connect=refuse,
+        process=process,
+        log=lambda line: None,
+        start_timeout_s=0.2,
+        restart_min_s=0.05,
+    )
+    channel.start()
+    assert wait_for(lambda: len(refused) >= 2)
+    assert not channel.is_ready()
+    channel.stop()
+
+    assert set(refused) == {4242}
+    assert transport.refused_connections == 0
+    assert not transport.wait_control(0.1)
+
+
 FAKE_PROGRAM = """
 import sys
 with open(sys.argv[3] + ".seen", "w") as out:
