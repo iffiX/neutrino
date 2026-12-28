@@ -29,7 +29,7 @@ STACK_LEASE_CLIENT_UNIT = "dhcpcd.service"
 # distribution, because a Raspberry Pi trips `dhcpcd` on one release and
 # nothing on the next and that is the same code path.
 #
-# The table is in design/network.md.
+# The table is in design/hub_components/network.md.
 STACK_MANAGERS = {
     "NetworkManager": ("NetworkManager.service",),
     # The socket is named as well as the service: `systemd-networkd.service`
