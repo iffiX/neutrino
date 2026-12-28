@@ -62,6 +62,11 @@ FILE_ATTRIBUTE_NORMAL = 0x00000080
 FILE_ATTRIBUTE_READONLY = 0x00000001
 FILE_WRITE_ATTRIBUTES = 0x00000100
 FILE_BASIC_INFO_CLASS = 0
+# A file moved by handle: the class that renames it, the prefix of the NT
+# path it is renamed to, and the answer of a rename to another volume.
+FILE_RENAME_INFO_CLASS = 3
+NT_PATH_PREFIX = "\\??\\"
+ERROR_NOT_SAME_DEVICE = 17
 FILE_CREATE = 2
 FILE_NON_DIRECTORY_FILE = 0x00000040
 FILE_SYNCHRONOUS_IO_NONALERT = 0x00000020
@@ -397,6 +402,17 @@ class FileBasicInfo(ctypes.Structure):
         ("LastWriteTime", ctypes.c_longlong),
         ("ChangeTime", ctypes.c_longlong),
         ("FileAttributes", DWORD),
+    ]
+
+
+class FileRenameInfo(ctypes.Structure):
+    """FILE_RENAME_INFO: the new name of a file renamed on its handle; the name runs on past the structure."""
+
+    _fields_ = [
+        ("ReplaceIfExists", ctypes.c_ubyte),
+        ("RootDirectory", ctypes.c_void_p),
+        ("FileNameLength", DWORD),
+        ("FileName", ctypes.c_wchar * 1),
     ]
 
 

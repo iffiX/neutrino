@@ -13,15 +13,20 @@ the reparse point itself, a folder after what it holds, a junction inside
 as itself and a read-only file with the attribute cleared first; an entry
 whose handle resolves elsewhere is left with what leads to it, a tree that
 is a junction or is reached through one is refused, and a kept folder stays
-with the way to it.
+with the way to it. A person's models move file by file, each renamed on
+its own checked handle, the target's own file, a junction and a file with a
+second name staying; a folder swapped for a junction moves nothing of its
+target, and a models folder that is a junction is refused.
 """
 
 import ctypes
 import errno
 import struct
+from types import SimpleNamespace
 
 import pytest
 
+from neutrino_agent.platforms import windows_folder
 from neutrino_agent.platforms.windows_folder import (
     WindowsFolderAccess,
     WindowsPlainFiles,
@@ -567,3 +572,118 @@ def test_a_kept_folder_stays_with_the_way_to_it():
         kept,
         kept + "\\repo.git",
     ]
+
+
+# --- a person's models moved into a folder of SYSTEM's ---
+
+
+class MergeKernel32(TreeKernel32):
+    """The tree, each entry's names counted, and a rename on a handle moving it."""
+
+    def __init__(self, entries: dict, *, links=None, **kwargs):
+        super().__init__(entries, **kwargs)
+        self.links = dict(links or {})
+        self.renamed: list = []
+
+    def GetFileInformationByHandle(self, handle, facts):
+        path = self.handles[handle]
+        facts._obj.dwFileAttributes = self.entries[path]
+        facts._obj.nNumberOfLinks = self.links.get(path, 1)
+        return 1
+
+    def SetFileInformationByHandle(self, handle, kind, info, size):
+        if kind != win32.FILE_RENAME_INFO_CLASS:
+            return super().SetFileInformationByHandle(handle, kind, info, size)
+        buffer = info._obj
+        named = ctypes.cast(buffer, ctypes.POINTER(win32.FileRenameInfo)).contents
+        offset = win32.FileRenameInfo.FileName.offset
+        there = ctypes.string_at(
+            ctypes.addressof(buffer) + offset, named.FileNameLength
+        ).decode("utf-16-le")
+        here = self.handles[handle]
+        self.renamed.append((here, there))
+        self.entries[there[len(win32.NT_PATH_PREFIX) :]] = self.entries.pop(here)
+        return 1
+
+
+MODELS = "C:\\Users\\ann\\.ollama\\models"
+
+
+def merging(entries: dict, **kwargs):
+    kernel32 = MergeKernel32(entries, **kwargs)
+    files = WindowsPlainFiles(
+        libraries=Libraries(kernel32, Advapi32()), list_names=kernel32.names
+    )
+    return files, kernel32
+
+
+TARGET = "C:\\ProgramData\\Neutrino\\agent\\state\\ollama_data\\models"
+
+
+def test_each_file_moves_on_its_own_handle_and_the_targets_own_stays(monkeypatch):
+    target = TARGET
+    held = {TARGET: "folder", TARGET + "\\blobs": "folder"}
+    held[TARGET + "\\blobs\\sha256-b"] = "file"
+    made = []
+    monkeypatch.setattr(
+        windows_folder,
+        "os",
+        SimpleNamespace(
+            path=SimpleNamespace(
+                isdir=lambda path: held.get(path) == "folder",
+                lexists=lambda path: path in held,
+            ),
+            mkdir=made.append,
+        ),
+    )
+    files, kernel32 = merging(
+        {
+            MODELS: FOLDER,
+            MODELS + "\\blobs": FOLDER,
+            MODELS + "\\blobs\\sha256-a": 0,
+            MODELS + "\\blobs\\sha256-b": 0,
+            MODELS + "\\blobs\\linked": JUNCTION,
+            MODELS + "\\blobs\\twice": 0,
+            MODELS + "\\manifests": FOLDER,
+        },
+        links={MODELS + "\\blobs\\twice": 2},
+    )
+
+    moved = files.merge_into(MODELS, target)
+
+    assert moved == 1
+    assert kernel32.renamed == [
+        (
+            MODELS + "\\blobs\\sha256-a",
+            win32.NT_PATH_PREFIX + target + "\\blobs\\sha256-a",
+        )
+    ]
+    assert made == [TARGET + "\\manifests"]
+    assert sorted(kernel32.closed) == sorted(kernel32.handles)
+
+
+def test_a_folder_swapped_for_a_junction_moves_nothing_of_its_target(tmp_path):
+    """The person swaps blobs for a junction to a folder of SYSTEM's."""
+    files, kernel32 = merging(
+        {
+            MODELS: FOLDER,
+            MODELS + "\\blobs": FOLDER,
+            MODELS + "\\blobs\\SAM": 0,
+        },
+        finals={MODELS + "\\blobs\\SAM": "C:\\Windows\\System32\\config\\SAM"},
+    )
+
+    moved = files.merge_into(MODELS, str(tmp_path / "models"))
+
+    assert moved == 0
+    assert kernel32.renamed == []
+    assert MODELS + "\\blobs\\SAM" in kernel32.entries
+
+
+def test_a_models_folder_that_is_a_junction_is_refused(tmp_path):
+    files, kernel32 = merging({MODELS: JUNCTION})
+
+    with pytest.raises(OSError) as refused:
+        files.merge_into(MODELS, str(tmp_path / "models"))
+
+    assert refused.value.errno == errno.ELOOP

@@ -261,6 +261,16 @@ def remove_tree(path: str, *, kept=(), left=None) -> None:
         os.close(parent)
 
 
+def remove_entry_at(parent: int, name: str) -> None:
+    """Delete one entry of an open folder by name, as itself, a folder with what it holds; what the system refuses stays.
+
+    Args:
+        parent: The open folder.
+        name: The entry's name in it.
+    """
+    _remove_at(parent, name, name, [], [])
+
+
 def _remove_at(parent: int, name: str, path: str, kept: list, left) -> None:
     """Delete one entry of an open folder as itself, a folder after what it holds, the way to a kept folder staying."""
     if path in kept:

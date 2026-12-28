@@ -17,7 +17,8 @@ the same way (:class:`WindowsPlainFiles`): it is read and deleted on one
 checked handle, and made anew by name inside the folder's checked handle,
 so a junction put in between reaches nothing else. A tree SYSTEM deletes
 in such a folder goes entry by entry, each deleted on its own checked
-handle, a junction or a link as itself.
+handle, a junction or a link as itself, and a tree it moves out of such a
+folder goes file by file, each renamed on its own checked handle.
 
 Not pure: opens folders and sets access lists.
 """
@@ -57,6 +58,12 @@ TREE_ENTRY_ACCESS = (
     | win32.FILE_WRITE_ATTRIBUTES
     | win32.SYNCHRONIZE
 )
+# The access an entry is opened with to move it, or to copy and delete it.
+MERGE_ENTRY_ACCESS = (
+    win32.GENERIC_READ | win32.DELETE | win32.FILE_READ_ATTRIBUTES | win32.SYNCHRONIZE
+)
+# How many bytes one read of a copy takes.
+COPY_CHUNK_BYTES = 1 << 20
 # The index AddAce takes to put an entry at the end.
 ACE_AT_END = 0xFFFFFFFF
 # What an account named by its SID starts with, as icacls spells it.
@@ -481,10 +488,11 @@ class WindowsPlainFiles:
         """
         kernel32 = self._bound().kernel32
         try:
-            handle, attributes = self._open_entry(path)
+            handle, facts = self._open_entry(path)
         except FileNotFoundError:
             return
         kernel32.CloseHandle(handle)
+        attributes = facts.dwFileAttributes
         if attributes & win32.FILE_ATTRIBUTE_REPARSE_POINT or not (
             attributes & win32.FILE_ATTRIBUTE_DIRECTORY
         ):
@@ -510,12 +518,13 @@ class WindowsPlainFiles:
             return
         kernel32 = self._bound().kernel32
         try:
-            handle, attributes = self._open_entry(path)
+            handle, facts = self._open_entry(path)
         except FileNotFoundError:
             return
         except OSError as error:
             _note(left, path, error)
             return
+        attributes = facts.dwFileAttributes
         try:
             if attributes & win32.FILE_ATTRIBUTE_DIRECTORY and not (
                 attributes & win32.FILE_ATTRIBUTE_REPARSE_POINT
@@ -532,8 +541,69 @@ class WindowsPlainFiles:
         finally:
             kernel32.CloseHandle(handle)
 
-    def _open_entry(self, path: str) -> tuple:
-        """One entry's handle opened to delete it, its reparse point opened itself, and its attributes.
+    def merge_into(self, source: str, target: str) -> int:
+        """Move every file of a folder into a folder of SYSTEM's, the target's own winning, each on a handle no reparse point led to.
+
+        Each entry of the source is opened with its reparse point opened
+        itself and used only while the path Windows resolves its handle to
+        is the path asked. A file of one name the target lacks is renamed on
+        its handle, or across volumes copied from it and then deleted on it;
+        a folder the target lacks is made anew in it. A junction, a link and
+        a file with a second name stay where they are.
+
+        Args:
+            source: The folder an account can change.
+            target: The folder of SYSTEM's, made by the caller.
+
+        Returns:
+            How many files moved.
+
+        Raises:
+            OSError: ``ELOOP`` when the source is a reparse point, reaches
+                through one or is no folder; any other when a file cannot be
+                moved.
+        """
+        kernel32 = self._bound().kernel32
+        handle, facts = self._open_entry(source, MERGE_ENTRY_ACCESS)
+        kernel32.CloseHandle(handle)
+        if facts.dwFileAttributes & win32.FILE_ATTRIBUTE_REPARSE_POINT or not (
+            facts.dwFileAttributes & win32.FILE_ATTRIBUTE_DIRECTORY
+        ):
+            raise OSError(errno.ELOOP, f"{source} is a junction, a link or no folder")
+        return self._merge_at(source, target)
+
+    def _merge_at(self, source: str, target: str) -> int:
+        """One level of the merge: each entry on its own checked handle."""
+        kernel32 = self._bound().kernel32
+        moved = 0
+        for name in sorted(self._list_names(source)):
+            here = ntpath.join(source, name)
+            there = ntpath.join(target, name)
+            try:
+                handle, facts = self._open_entry(here, MERGE_ENTRY_ACCESS)
+            except OSError:
+                continue
+            try:
+                attributes = facts.dwFileAttributes
+                if attributes & win32.FILE_ATTRIBUTE_REPARSE_POINT:
+                    continue
+                if attributes & win32.FILE_ATTRIBUTE_DIRECTORY:
+                    if not os.path.isdir(there):
+                        if os.path.lexists(there):
+                            continue
+                        os.mkdir(there)
+                    moved += self._merge_at(here, there)
+                    continue
+                if facts.nNumberOfLinks != 1 or os.path.lexists(there):
+                    continue
+                _move_on(handle, there, kernel32)
+                moved += 1
+            finally:
+                kernel32.CloseHandle(handle)
+        return moved
+
+    def _open_entry(self, path: str, access: int = TREE_ENTRY_ACCESS) -> tuple:
+        """One entry's handle, its reparse point opened itself, and its facts.
 
         Raises:
             OSError: ``ELOOP`` when the handle's final path is not ``path``;
@@ -542,7 +612,7 @@ class WindowsPlainFiles:
         kernel32 = self._bound().kernel32
         handle = kernel32.CreateFileW(
             path,
-            TREE_ENTRY_ACCESS,
+            access,
             win32.FILE_SHARE_ALL,
             None,
             win32.OPEN_EXISTING,
@@ -561,7 +631,7 @@ class WindowsPlainFiles:
         except BaseException:
             kernel32.CloseHandle(handle)
             raise
-        return handle, facts.dwFileAttributes
+        return handle, facts
 
     def move_out(self, path: str, to: str) -> None:
         """Copy one file to a place of the agent's own, then delete it, on one checked handle.
@@ -675,6 +745,46 @@ def _delete_on(handle, attributes: int, kernel32) -> None:
         handle, win32.FILE_BASIC_INFO_CLASS, ctypes.byref(basic), ctypes.sizeof(basic)
     ):
         raise win32.last_error()
+    if not kernel32.SetFileInformationByHandle(
+        handle, win32.FILE_DISPOSITION_INFO_CLASS, ctypes.byref(delete), 1
+    ):
+        raise win32.last_error()
+
+
+def _move_on(handle, there: str, kernel32) -> None:
+    """Rename the file an open handle holds to a new path; across volumes copy it there and delete it on the handle.
+
+    Raises:
+        OSError: When the new path is taken, or Windows refuses.
+    """
+    name = (win32.NT_PATH_PREFIX + there).encode("utf-16-le")
+    offset = win32.FileRenameInfo.FileName.offset
+    size = offset + len(name) + 2
+    buffer = ctypes.create_string_buffer(size)
+    info = ctypes.cast(buffer, ctypes.POINTER(win32.FileRenameInfo)).contents
+    info.ReplaceIfExists = 0
+    info.RootDirectory = None
+    info.FileNameLength = len(name)
+    ctypes.memmove(ctypes.addressof(buffer) + offset, name, len(name))
+    if kernel32.SetFileInformationByHandle(
+        handle, win32.FILE_RENAME_INFO_CLASS, ctypes.byref(buffer), size
+    ):
+        return
+    error = win32.last_error()
+    if getattr(error, "winerror", None) != win32.ERROR_NOT_SAME_DEVICE:
+        raise error
+    with open(there, "xb") as stream:
+        buffer = ctypes.create_string_buffer(COPY_CHUNK_BYTES)
+        while True:
+            count = win32.DWORD(0)
+            if not kernel32.ReadFile(
+                handle, buffer, len(buffer), ctypes.byref(count), None
+            ):
+                raise win32.last_error()
+            if not count.value:
+                break
+            stream.write(buffer.raw[: count.value])
+    delete = ctypes.c_ubyte(1)
     if not kernel32.SetFileInformationByHandle(
         handle, win32.FILE_DISPOSITION_INFO_CLASS, ctypes.byref(delete), 1
     ):
