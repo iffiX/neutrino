@@ -28,8 +28,8 @@ dig @192.168.100.1 google.com +short  # run on the LAN machine
 
 Step 4 is the important one. If `tcpdump` prints anything while the `dig`
 answers, LAN queries are escaping to the WAN in plaintext and the dnsmasq
-upstream is wrong — check that the generated `dnsmasq_neutrino.conf` has `no-resolv`
-and exactly one `server=127.0.0.1#5353` line.
+upstream is wrong. Check that the generated `dnsmasq_neutrino.conf` has `no-resolv`
+and `server=127.0.0.1#15353`, the xray DNS inbound, as its first `server=` line.
 
 On the gateway itself:
 
@@ -49,14 +49,14 @@ Work outward from the box:
    does not, the upstream network never leased one — see "moving the box"
    below.
 2. **Is forwarding on?** `sysctl net.ipv4.ip_forward` must be 1. The
-   `neutrino_router` service sets it; if it is 0, that unit failed.
+   `neutrino_hub_router` service sets it; if it is 0, that unit failed.
 3. **Is the ruleset loaded?** `nft list table inet neutrino`. If the table is
-   missing, the same unit failed — `journalctl -u neutrino_router` says why.
+   missing, the same unit failed, and `journalctl -u neutrino_hub_router` says why.
 4. **Is xray running?** If xray is down, the forward chain still passes LAN
    traffic straight out the WAN, so the internet works but nothing is proxied.
-   That degradation is deliberate. `journalctl -u xray` will show a config or
+   That degradation is deliberate. `journalctl -u neutrino_hub_xray` will show a config or
    node error.
-5. **Are any nodes reachable?** In the panel's Nodes tab, every node showing
+5. **Are any nodes reachable?** On the panel's Proxy page, every node showing
    dead means the upstream network is blocking them, not that the box is broken.
 
 ## When traffic is not being proxied
@@ -89,26 +89,25 @@ the ruleset was rendered before the `xray` user existed.
 
 ## Moving the box to a different network
 
-The WAN is a NetworkManager DHCP client, so replugging into a new upstream
-usually just works. Two cases need a hand:
+The WAN takes its address from the hub's own DHCP client, dhcpcd under
+`neutrino_hub_dhcpcd@<interface>`, so replugging into a new upstream usually
+just works. Two cases need a hand:
 
-- **Networks that register a device by MAC** (campus, some hotels): set
-  `wan_cloned_mac` in the Network tab to the MAC that is already registered.
+- **Networks that register a device by MAC** (campus, some hotels): set the
+  uplink's `cloned_mac` on the Network page to the MAC that is already registered.
 - **Captive portals**: the gateway's own traffic goes direct by default, so open
-  a browser on the box and click through. Do this *before* turning on "route
-  this gateway's own traffic through the proxy", since a portal cannot be
+  a browser on the box and click through. Do this *before* turning on **Send
+  Neutrino Hub's own traffic through the proxy**, since a portal cannot be
   reached through a proxy that cannot reach the internet yet.
 
 ## Getting back in from outside
 
-NetBird advertises `192.168.100.0/24` over its `wt0` interface, so once you are
-on the overlay you reach the panel, SSH and the shares at their LAN
-addresses. Approve the advertised route once in the NetBird console.
-
-If NetBird itself cannot reach its control plane from where the box lives, turn
-on **route this gateway's own traffic through the proxy** in the Proxy tab.
-That sends the daemon out through your nodes. It is the reason that switch
-exists.
+The served networks reach the overlay through a route the person creates in
+the NetBird console, with the hub as its routing peer; the NetBird page names
+the networks. Once you are on the overlay with that route taken, you reach
+the panel, SSH and the shares at their LAN addresses
+([../design/hub_components/network.md](../design/hub_components/network.md),
+"Two overlays at once").
 
 ## Wake-on-LAN
 
@@ -259,13 +258,13 @@ above.
 ## What an upgrade restarts
 
 An install of the hub's package over a hub somebody set up restarts the
-panel, the transport, and each of NetBird, EasyTier, frpc, cloudflared and tun2socks whose
+panel, the transport, and each of NetBird, EasyTier, Tailscale, frpc, cloudflared and tun2socks whose
 program it replaced, on the package's new programs. The panel's update and its
 rollback run the package manager, and with it the same scripts.
 
 | Package | Its install over a hub somebody set up |
 | --- | --- |
-| `.deb`, `.rpm`, Arch | The script runs `nhub apply`. It then restarts `neutrino_hub_router` where it is enabled and `neutrino_hub_web` while it runs. It waits until the panel serves `/api/hub/display` on loopback, at most 10 seconds, and then restarts `neutrino_hub_transport` while it runs. Last it restarts each of `neutrino_hub_netbird`, `neutrino_hub_easytier`, `neutrino_hub_tailscale`, `neutrino_hub_sakurafrp` and `neutrino_hub_openfrp` whose main process runs a program other than the file the package installed. |
+| `.deb`, `.rpm`, Arch | The script runs `nhub apply`. It then restarts `neutrino_hub_router` where it is enabled and `neutrino_hub_web` while it runs. It waits until the panel serves `/api/hub/display` on loopback, at most 10 seconds, and then restarts `neutrino_hub_transport` while it runs. Last it restarts each of `neutrino_hub_netbird`, `neutrino_hub_easytier`, `neutrino_hub_tailscale`, `neutrino_hub_sakurafrp`, `neutrino_hub_openfrp`, `neutrino_hub_chmlfrp`, `neutrino_hub_frps` and `neutrino_hub_cloudflared` whose main process runs a program other than the file the package installed. |
 | macOS `.pkg` | The preinstall stops `com.neutrino.hub` before the installer writes the files, and every daemon it supervises ends with it, the transport, NetBird, EasyTier, frpc and tun2socks among them. The postinstall starts it again. |
 | Windows `.msi` | The installer stops `neutrino_hub` before it replaces the files and starts it after them. The daemons it supervises, the transport, NetBird, EasyTier, frpc and tun2socks among them, run in its job and end with it. |
 
@@ -274,7 +273,7 @@ rollback run the package manager, and with it the same scripts.
 | On Linux the script restarts the transport's unit after `nhub apply`, whether or not `nhub apply` restarted it. | A running process keeps the program it started from, and `nhub apply` restarts the transport only when `transport.json` changes. The restart runs the unit `nhub apply` wrote. |
 | The transport restarts after the router and the panel. | The restart ends every session, and each peer dials again at once ([../design/transport.md](../design/transport.md), "The redial"). The new panel already runs and admits each peer. A peer that dials while no panel runs reads `control_unavailable` and dials again 5 seconds later. |
 | The transport restarts once the new panel serves `/api/hub/display`, or after 10 seconds. | The panel's unit counts as started as soon as its process starts, and on the lab box the panel opened its channel to the transport 0.6 seconds after that. A peer's second dial comes about a second after the first. |
-| On Linux the script restarts NetBird's, EasyTier's, each frpc's and cloudflared's unit while it runs, when the program its main process runs differs byte for byte from the file at the same path. | `nhub apply` restarts these units only when their configuration changes, and a running process keeps the program it started from. A reinstall of the same version writes the same bytes and restarts none of them. |
+| On Linux the script restarts NetBird's, EasyTier's, Tailscale's, each frpc's and cloudflared's unit while it runs, when the program its main process runs differs byte for byte from the file at the same path. | `nhub apply` restarts these units only when their configuration changes, and a running process keeps the program it started from. A reinstall of the same version writes the same bytes and restarts none of them. |
 | These units restart after the transport. | Each restart ends the sessions through its program for a moment. On the lab box NetBird's unit is down 2.0 seconds at a restart, and EasyTier's under 0.1 seconds. An install run in a terminal over NetBird or EasyTier has done every other step by then. |
 | On macOS and Windows no script names the transport or these programs. | They run there as children of the one service, tun2socks among them, and the install stops and starts that service. |
 
