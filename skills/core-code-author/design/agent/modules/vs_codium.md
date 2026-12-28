@@ -42,7 +42,10 @@ msi's uninstall removes it. On Linux the agent makes the program's
 `desktop` runs nothing of the program, as VS Code's
 ([vscode.md](vscode.md)): it tests `desktop/resources/app/package.json` on
 Linux, `%ProgramFiles%\VSCodium\VSCodium.exe` on Windows and the bundle's
-`Contents/Info.plist` on macOS.
+`Contents/Info.plist` on macOS. The `verify` of `web` tests
+`web/out/server-main.js` on every system and runs nothing of the server:
+`codium-server --version` run as root writes `.vscodium-server` in root's
+home.
 
 | Rule | Reason |
 | --- | --- |

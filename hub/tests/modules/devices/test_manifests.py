@@ -1035,6 +1035,33 @@ def test_vscodium_verifies_its_desktop_program_by_a_file_alone(key, desktop):
     assert verify["desktop"] == desktop
 
 
+@pytest.mark.parametrize(
+    "key, web",
+    [
+        (
+            "linux-amd64",
+            "test -f /var/lib/neutrino/agent/vs_codium/web/out/server-main.js",
+        ),
+        (
+            "windows-amd64",
+            'if exist "%ProgramData%\\Neutrino\\agent\\state\\vs_codium\\web\\out\\'
+            'server-main.js" (exit 0) else (exit 1)',
+        ),
+        (
+            "darwin-arm64",
+            'test -f "/Library/Application Support/Neutrino/agent/state/vs_codium/'
+            'web/out/server-main.js"',
+        ),
+    ],
+)
+def test_vscodium_verifies_its_web_server_by_a_file_alone(key, web):
+    verify = entry_params(load_module_manifests()["vs_codium"]["platforms"][key])[
+        "verify"
+    ]
+
+    assert verify["web"] == web
+
+
 def test_vscode_names_its_desktop_shortcut_on_each_system():
     desktop = load_module_manifests()["vscode"]["components"]["desktop"]["desktop"]
 
@@ -1139,7 +1166,7 @@ def test_vs_codium_pins_its_web_server_and_desktop_program_per_platform():
             "sources": VS_CODIUM_SOURCES,
         }
         assert set(params["verify"]) == {"web", "desktop"}
-        assert "--version" in params["verify"]["web"]
+        assert "--version" not in params["verify"]["web"]
         assert "--version" not in params["verify"]["desktop"]
 
 
