@@ -77,6 +77,7 @@ class FakeRuntime:
         self.device_platform = {}
         self.device_hostname = {}
         self.device_accounts = {}
+        self.device_account_details = {}
         self.device_interfaces = {}
         self.device_address = {}
         self.device_scope = {}
@@ -365,6 +366,45 @@ def test_a_report_lands_in_memory_by_section(box):
         "code": "hub_unreachable",
         "params": {"detail": "x"},
     }
+
+
+HOSTILE_ACCOUNT = 'x #"\n    proxycommand touch /tmp/neutrino_test\n#'
+
+
+@pytest.mark.parametrize(
+    "platform, kept",
+    [
+        (PLATFORM, ["alice", "Bob.Smith-2"]),
+        ({"os": "darwin"}, ["alice", "Bob.Smith-2"]),
+        ({"os": "windows"}, ["alice", "Bob.Smith-2", "lab user", "张三"]),
+    ],
+)
+def test_a_report_keeps_only_the_accounts_its_system_can_name(box, platform, kept):
+    """A managed machine under another's control reports what it likes."""
+    runtime, device = box
+    body = report()
+    body["machine"]["platform"] = platform
+    body["machine"]["accounts"] = [
+        "alice",
+        "Bob.Smith-2",
+        "lab user",
+        "张三",
+        HOSTILE_ACCOUNT,
+        "x\ry",
+        "-oProxyCommand=x",
+        'x"y',
+        "a/b",
+        "",
+    ]
+    body["machine"]["account_details"] = [
+        {"account": "alice", "home": "/home/alice"},
+        {"account": HOSTILE_ACCOUNT, "home": "/tmp"},
+    ]
+
+    agent_reports.record_report(runtime, device, body)
+
+    assert runtime.device_accounts[DEVICE] == kept
+    assert list(runtime.device_account_details[DEVICE]) == ["alice"]
 
 
 def test_a_report_without_an_error_clears_the_stored_one(box):

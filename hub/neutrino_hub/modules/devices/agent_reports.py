@@ -34,6 +34,7 @@ from neutrino_hub.modules.channel.constants import (
     CHANNEL_MODULE_STATE_RUNNING,
     CHANNEL_MODULE_STATE_STOPPED,
 )
+from neutrino_hub.modules.devices.accounts import is_account_name
 from neutrino_hub.modules.devices.constants import (
     DEVICE_GITEA_MODULE,
     DEVICE_HUB_ADDRESS,
@@ -413,9 +414,14 @@ def _record_machine(runtime, key: str, machine) -> None:
     if isinstance(platform, dict) and platform:
         runtime.device_platform[key] = dict(platform)
         DeviceRegistry().note_platform(key, platform)
+    platform_os = str(runtime.device_platform.get(key, {}).get("os", "") or "")
     accounts = machine.get("accounts")
     if isinstance(accounts, list):
-        runtime.device_accounts[key] = [str(account) for account in accounts]
+        runtime.device_accounts[key] = [
+            str(account)
+            for account in accounts
+            if is_account_name(str(account), platform_os=platform_os)
+        ]
     details = machine.get("account_details")
     if isinstance(details, list):
         runtime.device_account_details[key] = {
@@ -424,7 +430,8 @@ def _record_machine(runtime, key: str, machine) -> None:
                 "shell": str(entry.get("shell", "") or ""),
             }
             for entry in details
-            if isinstance(entry, dict) and entry.get("account")
+            if isinstance(entry, dict)
+            and is_account_name(str(entry.get("account", "")), platform_os=platform_os)
         }
     metrics = machine.get("metrics")
     runtime.device_metrics[key] = dict(metrics) if isinstance(metrics, dict) else {}

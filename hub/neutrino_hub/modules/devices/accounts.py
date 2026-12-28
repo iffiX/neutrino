@@ -13,6 +13,7 @@ it has none (agent/accounts.md, "The default account").
 Every write re-reads the file under the config lock, as every store does.
 """
 
+import re
 from dataclasses import dataclass, field
 
 from neutrino_hub.modules.devices.ai_tools import (
@@ -21,11 +22,36 @@ from neutrino_hub.modules.devices.ai_tools import (
     switched_tools,
 )
 from neutrino_hub.modules.devices.constants import (
+    DEVICE_ACCOUNT_NAME_PATTERN,
     DEVICE_ACCOUNTS_NAME,
     DEVICE_DEFAULT_ACCOUNT_KEY,
     DEVICE_ENABLED_ACCOUNTS_KEY,
+    DEVICE_PASSWORD_OS,
+    DEVICE_WINDOWS_ACCOUNT_CHARS_MAX,
+    DEVICE_WINDOWS_ACCOUNT_REFUSED_CHARS,
 )
 from neutrino_hub.utils.json_file import CONFIG_WRITE_LOCK
+
+
+def is_account_name(name: str, *, platform_os: str) -> bool:
+    """Whether a reported account name has the shape of one on its system.
+
+    Args:
+        name: The name the machine reported.
+        platform_os: The machine's ``os``; empty when it reported none.
+
+    Returns:
+        True for a name the agent's account pattern takes, or on Windows a
+        printable name of at most 256 characters with none of the
+        characters Windows refuses.
+    """
+    if platform_os != DEVICE_PASSWORD_OS:
+        return re.match(DEVICE_ACCOUNT_NAME_PATTERN, name) is not None
+    return (
+        0 < len(name) <= DEVICE_WINDOWS_ACCOUNT_CHARS_MAX
+        and name.isprintable()
+        and not any(char in DEVICE_WINDOWS_ACCOUNT_REFUSED_CHARS for char in name)
+    )
 
 
 @dataclass

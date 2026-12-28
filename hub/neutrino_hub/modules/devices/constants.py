@@ -577,6 +577,12 @@ DEVICE_AGENT_MODULES = (
 # The system whose accounts start a process only with their password, so
 # every feature of an account there is sent the account's login.
 DEVICE_PASSWORD_OS = "windows"
+# The shape of an account name a machine reports: the agent's own account
+# pattern, and on Windows any printable name of at most 256 characters with
+# none of the characters Windows refuses in one.
+DEVICE_ACCOUNT_NAME_PATTERN = r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}\Z"
+DEVICE_WINDOWS_ACCOUNT_CHARS_MAX = 256
+DEVICE_WINDOWS_ACCOUNT_REFUSED_CHARS = '"/\\[]:;|=,+*?<>'
 # A module's per-account data directory on each system (module_template.md,
 # "Disk layout"). An uninstall line's ``{data_dir}`` names it. A machine that
 # has not reported its system takes the Linux one.
