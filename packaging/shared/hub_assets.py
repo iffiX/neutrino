@@ -13,13 +13,16 @@ client's Windows package takes its tun2socks from the same pin, which
 lives in ``packaging/shared/constants.py`` so the mainland tree holds it too.
 A program
 or a database whose module the tree does not hold is a feature its edition
-leaves out, and is not carried.
+leaves out, and is not carried. cloudflared's Linux and macOS builds carry
+their debug symbols, which the staging strips once the download's hash is
+checked.
 
 Not pure: downloads, writes files.
 """
 
 import hashlib
 import io
+import subprocess
 import sys
 import tarfile
 import zipfile
@@ -75,6 +78,14 @@ HUB_ASSET_ARCHIVE_SUFFIXES = (".zip", ".tar.gz", ".tgz")
 # carries.
 HUB_ASSET_WINDOWS_EXTRAS = {"easytier": ("wintun.dll",)}
 HUB_ASSET_WINDOWS_SUFFIX = ".exe"
+# The programs whose release keeps its debug symbols, and the systems whose
+# build strips them. The Windows build keeps them: stripping the executable
+# breaks Cloudflare's Authenticode signature.
+HUB_ASSET_STRIPPED = {"cloudflared": ("linux", "darwin")}
+# The command that strips a program on each system. A Linux package is built
+# in a container of its own machine, whose strip reads that machine's files;
+# the macOS build signs every program again after it.
+HUB_ASSET_STRIP_COMMANDS = {"linux": ("strip",), "darwin": ("strip", "-x")}
 # The module that pins the geodata.
 HUB_ASSET_GEODATA_MODULE = "neutrino_hub.modules.xray.constants"
 # The licence under licenses/ of each carried program, of what Windows adds
@@ -266,8 +277,33 @@ def stage_program(binaries: Path, program: str, os_name: str, machine: str) -> l
         target = binaries / names[name]
         target.write_bytes(content)
         target.chmod(0o755)
+        if os_name in HUB_ASSET_STRIPPED.get(program, ()):
+            strip_symbols(target, os_name)
         written.append(target)
     return written
+
+
+def strip_symbols(path: Path, os_name: str) -> None:
+    """Strip a staged program of its symbols and debug sections.
+
+    Args:
+        path: The staged program.
+        os_name: ``linux`` or ``darwin``, the system the build runs on.
+
+    Raises:
+        SystemExit: When the strip command is missing or fails.
+    """
+    command = [*HUB_ASSET_STRIP_COMMANDS[os_name], str(path)]
+    before = path.stat().st_size
+    try:
+        subprocess.run(command, check=True, capture_output=True, text=True)
+    except FileNotFoundError as error:
+        raise SystemExit(f"{command[0]} is needed to strip {path.name}") from error
+    except subprocess.CalledProcessError as error:
+        raise SystemExit(
+            f"{' '.join(command)} failed: {error.stderr.strip()}"
+        ) from error
+    print(f"  stripped {path.name}: {before} to {path.stat().st_size} bytes")
 
 
 def pinned_version(program: str) -> str:

@@ -232,7 +232,12 @@ carries upstream cloudflared (cloudflare/cloudflared, Apache-2.0) at
 `CLOUDFLARED_VERSION` the same way, pinned in `modules/cloudflare/constants.py`,
 its Linux and Windows assets the program itself; its licence is
 `licenses/cloudflared.txt`, its source archive is in the release's source
-archive, and the **About** card credits it.
+archive, and the **About** card credits it. Its Linux and macOS builds
+arrive with their debug symbols, and the staging strips them after the
+digest check: `strip` inside the Linux family's container of the package's
+own machine, `strip -x` on the Mac before the tree is signed again. The
+Windows executable keeps them, since stripping breaks Cloudflare's
+Authenticode signature on it.
 
 There is no 32-bit ARM package. The boards that would need one have no
 prebuilt wheels for the hub's dependencies, so the environment would have to
