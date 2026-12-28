@@ -125,7 +125,8 @@ tag builds everything.
 - **major**: the config format changed in a way a fresh install does not
   notice and an upgrade does. Say so at the top of the notes.
 - **minor**: a feature.
-- **patch**: fixes only.
+- **patch**: fixes only, on the latest release. No earlier release gets a
+  patch.
 
 The version is set before the tag, in one commit `Packaging: every package
 is <version>.` that changes its four lines: `version` in
@@ -135,7 +136,9 @@ is <version>.` that changes its four lines: `version` in
 goes on that commit or a later one. The release workflow's first job,
 `version`, stops every other job when the four lines differ, and on a tag
 when the tag is not `v` and that version, or when `ci.yml` has no passing run
-on the tagged commit; it waits up to two hours for a run still going.
+on the tagged commit; it waits up to two hours for a run still going. The
+tagged commit is the head of a push to `main`, because `ci.yml` runs for the
+head of each push.
 
 The protocol number binds the tag one way. A change to `PROTOCOL` requires a
 new minor before 1.0 and a new major after it; a new minor or major can keep
@@ -150,13 +153,16 @@ the hub's own update check ignores them.
 One line per change, prefixed by what kind it is, in this order:
 
 ```
+security: ...
 feature: ...
 change: ...
 fix: ...
 docs: ...
 ```
 
-`feature` is something a person could not do before; `change` is something
+`security` is a fix of a weakness, and names its advisory number when it has
+one: `security: the Linux client mounts shares through the client daemon
+(NSEC-2026-001)`. `feature` is something a person could not do before; `change` is something
 that already existed and now behaves differently, so a person who knew it
 must learn it again; `fix` makes something behave as it was meant to.
 Nothing else gets a section. Refactors, test changes and dependency bumps do
@@ -818,6 +824,23 @@ each package, and the one item that sets it, is in
 
 Building the hub on a developer's own machine produces a package that installs
 only on machines like it. That is the mistake this container exists to stop.
+
+## The security gate
+
+A tag is pushed once the security gate has passed for its commit. The model
+behind each part is in
+[../design/security/model.md](../design/security/model.md), and the checks
+are in [../design/security/review.md](../design/security/review.md).
+
+| Part | Passes when |
+| --- | --- |
+| The `ci` workflow | It passed for the tagged commit: its scanners, the outbound host scan and the fuzz targets among its jobs. The `version` job of `release.yml` checks this ("Tags"). |
+| The review | For a major or a minor release, all seven reviewers reported on their whole code; for a patch release, one reviewer reported on the change since the last release. No finding at 7.0 or higher is open, suspected or waiting for a design decision (review.md, "What blocks"). |
+| The fuzz run | On the releasing person's machine, `python3 packaging/ci/fuzz_all.py` ran every target, five minutes for all of them together, with no crashing input (review.md, "Fuzz targets"). |
+| The lab checks | The privilege audit, the mode and read sweep, the process list, the port sweep and the refusal probe ran inside the recheck of the candidate's packages on Linux, Windows and macOS. The traffic captures, the revocation drill and the browser check ran when the release changes what each of them covers. None failed (review.md, "Lab checks"). |
+| The scanners | The `go_programs` jobs of `release.yml` found no known vulnerability in a built program of Neutrino's. No CodeQL alert of high or critical severity is open. Each entry at 7.0 or higher of the `dependencies` job has the `supply` reviewer's answer on whether the code reaches it. |
+| The privacy checks | The captures name no destination outside [../design/security/privacy.md](../design/security/privacy.md). |
+| The pinned programs | Each pinned program's security notices since its pin were read, and a fix that applies moved the pin. |
 
 ## The release itself
 

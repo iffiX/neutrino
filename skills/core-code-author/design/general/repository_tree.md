@@ -76,7 +76,10 @@ skills/              core-code-author/, this standard: design/ the design
                      setting, module_template.md the flow every device
                      module shares, module_install.md the install methods,
                      artifacts, sources and versions of a module's
-                     software, and modules/ one page per device module;
+                     software, and modules/ one page per device module,
+                     design/security/ the security model, the review with
+                     its checklist, tools, fuzz targets and lab checks, the
+                     privacy rule and the known limitations;
                      doc-author/, how every .md is written.
 images/              Source artwork: icons/ the one icon source, the wolf's faces
                      in neutrino_hub/ and neutrino_client/ and the device
@@ -314,7 +317,10 @@ packaging/
                      built cc-switch-headless; podman_macos.py installs
                      the pinned Podman on a macOS runner. scan_secrets.py checks what
                      a commit would carry, in the workflow and before
-                     every commit.
+                     every commit. scan_hosts.py checks each public host
+                     the product names against scan_hosts_allowed.json
+                     beside it. fuzz_all.py runs every Go fuzz target for
+                     a time budget, in the workflow and before a release.
   install/           install.sh for macOS and Linux and install.ps1 for
                      Windows: the one-command installers a release
                      publishes.

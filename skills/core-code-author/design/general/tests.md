@@ -15,7 +15,7 @@ fake.
 | client | `client/desktop/tests/` | `pytest -q` on pytest-xdist workers, seconds, every commit | Fakes and `tmp_path` only: fake platforms and toolkits, the compiled and fetched parts stood in for |
 | hub | `hub/tests/` | `pytest -q` on pytest-xdist workers, under a minute, every commit | FastAPI test clients and temporary config roots; never a unit, an interface, or `/etc` |
 | cc_switch_headless | `third_party/cc_switch_headless/headless_tests.rs`, and `packaging/ci/check_cc_switch.py` for a built binary | `build_cc_switch_headless.py --test` in a Debian container, and the check on the Linux amd64 build, in `cc_switch_headless.yml` when its files change and weekly | a temporary home and store inside a container; never the machine's own home |
-| go | `transport/`, `agent/sshserver/`, `client/android/engine/` and `third_party/tailscale/android/`, each test beside its file, and `transport/tests/`; `third_party/netbird/android/` | `go vet ./...` and `go test -race ./...` in each module, in the `go` job of `ci.yml`, every commit; NetBird's program's tests inside NetBird's tree, run by `build_core_netbird.py` | sockets on loopback and temporary directories alone; the Python side of every local channel faked by a test that speaks its lines |
+| go | `transport/`, `agent/sshserver/`, `client/android/engine/` and `third_party/tailscale/android/`, each test beside its file, and `transport/tests/`; `third_party/netbird/android/` | `go vet ./...` and `go test -race ./...` in each module, in the `go` job of `ci.yml`, every commit, which replays each fuzz target over its seeds and its `testdata/fuzz/` files; on a push that changes a parser, the `go` job also runs every fuzz target for 10 seconds; NetBird's program's tests inside NetBird's tree, run by `build_core_netbird.py` | sockets on loopback and temporary directories alone; the Python side of every local channel faked by a test that speaks its lines |
 | android | `client/android/app/src/test/` | `./gradlew test lint`, every commit | JUnit on the JVM; a fake socket, fake Keystore and fake VpnService; never an emulator or a device |
 | ios | `client/ios/NeutrinoTests/`, `client/ios/NeutrinoUITests/` | `swift-format lint --strict --recursive` and `xcodebuild test` on the iOS Simulator, in the `ios` job of `ci.yml` on GitHub's `macos-15` runner, every commit; the `ios_core` job builds the app for a device with the RustDesk core, checks the app defines `_nd_attach_frames`, and keeps the unsigned `.ipa` as the run's artifact `client_ios_device_test` for a test on an iPhone | XCTest; a fake socket, a fake Keychain, a fake SMB client and a fake RustDesk core; never a device |
 | integration | `packaging/integration/` | `run_on_box.sh` on the pipeline's VM pair; minutes | A whole machine: real installs, real systemd, real DHCP on a served wire, a real client VM |
@@ -579,6 +579,23 @@ health. A 0.5.2 agent and a 0.5.2 client dialling a 0.6.0 hub meet silence
 and then a reset, and a 0.6.0 agent installed over a 0.5.2 one reads
 `hub_key_missing` until it joins again.
 
+## Fuzz targets and property tests
+
+A Go parser of a peer's bytes has a fuzz target beside its test, a `func
+Fuzz...` in the mirrored test file, with hand-made seeds under the package's
+`testdata/fuzz/<target>/`. `packaging/ci/fuzz_all.py` runs every target, or
+one by `--target`, for a time budget. The parsers a target reads bytes
+through are listed beside the fuzz step of the `go` job, and a push that
+changes one of them, or a target's seeds, runs every target for 10 seconds
+([../security/review.md](../security/review.md), "Fuzz targets").
+
+The Python parsers that run as root have property tests written with
+Hypothesis, a dev dependency of the hub. The client job installs it beside
+pytest, and the agent's property tests skip where it is missing, as in the
+job on Python 3.9. Each property test sets `database=None`, and each
+block's `conftest.py` keeps Hypothesis's caches in the session's temporary
+folder, where the file guard lets a test write.
+
 ## What a change owes
 
 A new module, service type, route, CLI verb or Go file arrives with its
@@ -589,3 +606,9 @@ test until `PROTOCOL` moves or the change is shown additive
 ([protocol.md](../protocol.md), "Versioning"). A new `{code}` anywhere adds its
 word to the page's table, which the completeness assertion enforces. The pipeline gains a case only when
 the behavior needs a real machine to exist.
+
+A new parser of a peer's bytes arrives with its fuzz target and its line in
+the fuzz step's list, and a new check of a name with its property test
+([../security/review.md](../security/review.md), "Fuzz targets"). A new
+public host arrives with its entry in `packaging/ci/scan_hosts_allowed.json`
+([../security/privacy.md](../security/privacy.md), "The checks").

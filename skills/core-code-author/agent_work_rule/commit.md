@@ -80,6 +80,15 @@ side empty, which looked unfinished, so after considering several options I
 decided to add a resource monitor. While doing that I also noticed that ...
 ```
 
+## A security fix
+
+A fix of a weakness is a commit of its own. Its message names the advisory
+number and says nothing of the weakness: `Clients: mount shares through the
+client daemon (NSEC-2026-001).` The commit stays on a local branch until a
+tag starts the release that holds it, because the repository is public and
+the advisory is published with the release. Its changelog line has the
+prefix `security` ([release.md](release.md), "Changelog entries").
+
 ## What an agent may do
 
 Stage the files, write the message to a scratch file, run the checks below,
@@ -100,7 +109,16 @@ python3 packaging/ci/scan_secrets.py
 ```
 
 For frontend changes, `prettier --check` and `eslint --max-warnings 0` as well,
-and the test suites for whatever was touched.
+and the test suites for whatever was touched. A change to a parser of a
+peer's bytes runs that parser's fuzz target for three minutes first,
+`python3 packaging/ci/fuzz_all.py --target <name> --each-s 180`
+([../design/security/review.md](../design/security/review.md), "Fuzz
+targets").
+
+For a change outside pages, tests and translations, one reviewer has read
+the diff against the checklist of
+[../design/security/review.md](../design/security/review.md), and no finding
+at 7.0 or higher that the change introduces is open.
 
 The secret scan is not optional and its findings are not advisory. It reports
 credentials, public addresses, real hardware MACs, high-entropy strings and
