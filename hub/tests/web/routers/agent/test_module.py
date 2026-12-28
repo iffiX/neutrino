@@ -12,7 +12,11 @@ task with that task's lines is named on the row; on Windows and macOS the list a
 machine's memory while the container modules need more; a person's Podman,
 its details saying ``has_package_mark`` false, reads locked at the version
 it reports and refuses a version press ``version_locked``, while a mark or a
-report with no such field lists every version. The door: the per-device read carrying the module's own
+report with no such field lists every version. A person's conflicting copy
+reads on its row as text and refuses every press ``module_conflict`` until
+its removal, which names the module and puts a fresh conflict mark; an
+uninstall keeps the data paths it deletes beside its want and refuses an id
+the row does not report. The door: the per-device read carrying the module's own
 fields beside the shared ones, an import that writes what the machine
 reports only where the hub holds no configuration yet, a configuration
 checked on the agent as the module's ``validate`` verb before it is stored
@@ -906,10 +910,11 @@ def test_the_uninstall_line_says_whether_the_data_goes(api, monkeypatch):
         ]
     }
 
-    assert rows["hermes_webui"]["uninstall_data"]["is_deleted"] is True
+    assert rows["hermes_webui"]["uninstall_data"]["text"]["en"] == (
+        "The conversations, settings and workspace files stay in its volumes."
+    )
     assert rows["samba"]["uninstall_data"]["is_deleted"] is False
     assert rows["terminal"]["uninstall_data"] is None
-    assert "is_data_kept" not in rows["samba"]
 
 
 def test_the_method_reaches_the_row(api):
@@ -3218,3 +3223,221 @@ def test_a_supported_module_the_machine_lacks_keeps_its_card(api, monkeypatch):
 
     assert [row["name"] for row in rows] == ["fakedesk"]
     assert rows[0]["is_shown"] is False
+
+
+# --- a person's conflicting copy, and the data an uninstall deletes ---
+
+CONFLICT = {"name": "FakeDesk", "version": "0.3.14", "source": "script"}
+DATA_PATHS = [
+    {
+        "id": "data",
+        "kind": "data",
+        "path": "/var/lib/neutrino/agent/fakedesk_data",
+        "account": "",
+        "size_bytes": 4096,
+    },
+    {
+        "id": "account:ann",
+        "kind": "account_data",
+        "path": "/home/ann/.local/share/neutrino/agent/fakedesk",
+        "account": "ann",
+        "size_bytes": None,
+    },
+]
+
+
+def reporting(runtime, **row) -> None:
+    runtime.agent_sessions.online.add(DEVICE)
+    runtime.device_modules[DEVICE] = {"fakedesk": {"state": "running", **row}}
+
+
+def conflict_marks() -> dict:
+    return {
+        name: mark for name, mark in retry_marks().items() if name.endswith("/conflict")
+    }
+
+
+def test_a_row_carries_the_conflict_and_the_data_paths_as_text(api):
+    client, runtime = api
+    reporting(
+        runtime,
+        conflict={**CONFLICT, "version": 3, "extra": "x"},
+        data_paths=[
+            *DATA_PATHS,
+            {"kind": "data", "path": "/no/id"},
+            "loose",
+            {"id": "models", "kind": "data", "path": "/m", "size_bytes": -1},
+        ],
+    )
+
+    row = client.get(MODULE_PATH, params={"device_id": DEVICE}).json()["modules"][0]
+
+    assert row["conflict"] == {"name": "FakeDesk", "version": "3", "source": "script"}
+    assert row["data_paths"] == [
+        *DATA_PATHS,
+        {
+            "id": "models",
+            "kind": "data",
+            "path": "/m",
+            "account": "",
+            "size_bytes": None,
+        },
+    ]
+
+
+@pytest.mark.parametrize("held", [None, {}, {"version": "1"}, "FakeDesk"])
+def test_a_row_without_a_named_copy_reads_no_conflict(api, held):
+    client, runtime = api
+    reporting(runtime, conflict=held)
+
+    row = client.get(MODULE_PATH, params={"device_id": DEVICE}).json()["modules"][0]
+
+    assert row["conflict"] is None
+    assert row["data_paths"] == []
+
+
+@pytest.mark.parametrize(
+    "path, body",
+    [
+        ("install", {}),
+        ("start", {}),
+        ("stop", {}),
+        ("uninstall", {}),
+        ("version/set", {"version": ""}),
+        ("version/auto_update/set", {"is_auto_update": True}),
+    ],
+)
+def test_every_press_is_refused_while_a_conflict_stands(api, tmp_path, path, body):
+    client, runtime = api
+    reporting(runtime, conflict=CONFLICT)
+
+    refused = client.post(
+        f"{MODULE_PATH}/{path}",
+        json={"device_id": DEVICE, "module": "fakedesk", **body},
+    )
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"] == {
+        "code": "module_conflict",
+        "params": {"module": "fakedesk"},
+    }
+    assert modules_file(tmp_path) == {}
+    assert runtime.agent_sessions.pushes == []
+
+
+def test_the_removal_names_the_module_absent_and_puts_a_fresh_mark(api, tmp_path):
+    client, runtime = api
+    reporting(runtime, state="absent", conflict=CONFLICT)
+
+    answer = client.post(
+        f"{MODULE_PATH}/conflict/remove",
+        json={"device_id": DEVICE, "module": "fakedesk"},
+    )
+    first = conflict_marks()
+    client.post(
+        f"{MODULE_PATH}/conflict/remove",
+        json={"device_id": DEVICE, "module": "fakedesk"},
+    )
+    second = conflict_marks()
+
+    assert answer.status_code == 200, answer.text
+    assert answer.json()["modules"][0]["conflict"] == CONFLICT
+    assert modules_file(tmp_path) == {
+        "fakedesk": {"want": "absent", "is_settled": False, "version": ""}
+    }
+    assert set(first) == {"fakedesk/conflict"}
+    assert first != second
+    assert "fakedesk" not in retry_marks()
+    assert [push[0] for push in runtime.agent_sessions.pushes] == [DEVICE, DEVICE]
+
+
+def test_the_removal_keeps_the_want_the_module_has(api, tmp_path):
+    client, runtime = api
+    reporting(runtime, state="absent", conflict=CONFLICT)
+    runtime.desired_states.set_want(DEVICE, "fakedesk", "running", is_taken_over=True)
+
+    client.post(
+        f"{MODULE_PATH}/conflict/remove",
+        json={"device_id": DEVICE, "module": "fakedesk"},
+    )
+
+    assert modules_file(tmp_path) == {
+        "fakedesk": {"want": "running", "is_settled": False, "version": ""}
+    }
+
+
+def test_a_removal_with_no_conflict_reported_writes_nothing(api, tmp_path):
+    client, runtime = api
+    reporting(runtime)
+
+    answer = client.post(
+        f"{MODULE_PATH}/conflict/remove",
+        json={"device_id": DEVICE, "module": "fakedesk"},
+    )
+
+    assert answer.status_code == 200
+    assert modules_file(tmp_path) == {}
+    assert conflict_marks() == {}
+    assert runtime.agent_sessions.pushes == []
+
+
+def test_a_removal_on_an_offline_machine_is_refused(api, tmp_path):
+    client, runtime = api
+    runtime.device_modules[DEVICE] = {"fakedesk": {"conflict": CONFLICT}}
+
+    refused = client.post(
+        f"{MODULE_PATH}/conflict/remove",
+        json={"device_id": DEVICE, "module": "fakedesk"},
+    )
+
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "agent_offline"
+    assert conflict_marks() == {}
+
+
+def test_an_uninstall_keeps_the_ids_it_deletes_beside_its_want(api, tmp_path):
+    client, runtime = api
+    reporting(runtime, data_paths=DATA_PATHS)
+
+    answer = client.post(
+        f"{MODULE_PATH}/uninstall",
+        json={"device_id": DEVICE, "module": "fakedesk", "delete": ["data"]},
+    )
+    desired, _ = runtime.desired_states.compose(DEVICE, LINUX)
+
+    assert answer.status_code == 200, answer.text
+    assert modules_file(tmp_path)["fakedesk"]["delete"] == ["data"]
+    assert desired["modules"]["fakedesk"]["delete"] == ["data"]
+
+
+def test_an_uninstall_naming_no_ids_keeps_every_path(api, tmp_path):
+    client, runtime = api
+    reporting(runtime, data_paths=DATA_PATHS)
+    client.post(
+        f"{MODULE_PATH}/uninstall",
+        json={"device_id": DEVICE, "module": "fakedesk", "delete": ["data"]},
+    )
+
+    client.post(
+        f"{MODULE_PATH}/uninstall", json={"device_id": DEVICE, "module": "fakedesk"}
+    )
+
+    assert "delete" not in modules_file(tmp_path)["fakedesk"]
+
+
+def test_an_uninstall_naming_an_id_the_row_lacks_is_refused(api, tmp_path):
+    client, runtime = api
+    reporting(runtime, data_paths=DATA_PATHS)
+
+    refused = client.post(
+        f"{MODULE_PATH}/uninstall",
+        json={"device_id": DEVICE, "module": "fakedesk", "delete": ["data", "/etc"]},
+    )
+
+    assert refused.status_code == 400
+    assert refused.json()["detail"] == {
+        "code": "module_data_unknown",
+        "params": {"id": "/etc"},
+    }
+    assert modules_file(tmp_path) == {}
+    assert runtime.agent_sessions.pushes == []

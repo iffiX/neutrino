@@ -144,7 +144,33 @@ class FakeEngine:
         # each component removed, in order.
         self.removable: dict = {}
         self.removed: list = []
+        # Module name to the person's copy beside it, the marks each module
+        # acted on, and each removal, in order.
+        self.conflicts: dict = {}
+        self.conflict_marks: dict = {}
+        self.conflict_removals: list = []
         self.lock = threading.Lock()
+
+    def conflict_of(self, name, entry):
+        return dict(self.conflicts.get(name) or {})
+
+    def is_conflict_mark_new(self, name, mark):
+        return bool(mark) and self.conflict_marks.get(name) != mark
+
+    def conflict_steps(self, name, entry):
+        mark = entry.get("conflict_mark", "")
+        return [
+            ModuleStep(
+                name="remove_conflict",
+                run=functools.partial(self._remove_conflict, name, mark),
+                error_code="conflict_remove_failed",
+            )
+        ]
+
+    def _remove_conflict(self, name, mark, context):
+        self.conflict_removals.append(name)
+        self.conflicts.pop(name, None)
+        self.conflict_marks[name] = mark
 
     def take_state(self, modules, source_sets=None):
         self.states.append(modules)
@@ -1244,6 +1270,63 @@ def test_a_retry_mark_on_one_module_never_runs_another_failed_module_again(
 
     assert runners["gitea"].applied == [{"n": "gitea"}]
     assert runners["samba"].applied == []
+
+
+def conflicting(document: dict, name: str, mark: str = "") -> dict:
+    """The same state, with the hub's conflict mark on one module's entry when given."""
+    if mark:
+        document["modules"][name]["conflict_mark"] = mark
+    return document
+
+
+def test_a_module_beside_a_person_s_copy_plans_nothing_without_a_press(tmp_path):
+    runners = {"ollama": FakeRunner()}
+    held, engine = applier(runners, tmp_path=tmp_path)
+    engine.installed.discard("ollama")
+    engine.conflicts["ollama"] = {
+        "name": "Ollama",
+        "version": "0.3.14",
+        "source": "script",
+    }
+
+    run(held, state(ollama="running"))
+
+    assert engine.installs == []
+    assert engine.conflict_removals == []
+    assert runners["ollama"].applied == []
+
+
+def test_the_press_removes_the_copy_first_then_the_want_is_made_true(tmp_path):
+    runners = {"ollama": FakeRunner()}
+    held, engine = applier(runners, tmp_path=tmp_path)
+    engine.installed.discard("ollama")
+    engine.conflicts["ollama"] = {
+        "name": "Ollama",
+        "version": "0.3.14",
+        "source": "script",
+    }
+    run(held, state(ollama="running"))
+
+    run(held, conflicting(state("h2", ollama="running"), "ollama", "m1"))
+
+    assert engine.conflict_removals == ["ollama"]
+    assert [name for name, _ in engine.installs] == ["ollama"]
+    assert runners["ollama"].applied == [{"n": "ollama"}]
+
+
+def test_a_copy_installed_again_after_a_press_waits_for_a_new_press(tmp_path):
+    runners = {"ollama": FakeRunner()}
+    held, engine = applier(runners, tmp_path=tmp_path)
+    engine.conflicts["ollama"] = {"name": "Ollama", "version": "", "source": "app"}
+    run(held, conflicting(state(ollama="running"), "ollama", "m1"))
+    engine.conflicts["ollama"] = {"name": "Ollama", "version": "", "source": "app"}
+    runners["ollama"].applied.clear()
+
+    changed = conflicting(state("h2", ollama="stopped"), "ollama", "m1")
+    run(held, changed)
+
+    assert engine.conflict_removals == ["ollama"]
+    assert runners["ollama"].applied == []
 
 
 def test_a_new_seat_password_runs_the_remote_desktop_module_again(tmp_path):

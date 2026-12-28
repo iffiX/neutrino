@@ -275,15 +275,20 @@ module's record keeps. No report carries a model.
 
 **Uninstall** takes the unit, the LaunchDaemon or the task, the module's
 directory, the forwarder's record, the `comfyui` entry of each tool and the
-default account's workspace. It keeps `data/`, with the models, the inputs,
-the outputs, the custom nodes and `user/`, and removes `venv/`,
-`uv_cache/`, `tmp/` and `pycache/`, and on Windows `step.log`, the file
-uv's output went to; `comfyui.log` stays with `data/`. The manifest's
-`uninstall_data` names `is_deleted: false`.
+default account's workspace, and removes `venv/`, `uv_cache/`, `tmp/` and
+`pycache/`, and on Windows `step.log`, the file uv's output went to. The
+row's `data_paths` are the data directory `comfyui_data` (`data`), with the
+inputs, the custom nodes, `user/` and `comfyui.log`, its `data/models`
+(`models`) and `data/output` (`output`) apart, and the account
+`neutrino_comfyui` (`service_account:neutrino_comfyui`) on every system; the
+Uninstall dialog deletes the checked ones
+([../module_install.md](../module_install.md), "What an uninstall removes").
+The manifest's `uninstall_data`, the line of a first install's Cancel,
+names `is_deleted: false`.
 
 | Rule | Reason |
 | --- | --- |
-| The account `neutrino_comfyui` stays on Linux and macOS, as Ollama's does ([ollama.md](ollama.md)). On Windows the uninstall removes it, its password file and its profile ([../module_template.md](../module_template.md), "A service's own account on Windows"), and the next install's `account` step gives `data\` to the new account. | On Linux and macOS it owns `data/`, and the next install runs as it again. On Windows the account holds a password the agent keeps, and the data directory's access list is set on its handle, so a new account takes the data over with no handover by owner. |
+| The account `neutrino_comfyui` goes only when it is checked, as Ollama's does ([ollama.md](ollama.md)); on Windows it takes its password file and its profile with it ([../module_template.md](../module_template.md), "A service's own account on Windows"), and the next install's `account` step gives `data\` to the new account. | A kept account owns the kept data, and the next install runs as it again. On Windows the data directory's access list is set on its handle, so a new account takes the data over with no handover by owner. |
 | The venv and the caches go at the uninstall. | They are the module's software, several gigabytes of it, and the next install makes them again from its lock. |
 | An `account` step that finds the data directory owned by another uid gives it to the account by open descriptor, following no link, as Ollama's does. | An account removed by hand and made again has another uid. |
 

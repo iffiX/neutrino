@@ -1,17 +1,18 @@
 """Fixed values of the Remote desktop module: the agent's copy of RustDesk,
-where it is registered under RustDesk's own names, what is kept aside, and
-the two user-tier products it detects."""
+where it is registered under RustDesk's own names, where a person's copy is
+found, and the two user-tier products it detects."""
 
 REMOTE_DESKTOP_NAME = "remote_desktop"
 REMOTE_DESKTOP_RUNNER = "remote_desktop"
 
-# Under the state root: what the module registered, and what it found
-# registered under RustDesk's names and moved aside.
+# Under the state root: what the module registered, and the settings files a
+# share found and wrote over, kept until the switch is off.
 REMOTE_DESKTOP_DIR_NAME = "remote_desktop"
 REMOTE_DESKTOP_REGISTERED_NAME = "registered.json"
 REMOTE_DESKTOP_KEPT_DIR_NAME = "kept"
-REMOTE_DESKTOP_KEPT_SERVICE_NAME = "service.json"
 REMOTE_DESKTOP_KEPT_SETTINGS_DIR_NAME = "settings"
+# The name a person's copy is reported by.
+REMOTE_DESKTOP_TITLE = "RustDesk"
 # The lock every process takes before it changes RustDesk's registration.
 REMOTE_DESKTOP_LOCK_NAME = ".lock"
 
@@ -90,6 +91,12 @@ REMOTE_DESKTOP_LINUX_SEAT_SETTINGS = ".config/rustdesk"
 # and the one path RustDesk's root service loads it from.
 REMOTE_DESKTOP_LINUX_DRM_LIBRARY = "/usr/lib/neutrino/agent/rustdesk/lib/libdrmtap.so.0"
 REMOTE_DESKTOP_LINUX_DRM_LINK = "/usr/lib/rustdesk/libdrmtap.so.0"
+# Where a packaged RustDesk's program stands.
+REMOTE_DESKTOP_LINUX_PERSON_PROGRAMS = (
+    "/usr/bin/rustdesk",
+    "/usr/lib/rustdesk/rustdesk",
+    "/usr/share/rustdesk/rustdesk",
+)
 REMOTE_DESKTOP_LINUX_UNIT_TEXT = """# Written by the Neutrino agent while this machine's desktop is shared.
 [Unit]
 Description=RustDesk, the Neutrino agent's copy
@@ -129,6 +136,8 @@ REMOTE_DESKTOP_DARWIN_ROOT_SETTINGS = (
 REMOTE_DESKTOP_DARWIN_SEAT_SETTINGS = "Library/Preferences/com.carriez.RustDesk"
 # What a RustDesk program's path holds on a Mac, whoever's bundle it is.
 REMOTE_DESKTOP_DARWIN_PROGRAM_MARK = ".app/Contents/MacOS/"
+# Where a person's copy of the publisher's app stands.
+REMOTE_DESKTOP_DARWIN_PERSON_APP = "/Applications/RustDesk.app"
 
 # Windows: the agent's copy under its own program folder, the service
 # under RustDesk's own name, and LocalService's settings.
@@ -146,6 +155,16 @@ REMOTE_DESKTOP_WINDOWS_SETTINGS_PARTS = (
     "config",
 )
 REMOTE_DESKTOP_WINDOWS_PROGRAM_NAME = "rustdesk.exe"
+# A person's copy of the publisher's app: its folder under Program Files, what
+# its own uninstaller runs with no window with, how long the uninstall is
+# waited for, and the shortcuts its install leaves for everyone.
+REMOTE_DESKTOP_WINDOWS_PERSON_DIR_NAME = "RustDesk"
+REMOTE_DESKTOP_WINDOWS_UNINSTALL_ARGUMENTS = ("--uninstall",)
+REMOTE_DESKTOP_WINDOWS_UNINSTALL_WAIT_S = 120
+REMOTE_DESKTOP_WINDOWS_PERSON_SHORTCUTS = (
+    ("ProgramData", "Microsoft", "Windows", "Start Menu", "Programs", "RustDesk"),
+    ("PUBLIC", "Desktop", "RustDesk.lnk"),
+)
 # What sc.exe exits with for a service that does not exist.
 REMOTE_DESKTOP_WINDOWS_NO_SERVICE = 1060
 # A service's start type and state as the service control manager numbers

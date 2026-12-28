@@ -1,19 +1,16 @@
-"""The Ollama runner: install from bytes, a person's own copy, apply, details.
+"""The Ollama runner: install from bytes, a person's conflicting copy, apply, details, data.
 
-What these pin: the runner's own check finds the module's program, a
-person's unit on Linux and a person's app answering on its port on Windows
-and macOS; an install beside a person's unit keeps its ``verify`` alone, and
-one beside the publisher's app on Windows and macOS is planned whole, and
-that app no presence of Ollama; the Linux ``tar_zst`` lands under
-``ollama/`` through the system's ``zstd``; the server's account is a step of
-its own before ``configure`` taking ``system_accounts``, none on Windows and
-none on a person's unit; a configure that runs the server waits until
-``/api/version`` answers and fails ``apply_failed`` when it never does; a
-person's unit is kept as found at the first start, started and stopped, and
-given back at the uninstall with nothing of it removed; the details name the
-port, the version and whose copy it is. The settings are checked, and the
-variables they give reach the module's own service and a person's unit,
-whose drop-in an uninstall removes before it gives the unit back.
+What these pin: the runner's own check finds the module's program alone,
+whatever a person installed; the Linux ``tar_zst`` lands under ``ollama/``
+through the system's ``zstd``; the server's account is a step of its own
+before ``configure`` taking ``system_accounts``, none on Windows; a
+configure that runs the server waits until ``/api/version`` answers and fails
+``apply_failed`` when it never does; a person's copy is the row's
+``conflict`` with its source and version, the person's server answering
+names the version where nothing else does, and its removal goes through
+the applier and fails ``conflict_remove_failed`` while the copy stands; the
+details name the port and the version; the data paths are the data
+directory and its models apart, and the account on every system.
 """
 
 import io
@@ -29,6 +26,7 @@ from neutrino_agent.modules.ollama.runner import (
     OllamaModuleRunner,
     version_in,
 )
+from neutrino_agent.modules.shared import data_paths as data_paths_module
 from neutrino_agent.modules.shared import unpacked_tree
 from neutrino_agent.modules.shared.base import ModuleStep
 from neutrino_agent.platforms.base import AgentPlatform
@@ -57,48 +55,29 @@ class FakeApplier:
         self.program_path = os.path.join(str(root), "ollama", "ollama", "bin", "ollama")
         self.data_dir = os.path.join(str(root), "ollama_data")
         self.account = account
-        self.unit = ""
-        self.app = ""
-        self.unit_state = {"is_enabled": False, "is_active": False}
+        self.copy: dict = {}
+        self.is_copy_left = False
+        self.has_own_account = True
         self.calls: list = []
         self.is_running = False
 
-    def person_unit_path(self):
-        return self.unit
+    def person_copy(self):
+        return dict(self.copy)
 
-    def person_unit_name(self):
-        return "ollama.service"
+    def copy_source(self, copy):
+        return copy.get("source", "script")
 
-    def person_unit_state(self):
-        return dict(self.unit_state)
+    def remove_person_copy(self, copy, *, log=print):
+        self.calls.append(("remove_person_copy", dict(copy)))
+        if not self.is_copy_left:
+            self.copy = {}
 
-    def apply_person(self, *, environment=None, is_started=True):
-        self.calls.append(("apply_person", dict(environment or {}), is_started))
-        if is_started:
-            self.unit_state = {"is_enabled": True, "is_active": True}
-        return "started" if is_started else "written"
+    def has_account(self):
+        return self.has_own_account
 
-    def remove_person_settings(self):
-        self.calls.append("remove_person_settings")
-        return True
-
-    def stop_person(self):
-        self.calls.append("stop_person")
-        self.unit_state = {"is_enabled": False, "is_active": False}
-
-    def restore_person(self, found):
-        self.calls.append(("restore_person", dict(found)))
-
-    def take_over_apps(self):
-        self.calls.append("take_over_apps")
-        return []
-
-    def stop_apps(self):
-        self.calls.append("stop_apps")
-        return []
-
-    def watch_login_jobs(self):
-        self.calls.append("watch_login_jobs")
+    def remove_account(self):
+        self.calls.append("remove_account")
+        self.has_own_account = False
 
     def ensure_account(self, *, log=None):
         self.calls.append("ensure_account")
@@ -155,70 +134,149 @@ def _step(name):
     return ModuleStep(name=name, run=lambda context: None)
 
 
-def test_the_own_check_finds_the_program_and_a_unit_and_no_app(tmp_path):
+def test_the_own_check_finds_the_module_s_program_alone(tmp_path):
     applier = FakeApplier(tmp_path)
-    answers = {"version": None}
-    runner = _runner(tmp_path, applier, answers=answers)
-    assert runner.verify({}) is False
-    applier.unit = "/etc/systemd/system/ollama.service"
-    assert runner.verify({}) is True
-    applier.unit = ""
-    _place_program(applier)
-    assert runner.verify({}) is True
-
-    app = FakeApplier(tmp_path / "mac", account="neutrino_ollama")
-    runner = _runner(tmp_path / "mac", app, os_name="darwin", answers=answers)
-    answers["version"] = "0.40.16"
-    assert runner.verify({}) is False
-    assert runner.details({})["found"] == ""
-
-
-def test_an_install_beside_a_person_s_unit_keeps_its_verify_alone(tmp_path):
-    applier = FakeApplier(tmp_path)
-    applier.unit = "/etc/systemd/system/ollama.service"
     runner = _runner(tmp_path, applier)
-    steps = [_step("packages"), _step("artifact"), _step("verify")]
-    assert [step.name for step in runner.install_steps({}, steps)] == ["verify"]
-
-
-def test_an_install_beside_the_publisher_s_app_is_planned_whole(tmp_path):
-    applier = FakeApplier(tmp_path, account="")
-    runner = _runner(tmp_path, applier, os_name="windows")
-    steps = [_step("artifact"), _step("verify")]
-    assert runner.install_steps({}, steps) == steps
-
-
-def test_a_configure_takes_the_app_over_before_the_server_starts(tmp_path):
-    applier = FakeApplier(tmp_path, account="")
-    runner = _runner(tmp_path, applier, os_name="windows", answers={"version": "1"})
-    runner.apply({})
-    assert applier.calls == [
-        "take_over_apps",
-        "stop_apps",
-        "watch_login_jobs",
-        ("apply", True),
-    ]
-    runner.apply_stopped({})
-    assert applier.calls[-4:] == [
-        "take_over_apps",
-        "stop_apps",
-        "watch_login_jobs",
-        ("apply", False),
-    ]
-
-
-def test_each_report_takes_the_app_over_then_ends_it_while_the_program_is_installed(
-    tmp_path,
-):
-    """The first report after the install records whether the app ran before
-    anything ends it."""
-    applier = FakeApplier(tmp_path, account="")
-    runner = _runner(tmp_path, applier, os_name="windows")
-    runner.details({})
-    assert applier.calls == []
+    applier.copy = {"program": "/usr/local/bin/ollama", "version": "0.3.14"}
+    assert runner.verify({}) is False
     _place_program(applier)
-    runner.details({})
-    assert applier.calls == ["take_over_apps", "stop_apps", "watch_login_jobs"]
+    assert runner.verify({}) is True
+
+
+@pytest.mark.parametrize(
+    "copy, answer, conflict",
+    [
+        ({}, None, {}),
+        (
+            {"package": "ollama", "version": "0.5.7", "source": "package"},
+            "0.9.0",
+            {"name": "Ollama", "version": "0.5.7", "source": "package"},
+        ),
+        (
+            {"version": "", "source": "script"},
+            "0.3.14",
+            {"name": "Ollama", "version": "0.3.14", "source": "script"},
+        ),
+        (
+            {"version": "0.6.1", "source": "app"},
+            None,
+            {"name": "Ollama", "version": "0.6.1", "source": "app"},
+        ),
+    ],
+)
+def test_a_person_s_copy_is_the_row_s_conflict(tmp_path, copy, answer, conflict):
+    applier = FakeApplier(tmp_path)
+    applier.copy = dict(copy)
+    runner = _runner(tmp_path, applier, answers={"version": answer})
+
+    assert runner.conflict() == conflict
+
+
+def test_the_conflict_is_removed_through_the_applier(tmp_path):
+    applier = FakeApplier(tmp_path)
+    applier.copy = {"version": "0.3.14", "source": "script"}
+    runner = _runner(tmp_path, applier)
+
+    runner.remove_conflict()
+
+    assert applier.calls == [
+        ("remove_person_copy", {"version": "0.3.14", "source": "script"})
+    ]
+    assert runner.conflict() == {}
+
+
+def test_a_copy_that_stands_after_its_removal_fails_the_step(tmp_path):
+    applier = FakeApplier(tmp_path)
+    applier.copy = {"version": "0.3.14", "source": "script"}
+    applier.is_copy_left = True
+    runner = _runner(tmp_path, applier)
+
+    with pytest.raises(ModuleApplyError) as failed:
+        runner.remove_conflict()
+
+    assert failed.value.code == "conflict_remove_failed"
+    assert failed.value.params == {"detail": "the copy is still there"}
+
+
+class FakeAccounts:
+    """The account database, holding the module's account alone."""
+
+    def __init__(self, home):
+        self.home = home
+        self.deleted: list = []
+
+    def getpwnam(self, name):
+        if name != "neutrino_ollama" or "neutrino_ollama" in self.deleted:
+            raise KeyError(name)
+        return type("Entry", (), {"pw_dir": self.home})()
+
+    def getpwall(self):
+        return []
+
+
+@pytest.fixture
+def accounts(tmp_path, monkeypatch):
+    held = FakeAccounts(str(tmp_path / "ollama_data"))
+    monkeypatch.setattr(data_paths_module, "pwd", held)
+
+    def delete(os_name, account, run=None):
+        held.deleted.append(account)
+
+    monkeypatch.setattr(data_paths_module, "delete_service_account", delete)
+    return held
+
+
+def test_the_data_paths_are_the_directory_its_models_and_the_account(
+    tmp_path, accounts
+):
+    applier = FakeApplier(tmp_path)
+    runner = _runner(tmp_path, applier)
+    os.makedirs(os.path.join(applier.data_dir, "models", "blobs"))
+
+    paths = runner.data_paths()
+
+    assert [(path["id"], path["kind"]) for path in paths] == [
+        ("data", "data"),
+        ("models", "data"),
+        ("service_account:neutrino_ollama", "service_account"),
+    ]
+    assert paths[1]["path"] == os.path.join(applier.data_dir, "models")
+    assert (paths[2]["account"], paths[2]["path"]) == (
+        "neutrino_ollama",
+        applier.data_dir,
+    )
+
+
+def test_the_windows_account_is_a_data_path_while_it_stands(tmp_path):
+    applier = FakeApplier(tmp_path)
+    runner = _runner(tmp_path, applier, os_name="windows")
+
+    assert runner.service_accounts() == [("neutrino_ollama", "")]
+    runner.remove_service_account("neutrino_ollama")
+    assert applier.calls == ["remove_account"]
+    assert runner.service_accounts() == []
+
+
+def test_the_data_directory_s_entry_keeps_the_models_left_unchecked(tmp_path, accounts):
+    applier = FakeApplier(tmp_path)
+    runner = _runner(tmp_path, applier)
+    models = os.path.join(applier.data_dir, "models", "blobs")
+    os.makedirs(models)
+    with open(os.path.join(models, "sha256-1"), "w") as stream:
+        stream.write("model")
+    with open(os.path.join(applier.data_dir, "ollama.log"), "w") as stream:
+        stream.write("log")
+    held = {path["id"]: path for path in runner.data_paths()}
+
+    runner.remove_data([held["data"], held["service_account:neutrino_ollama"]])
+
+    assert os.path.isfile(os.path.join(models, "sha256-1"))
+    assert not os.path.exists(os.path.join(applier.data_dir, "ollama.log"))
+    assert accounts.deleted == ["neutrino_ollama"]
+
+    runner.remove_data([held["models"]])
+
+    assert not os.path.exists(os.path.join(applier.data_dir, "models"))
 
 
 def test_the_linux_archive_lands_under_ollama_through_zstd(tmp_path, monkeypatch):
@@ -280,12 +338,7 @@ def test_a_stopped_configure_writes_the_service_and_starts_nothing(tmp_path):
     runner = _runner(tmp_path, applier)
     steps = runner.configure_steps({}, "stopped", [_step("configure"), _step("stop")])
     steps[1].run(None)
-    assert applier.calls == [
-        "take_over_apps",
-        "stop_apps",
-        "watch_login_jobs",
-        ("apply", False),
-    ]
+    assert applier.calls == [("apply", False)]
 
 
 def test_a_configure_waits_for_the_server_and_fails_when_it_never_answers(
@@ -311,65 +364,10 @@ def test_a_configure_waits_for_the_server_and_fails_when_it_never_answers(
     assert applier.calls[-1] == ("apply", True)
 
 
-def test_a_person_s_unit_is_kept_started_stopped_and_given_back(tmp_path):
-    applier = FakeApplier(tmp_path)
-    applier.unit = "/etc/systemd/system/ollama.service"
-    applier.unit_state = {"is_enabled": True, "is_active": False}
-    answers = {"version": "0.40.16"}
-    runner = _runner(tmp_path, applier, answers=answers)
-    assert runner.is_software_kept() is True
-    steps = runner.configure_steps({}, "running", [_step("configure"), _step("start")])
-    assert [step.name for step in steps] == ["configure", "start"]
-
-    runner.apply_stopped({})
-    assert applier.calls == [
-        (
-            "apply_person",
-            {"OLLAMA_KEEP_ALIVE": "30m", "OLLAMA_CONTEXT_LENGTH": "65536"},
-            False,
-        ),
-    ]
-    assert runner._found_unit() == {}
-    applier.calls.clear()
-    runner.apply({"keep_alive": "5m", "context_length": 16384})
-    assert applier.calls == [
-        (
-            "apply_person",
-            {"OLLAMA_KEEP_ALIVE": "5m", "OLLAMA_CONTEXT_LENGTH": "16384"},
-            True,
-        )
-    ]
-    assert runner._found_unit() == {"is_enabled": True, "is_active": False}
-    assert runner.is_active() is True
-    assert runner.journal_units() == ["ollama.service"]
-
-    runner.stop()
-    assert applier.calls[-1] == "stop_person"
-    assert runner._found_unit() == {"is_enabled": True, "is_active": False}
-
-    runner.uninstall({})
-    assert applier.calls[-2:] == [
-        "remove_person_settings",
-        ("restore_person", {"is_enabled": True, "is_active": False}),
-    ]
-    assert "uninstall" not in applier.calls
-    assert runner._found_unit() == {}
-
-
-def test_a_stop_of_a_person_s_unit_that_does_not_run_leaves_it(tmp_path):
-    applier = FakeApplier(tmp_path)
-    applier.unit = "/etc/systemd/system/ollama.service"
-    runner = _runner(tmp_path, applier)
-    runner.stop()
-    assert applier.calls == []
-    assert runner._found_unit() == {}
-
-
 def test_the_module_s_own_uninstall_goes_through_its_applier(tmp_path):
     applier = FakeApplier(tmp_path)
     _place_program(applier)
     runner = _runner(tmp_path, applier)
-    assert runner.is_software_kept() is False
     runner.uninstall({})
     assert applier.calls == ["uninstall"]
 
@@ -394,8 +392,6 @@ def test_the_details_name_the_port_the_version_and_whose_copy(tmp_path, monkeypa
         "is_running": False,
         "port": 11434,
         "version": "0.40.16",
-        "found": "",
-        "has_package_mark": True,
     }
     assert seen["env"]["OLLAMA_MODELS"] == os.path.join(
         str(tmp_path), "ollama_data", "models"
@@ -505,11 +501,3 @@ def test_a_mac_s_service_takes_no_gpu_variable(tmp_path):
         "OLLAMA_KEEP_ALIVE": "1h",
         "OLLAMA_CONTEXT_LENGTH": "65536",
     }
-
-
-def test_an_uninstall_with_nothing_kept_still_removes_the_drop_in(tmp_path):
-    applier = FakeApplier(tmp_path)
-    applier.unit = "/etc/systemd/system/ollama.service"
-    runner = _runner(tmp_path, applier)
-    runner.uninstall({})
-    assert applier.calls == ["remove_person_settings"]

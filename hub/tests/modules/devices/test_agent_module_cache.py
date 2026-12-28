@@ -97,7 +97,7 @@ def hub_entry(version: str, artifacts: list, **extra) -> dict:
                 "releases": [],
                 "artifacts": artifacts,
                 "verify": "true",
-                "uninstall": {"post_uninstall": [], "is_data_kept": True},
+                "uninstall": {"post_uninstall": []},
             },
         },
     }

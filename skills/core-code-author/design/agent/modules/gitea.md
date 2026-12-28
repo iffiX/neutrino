@@ -144,12 +144,17 @@ holds the values Gitea runs with.
 | --- | --- |
 | A render of `app.ini` keeps each of the four that the installed file holds with a value, and takes the state's value only for one the file holds none of, as at a first install. The agent reads the file as it reads its port: root on Linux, the account on macOS, SYSTEM on Windows. | Gitea encrypts each account's two-factor secret and each mirror's credentials with `SECRET_KEY`, and under another key it cannot read them. A machine that joins again after **Forget** gets a new row, on the same hub or another, and the hub generates new values for it ([../../agent.md](../../agent.md), "Leaving a hub, and joining again"). |
 | The agent keeps the values; the hub does not adopt them from the machine, and no report carries them. | Adopting them would put Gitea's keys in a report, which the hub holds in memory and hands to the panel's routes; kept on the machine, they never leave it. The hub uses the four for nothing but the state, so the copy it holds and the machine's may differ. |
-| An uninstall removes `app.ini` with the secrets in it. | The uninstall removes what the module added and keeps the data ("Uninstall takes what the module added"); an install after it on the same row gets the row's values again. |
+| An uninstall removes `app.ini` with the secrets in it. | The uninstall removes what the module added, and the data only where the person checks it ("Uninstall takes what the module added"); an install after it on the same row gets the row's values again. |
 
-**Uninstall takes what the module added and keeps the data**: the unit,
-the LaunchDaemon or the service, the binary, MinGit on Windows and `app.ini`
-go; the data directory stays, so an install afterwards serves the same
-repositories and accounts. On macOS the account `neutrino_gitea` goes too,
+**Uninstall takes what the module added, and the data the person checks**:
+the unit, the LaunchDaemon or the service, the binary, MinGit on Windows and
+`app.ini` go. On Windows and macOS the row's `data_paths` are the data
+directory `gitea_data` (`data`), with Gitea's database, accounts and log,
+and its `data/gitea_repositories` (`repositories`) apart, and the Uninstall
+dialog deletes the checked ones ([../module_install.md](../module_install.md),
+"What an uninstall removes"); what stays, an install afterwards serves
+again. On Linux the data lives in `/var/lib/gitea`, whose name is not
+Neutrino's, and the row reports no data path: it stays whole. On macOS the account `neutrino_gitea` goes too,
 deleted with `dscl . -delete` after the job, which leaves its home, the
 data directory, in place; the next install makes the account again and its
 `account` step hands the data to it. macOS 15 refuses that deletion with

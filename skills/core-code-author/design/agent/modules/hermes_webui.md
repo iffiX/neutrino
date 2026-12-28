@@ -77,7 +77,7 @@ command line ([containers.md](containers.md), "Linux").
 | A version change comes with a hub release whose manifest names a new tested pair, and reaches each machine at its next apply. The agent stops both containers, removes `agent` and `app` and makes them again, and keeps `home` and `workspace`. | Podman copies an image's files into a new volume alone, so a kept `agent` holds the old agent, and `app` holds a virtual environment built against it. |
 | The module reads `running` while both containers run and the webui's `/health` returns 200 at its published port. | Neither image declares a health check. `/health` returns 200 with no login, and only after the webui's first start has ended. |
 | The module's journal is the two containers' journals, the agent container's first. | Each container's journal is read as Containers reads any container's journal. |
-| An uninstall removes both containers, the network and all four volumes, `home` and `workspace` among them. | A container module is removed whole, and its data is in its volumes ([module_install.md](../module_install.md), "From container images"). |
+| An uninstall removes both containers and the network; the four volumes, `home` and `workspace` among them, are its `data_paths` and go where the Uninstall dialog checks them. | The software goes whole, and its data is in its volumes ([../module_install.md](../module_install.md), "From container images"). |
 
 The agent container starts first, and the webui starts after it. The agent
 writes the gateway keys while the webui's first start runs, and the module's

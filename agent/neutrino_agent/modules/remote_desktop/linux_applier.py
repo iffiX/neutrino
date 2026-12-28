@@ -4,13 +4,14 @@ With the switch on the agent writes ``/etc/systemd/system/rustdesk.service``
 running its copy, which overrides a packaged unit of that name, and enables
 and starts it, and links ``/usr/lib/rustdesk/libdrmtap.so.0``, where
 RustDesk's service loads its display library from, to its copy's when nothing
-is there. A unit file of that name in ``/etc`` that is not the
-agent's is moved to ``kept/``; whether the packaged unit was enabled and
-running is kept in ``kept/service.json``. The host is stopped with
+is there. A RustDesk the person installed from a package is a conflict,
+which the module reports and the person's press removes through the
+package manager; nothing of it is kept aside or given back. The host is
+stopped with
 ``systemctl kill``, never ``systemctl stop`` of upstream's own unit, whose
 ``ExecStop`` is ``pkill -f "rustdesk --"`` and would end a person's viewers
 too. With the switch off the agent's unit is disabled, stopped and deleted,
-its link removed, and what was kept is put back as it was.
+and its link removed.
 
 Not pure: drives systemd and ends processes.
 """
@@ -23,14 +24,13 @@ import contextlib
 import os
 import posixpath
 import re
-import shutil
 import signal
 import time
 
 from neutrino_agent.modules.remote_desktop.constants import (
-    REMOTE_DESKTOP_KEPT_SERVICE_NAME,
     REMOTE_DESKTOP_LINUX_DRM_LIBRARY,
     REMOTE_DESKTOP_LINUX_DRM_LINK,
+    REMOTE_DESKTOP_LINUX_PERSON_PROGRAMS,
     REMOTE_DESKTOP_LINUX_PROGRAM,
     REMOTE_DESKTOP_LINUX_ROOT_SETTINGS,
     REMOTE_DESKTOP_LINUX_SEAT_SETTINGS,
@@ -41,7 +41,7 @@ from neutrino_agent.modules.remote_desktop.constants import (
     REMOTE_DESKTOP_STOP_TIMEOUT_S,
     REMOTE_DESKTOP_VIEWER_FLAGS,
 )
-from neutrino_agent.modules.remote_desktop.records import read_json, write_json
+from neutrino_agent.modules.shared.conflict import CONFLICT_SOURCE_PACKAGE, package_of
 from neutrino_agent.modules.shared.subprocess_run import run as run_command
 
 # The line that marks the unit file as the agent's own.
@@ -63,7 +63,7 @@ def is_viewer(arguments: list) -> bool:
 
 
 class RemoteDesktopLinuxApplier:
-    """Takes RustDesk over on Linux and gives it back."""
+    """Registers the agent's RustDesk on Linux, and finds a person's packaged copy."""
 
     def __init__(
         self,
@@ -77,6 +77,8 @@ class RemoteDesktopLinuxApplier:
         proc_dir: str = PROC_DIR,
         kill=os.kill,
         sleep=time.sleep,
+        person_programs: tuple = REMOTE_DESKTOP_LINUX_PERSON_PROGRAMS,
+        package_reader=package_of,
     ):
         """
         Args:
@@ -90,6 +92,10 @@ class RemoteDesktopLinuxApplier:
             proc_dir: The process table.
             kill: Sends a signal to a pid.
             sleep: Waits a number of seconds.
+            person_programs: Where a person's packaged copy's program is
+                looked for.
+            package_reader: Called with ``(path, run)``; the package that
+                owns the file and its version, as :func:`conflict.package_of`.
         """
         self.program = program
         self._kept_dir = kept_dir
@@ -100,6 +106,38 @@ class RemoteDesktopLinuxApplier:
         self._proc_dir = proc_dir
         self._kill = kill
         self._sleep = sleep
+        self._person_programs = tuple(person_programs)
+        self._package_of = package_reader
+        # Per program, the stamp its owning package was read at and what it read.
+        self._owner_read = {}
+
+    def person_copy(self) -> dict:
+        """A RustDesk a system package installed, never the agent's copy.
+
+        Returns:
+            ``{package, version, source}``; empty when no package's program
+            stands.
+        """
+        for path in self._person_programs:
+            try:
+                held = os.stat(path)
+            except OSError:
+                continue
+            if os.path.realpath(path) == os.path.realpath(self.program):
+                continue
+            stamp = (held.st_ino, held.st_mtime_ns, held.st_size)
+            kept = self._owner_read.get(path)
+            if kept is None or kept[0] != stamp:
+                kept = (stamp, self._package_of(path, self._run))
+                self._owner_read[path] = kept
+            package, version = kept[1]
+            if package:
+                return {
+                    "package": package,
+                    "version": version,
+                    "source": CONFLICT_SOURCE_PACKAGE,
+                }
+        return {}
 
     def is_copy_present(self) -> bool:
         """Whether the agent's copy is on the machine."""
@@ -128,41 +166,6 @@ class RemoteDesktopLinuxApplier:
         """Whether the agent's unit is in place and active."""
         return self.is_registered() and self._is_active()
 
-    def keep_aside(self) -> dict:
-        """Record and move aside what is registered under ``rustdesk.service``
-        and is not the agent's.
-
-        Returns:
-            What was kept: ``{"is_enabled", "is_active", "is_moved"}``, empty
-            when nothing of anybody else's is registered.
-        """
-        shown = self._show()
-        fragment = shown.get("FragmentPath", "")
-        is_moved = os.path.isfile(self._unit_path) and not self._is_own_unit(
-            self._unit_path
-        )
-        if not is_moved and (
-            not fragment
-            or fragment == self._unit_path
-            or self.program in shown.get("ExecStart", "")
-        ):
-            return {}
-        kept = {
-            "is_enabled": shown.get("UnitFileState", "") == "enabled",
-            "is_active": shown.get("ActiveState", "") == "active",
-            "is_moved": is_moved,
-        }
-        os.makedirs(self._kept_dir, mode=0o700, exist_ok=True)
-        if is_moved:
-            shutil.move(
-                self._unit_path,
-                posixpath.join(self._kept_dir, REMOTE_DESKTOP_LINUX_UNIT),
-            )
-        write_json(
-            posixpath.join(self._kept_dir, REMOTE_DESKTOP_KEPT_SERVICE_NAME), kept
-        )
-        return kept
-
     def stop_hosts(self) -> None:
         """End the unit's processes and every RustDesk host left, viewers
         aside."""
@@ -178,9 +181,8 @@ class RemoteDesktopLinuxApplier:
         library where RustDesk's service loads it.
 
         A packaged unit of the same name is disabled first, so its links do
-        not stand in the way of the agent's; :meth:`restore` enables it
-        again when it was. A file already at the library's path, a person's
-        own RustDesk's, stays.
+        not stand in the way of the agent's. A file already at the library's
+        path stays.
 
         Raises:
             OSError: When the file or the link cannot be written.
@@ -235,26 +237,6 @@ class RemoteDesktopLinuxApplier:
             os.unlink(self._drm_link)
             with contextlib.suppress(OSError):
                 os.rmdir(os.path.dirname(self._drm_link))
-
-    def restore(self) -> None:
-        """Put back what :meth:`keep_aside` kept, as it was.
-
-        Raises:
-            OSError: When a kept file cannot be moved back.
-            subprocess.CalledProcessError: When systemd refuses.
-        """
-        kept_path = posixpath.join(self._kept_dir, REMOTE_DESKTOP_KEPT_SERVICE_NAME)
-        kept = read_json(kept_path)
-        moved = posixpath.join(self._kept_dir, REMOTE_DESKTOP_LINUX_UNIT)
-        if os.path.isfile(moved):
-            shutil.move(moved, self._unit_path)
-            self._run(["systemctl", "daemon-reload"])
-        if kept.get("is_enabled"):
-            self._run(["systemctl", "enable", REMOTE_DESKTOP_LINUX_UNIT])
-        if kept.get("is_active"):
-            self._run(["systemctl", "start", REMOTE_DESKTOP_LINUX_UNIT])
-        if os.path.isfile(kept_path):
-            os.unlink(kept_path)
 
     def copy_pids(self) -> list:
         """The processes of the agent's copy that are hosts."""

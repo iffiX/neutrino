@@ -1,11 +1,13 @@
 """The agent's RustDesk on Linux: ``rustdesk.service`` in ``/etc``, the link
-to its display library, what is kept aside, and what is never stopped.
+to its display library, a person's packaged RustDesk, and what is never
+stopped.
 
 A packaged unit's own stop runs ``pkill -f "rustdesk --"``, which ends a
 person's viewers too, so the host is stopped by signalling the unit's own
-processes and a viewer is never ended. A unit file of the agent's name that
-is not the agent's is moved aside and put back. A display library already at
-the path RustDesk loads it from is a person's own and stays.
+processes and a viewer is never ended. A RustDesk program a package owns is
+a person's copy, named by its package and version, read again only once the
+program changes; one no package owns, and the agent's own, are none. A
+display library already at the path RustDesk loads it from stays.
 """
 
 import json
@@ -103,61 +105,68 @@ def _link(made):
     return made.root / "usr_lib_rustdesk" / "libdrmtap.so.0"
 
 
-# --- keeping aside ---
+# --- a person's copy ---
 
 
-def test_nothing_registered_keeps_nothing(made):
-    assert made.keep_aside() == {}
-    assert not (made.root / "kept").exists()
+def _person_applier(tmp_path, owned):
+    reads: list = []
+
+    def package_of(path, run):
+        reads.append(path)
+        return owned.get(path, ("", ""))
+
+    program = tmp_path / "usr_bin_rustdesk"
+    applier = RemoteDesktopLinuxApplier(
+        kept_dir=str(tmp_path / "kept"),
+        run=FakeSystemd(),
+        program=COPY,
+        person_programs=(str(program),),
+        package_reader=package_of,
+    )
+    return applier, program, reads
 
 
-def test_a_packaged_unit_is_recorded_as_it_was_and_not_moved(made):
-    made.systemd.shown = {
-        "FragmentPath": "/usr/lib/systemd/system/rustdesk.service",
-        "UnitFileState": "enabled",
-        "ActiveState": "active",
-        "ExecStart": "{ path=/usr/bin/rustdesk ; argv[]=/usr/bin/rustdesk --service }",
+def test_no_packaged_rustdesk_is_no_copy(tmp_path):
+    applier, program, _ = _person_applier(tmp_path, {})
+    assert applier.person_copy() == {}
+    program.write_text("")
+    assert applier.person_copy() == {}
+
+
+def test_a_packaged_rustdesk_names_its_package_and_version_once_per_change(
+    tmp_path,
+):
+    applier, program, reads = _person_applier(tmp_path, {})
+    applier._package_of = lambda path, run: reads.append(path) or (
+        "rustdesk",
+        "1.4.2",
+    )
+    program.write_text("one")
+
+    assert applier.person_copy() == {
+        "package": "rustdesk",
+        "version": "1.4.2",
+        "source": "package",
     }
-
-    kept = made.keep_aside()
-
-    assert kept == {"is_enabled": True, "is_active": True, "is_moved": False}
-    record = json.loads((made.root / "kept" / "service.json").read_text())
-    assert record == kept
-
-
-def test_a_unit_file_of_somebody_else_in_etc_is_moved_aside(made):
-    _unit(made).parent.mkdir()
-    _unit(made).write_text("[Service]\nExecStart=/usr/bin/rustdesk --service\n")
-    made.systemd.shown = {
-        "FragmentPath": str(_unit(made)),
-        "UnitFileState": "enabled",
-        "ActiveState": "inactive",
-    }
-
-    kept = made.keep_aside()
-
-    assert kept["is_moved"] is True
-    assert not _unit(made).exists()
-    assert "/usr/bin/rustdesk" in (made.root / "kept" / "rustdesk.service").read_text()
+    applier.person_copy()
+    assert reads == [str(program)]
+    program.write_text("two programs")
+    applier.person_copy()
+    assert reads == [str(program), str(program)]
 
 
-def test_a_unit_that_runs_the_agents_copy_is_not_kept(made):
-    made.systemd.shown = {
-        "FragmentPath": "/lib/systemd/system/rustdesk.service",
-        "UnitFileState": "enabled",
-        "ActiveState": "active",
-        "ExecStart": f"{{ path={COPY} ; argv[]={COPY} --service }}",
-    }
-
-    assert made.keep_aside() == {}
-
-
-def test_the_agents_own_unit_is_not_kept(made):
-    made.register()
-    made.systemd.shown = {"FragmentPath": str(_unit(made))}
-
-    assert made.keep_aside() == {}
+def test_the_agent_s_own_copy_is_never_a_person_s(tmp_path):
+    copy = tmp_path / "copy" / "rustdesk"
+    copy.parent.mkdir()
+    copy.write_text("")
+    applier = RemoteDesktopLinuxApplier(
+        kept_dir=str(tmp_path / "kept"),
+        run=FakeSystemd(),
+        program=str(copy),
+        person_programs=(str(copy),),
+        package_reader=lambda path, run: ("neutrino-agent", "0.7.9"),
+    )
+    assert applier.person_copy() == {}
 
 
 # --- stopping ---
@@ -295,48 +304,6 @@ def test_unregistering_leaves_somebody_elses_unit_alone(made):
 
 
 # --- putting back ---
-
-
-def test_a_moved_unit_is_put_back_enabled_and_started_as_it_was(made):
-    _unit(made).parent.mkdir()
-    _unit(made).write_text("[Service]\nExecStart=/usr/bin/rustdesk --service\n")
-    made.systemd.shown = {
-        "FragmentPath": str(_unit(made)),
-        "UnitFileState": "enabled",
-        "ActiveState": "active",
-    }
-    made.keep_aside()
-    made.systemd.calls.clear()
-
-    made.restore()
-
-    assert "/usr/bin/rustdesk" in _unit(made).read_text()
-    assert made.systemd.calls == [
-        ["systemctl", "daemon-reload"],
-        ["systemctl", "enable", "rustdesk.service"],
-        ["systemctl", "start", "rustdesk.service"],
-    ]
-    assert not (made.root / "kept" / "service.json").exists()
-
-
-def test_a_unit_that_was_off_stays_off(made):
-    made.systemd.shown = {
-        "FragmentPath": "/usr/lib/systemd/system/rustdesk.service",
-        "UnitFileState": "disabled",
-        "ActiveState": "inactive",
-    }
-    made.keep_aside()
-    made.systemd.calls.clear()
-
-    made.restore()
-
-    assert made.systemd.calls == []
-
-
-def test_nothing_kept_puts_nothing_back(made):
-    made.restore()
-
-    assert made.systemd.calls == []
 
 
 # --- the socket table ---

@@ -354,8 +354,8 @@ by its keeper first, and the uninstall waits until it answers the read:
 | The account's `.wslconfig`, WSL and both Windows features | kept |
 
 A reinstall finds the account's default machine and takes it over, and the
-hub's configuration brings back the containers with their volumes, as
-`is_data_kept` says. WSL serves the person's other WSL systems, and turning
+hub's configuration brings back the containers with their volumes, which
+the uninstall keeps. WSL serves the person's other WSL systems, and turning
 a feature off owes another restart.
 
 ### Disk layout

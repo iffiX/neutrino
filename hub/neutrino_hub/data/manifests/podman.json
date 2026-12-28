@@ -93,7 +93,7 @@
           ],
           "packages": [],
           "verify": "\"C:\\Program Files\\Podman\\podman.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -128,7 +128,7 @@
           ],
           "packages": [],
           "verify": "/opt/podman/bin/podman --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -163,7 +163,7 @@
           ],
           "packages": [],
           "verify": "/opt/podman/bin/podman --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     }

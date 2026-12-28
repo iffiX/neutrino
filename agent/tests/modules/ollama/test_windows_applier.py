@@ -15,20 +15,22 @@ registered; a stop ends the task and every process of the module's
 program; an uninstall unregisters the task and deletes the program and
 keeps the data. The settings' variables, the default context length among
 them, are set in the script, and a change of them registers the task again
-and restarts the server. The publisher's app of every profile is taken
-over once: its Startup shortcut moved to ``kept/``, a junction refused, its
-processes ended, at each report again; the uninstall moves each shortcut
-back and opens the app again, once, as an account whose app ran.
+and restarts the server. The uninstall keeps the account, which its own
+removal takes off the folders it lists before it goes. The publisher's app
+in any profile is a person's copy, its version the program's; its removal
+ends the app, moves each profile's models into the module's and gives them
+the folder's inherited access, runs the app's uninstaller with no window,
+and deletes the app's folder, its own data and its Startup shortcut; a
+profile path behind a junction is not touched.
 """
 
-import errno
 import ntpath
 import os
-import shutil
 from types import SimpleNamespace
 
 import pytest
 
+from neutrino_agent.modules.ollama import windows_applier
 from neutrino_agent.modules.ollama.config import OllamaConfig
 from neutrino_agent.modules.ollama.windows_applier import (
     OllamaWindowsApplier,
@@ -260,7 +262,7 @@ def test_a_stopped_apply_disables_the_task_it_registers(tmp_path):
     assert host.task["state"] == "Disabled"
 
 
-def test_an_uninstall_unregisters_the_task_removes_the_account_and_keeps_the_data(
+def test_an_uninstall_unregisters_the_task_and_keeps_the_data_and_the_account(
     tmp_path,
 ):
     host = FakeHost()
@@ -268,16 +270,25 @@ def test_an_uninstall_unregisters_the_task_removes_the_account_and_keeps_the_dat
     applier.apply(is_started=True)
     (tmp_path / "ollama_data" / "models" / "blob").write_text("x")
     account = applier._service_account
-    commands = FakeCommands()
-    applier._run = commands.run
     applier.uninstall()
     assert host.calls[-1] == ("task_remove", {"task": "neutrino_ollama"})
-    assert account.calls == ["remove"]
+    assert account.calls == []
+    assert applier.has_account() is True
+    assert not (tmp_path / "ollama").exists()
+    assert (tmp_path / "ollama_data" / "models" / "blob").exists()
+
+
+def test_the_account_s_removal_takes_it_off_the_listed_folders_first(tmp_path):
+    commands = FakeCommands()
+    applier = _applier(tmp_path, FakeHost(), run=commands.run)
+
+    applier.remove_account()
+
+    assert applier._service_account.calls == ["remove"]
     assert ["icacls.exe", str(tmp_path), "/remove:g", "neutrino_ollama"] in (
         commands.commands
     )
-    assert not (tmp_path / "ollama").exists()
-    assert (tmp_path / "ollama_data" / "models" / "blob").exists()
+    assert applier.has_account() is False
 
 
 class FakeCommands:
@@ -321,75 +332,10 @@ def _taking_applier(tmp_path, processes, *, is_plain=None):
         sleep=lambda seconds: None,
         run_command=commands.run,
         is_plain=is_plain or (lambda path: True),
-        files=FakePlainFiles(),
         service_account=FakeServiceAccount(),
+        read_file_version=lambda program: "0.6.1.0",
     )
     return applier, commands
-
-
-def test_the_app_of_every_profile_is_taken_over_once(tmp_path):
-    app, startup = _profile(tmp_path, "ann")
-    _profile(tmp_path, "bob", is_started=False)
-    processes = FakeProcesses(
-        {
-            50: str(app / "ollama app.exe"),
-            51: str(app / "ollama.exe"),
-            52: "C:\\Windows\\explorer.exe",
-        }
-    )
-    applier, _commands = _taking_applier(tmp_path, processes)
-    assert applier.take_over_apps() == ["ann", "bob"]
-    kept = tmp_path / "state" / "ollama" / "kept" / "ann" / "Ollama.lnk"
-    assert kept.read_bytes() == b"lnk of ann"
-    assert not (startup / "Ollama.lnk").exists()
-    assert processes.ended == []
-    assert sorted(applier.stop_apps()) == [50, 51]
-    (startup / "Ollama.lnk").write_bytes(b"made again")
-    assert applier.take_over_apps() == []
-    assert (startup / "Ollama.lnk").read_bytes() == b"made again"
-
-
-def test_each_report_ends_an_app_opened_by_hand(tmp_path):
-    app, _startup = _profile(tmp_path, "ann")
-    processes = FakeProcesses({60: str(app / "ollama app.exe")})
-    applier, _commands = _taking_applier(tmp_path, processes)
-    assert applier.stop_apps() == [60]
-    assert applier.stop_apps() == []
-
-
-def test_a_startup_folder_that_is_a_junction_is_left(tmp_path):
-    _app, startup = _profile(tmp_path, "ann")
-    applier, _commands = _taking_applier(
-        tmp_path, FakeProcesses({}), is_plain=lambda path: False
-    )
-    assert applier.take_over_apps() == ["ann"]
-    assert (startup / "Ollama.lnk").exists()
-    applier.give_back_apps()
-    assert (startup / "Ollama.lnk").read_bytes() == b"lnk of ann"
-
-
-def test_the_uninstall_gives_each_start_back_and_opens_the_app_again(tmp_path):
-    app, startup = _profile(tmp_path, "ann")
-    _profile(tmp_path, "bob")
-    processes = FakeProcesses({70: str(app / "ollama app.exe")})
-    applier, commands = _taking_applier(tmp_path, processes)
-    applier.take_over_apps()
-    applier.uninstall()
-    assert (startup / "Ollama.lnk").read_bytes() == b"lnk of ann"
-    assert not (tmp_path / "state" / "ollama").exists()
-    opened = [command for command in commands.commands if "/create" in command]
-    assert len(opened) == 1
-    assert "/it" in opened[0] and opened[0][opened[0].index("/ru") + 1] == "ann"
-    assert opened[0][opened[0].index("/tr") + 1] == (
-        '"' + str(app / "ollama app.exe") + '"'
-    )
-    assert [
-        command[1] for command in commands.commands if command[0] == "schtasks"
-    ] == [
-        "/create",
-        "/run",
-        "/delete",
-    ]
 
 
 def test_the_settings_variables_are_set_in_the_script_and_restart_the_server(
@@ -427,121 +373,84 @@ def test_the_default_context_length_is_set_in_the_script():
     assert lines.index('set "OLLAMA_CONTEXT_LENGTH=65536"') < len(lines) - 2
 
 
-def test_the_person_s_app_takes_no_setting(tmp_path):
-    host = FakeHost()
-    applier = _applier(tmp_path, host)
-    assert applier.apply_person(environment={"OLLAMA_KEEP_ALIVE": "5m"}) == ""
-    assert applier.remove_person_settings() is False
-    assert host.calls == []
+def test_no_profile_with_the_app_is_no_copy(tmp_path):
+    applier, _ = _taking_applier(tmp_path, FakeProcesses({}))
+    assert applier.person_copy() == {}
 
 
-def test_an_app_ended_before_any_start_is_opened_again_at_the_uninstall(tmp_path):
-    """R195 F1: the first report after the install ended the app, the take-over
-    ran at the first Start and recorded that the app did not run."""
-    app, _startup = _profile(tmp_path, "ann")
-    processes = FakeProcesses({70: str(app / "ollama app.exe")})
+def test_the_app_in_any_profile_is_a_person_s_copy(tmp_path):
+    app, _ = _profile(tmp_path, "anna")
+    (app / "ollama.exe").write_text("")
+    _profile(tmp_path, "bob")
+    applier, _ = _taking_applier(tmp_path, FakeProcesses({}))
+
+    copy = applier.person_copy()
+
+    assert [name for name, _folder in copy["profiles"]] == ["anna", "bob"]
+    assert copy["version"] == "0.6.1.0"
+    assert applier.copy_source(copy) == "app"
+
+
+def test_the_removal_moves_the_models_uninstalls_and_deletes_the_leftovers(
+    tmp_path, monkeypatch
+):
+    app, startup = _profile(tmp_path, "anna")
+    (app / "unins000.exe").write_text("")
+    profile = tmp_path / "Users" / "anna"
+    blob = profile / ".ollama" / "models" / "blobs" / "sha256-a"
+    blob.parent.mkdir(parents=True)
+    blob.write_text("model")
+    (profile / ".ollama" / "id_ed25519").write_text("key")
+    own = profile / "AppData" / "Local" / "Ollama"
+    own.mkdir()
+    (own / "app.log").write_text("log")
+    processes = FakeProcesses({41: str(app / "ollama app.exe")})
     applier, commands = _taking_applier(tmp_path, processes)
-    applier.take_over_apps()
-    applier.stop_apps()
-
-    assert applier.take_over_apps() == []
-    applier.uninstall()
-
-    opened = [command for command in commands.commands if "/create" in command]
-    assert len(opened) == 1
-
-
-class FakePlainFiles:
-    """Moves as WindowsPlainFiles does, recorded; a path named refuses."""
-
-    def __init__(self, refused=(), code=errno.ELOOP):
-        self.refused = set(refused)
-        self.code = code
-        self.moves = []
-
-    def move_out(self, path, to):
-        self.moves.append(("out", path))
-        if path in self.refused:
-            raise OSError(self.code, f"{path} is a junction or a link")
-        shutil.copyfile(path, to)
-        os.unlink(path)
-
-    def move_in(self, source, folder, name):
-        self.moves.append(("in", folder))
-        if folder in self.refused:
-            raise OSError(self.code, f"{folder} is a junction or a link")
-        shutil.copyfile(source, os.path.join(folder, name))
-        os.unlink(source)
-
-
-def _applier_with_files(tmp_path, files):
-    return OllamaWindowsApplier(
-        state_dir=str(tmp_path / "state"),
-        powershell=FakeHost(),
-        processes=FakeProcesses({}),
-        users_dir=str(tmp_path / "Users"),
-        join=os.path.join,
-        sleep=lambda seconds: None,
-        run_command=FakeCommands().run,
-        is_plain=lambda path: True,
-        files=files,
-        service_account=FakeServiceAccount(),
+    ran: list = []
+    monkeypatch.setattr(
+        windows_applier.installers,
+        "run_checked",
+        lambda command, **kwargs: ran.append(list(command)) or "",
     )
 
+    applier.remove_person_copy(applier.person_copy(), log=lambda line: None)
 
-def test_the_shortcut_is_moved_out_and_back_on_checked_handles(tmp_path):
-    """The account owns its Startup folder and can swap a junction in
-    between a check by path and a move by path."""
-    _app, startup = _profile(tmp_path, "ann")
-    files = FakePlainFiles()
-    applier = _applier_with_files(tmp_path, files)
-
-    applier.take_over_apps()
-    applier.give_back_apps()
-
-    assert files.moves == [
-        ("out", str(startup / "Ollama.lnk")),
-        ("in", str(startup)),
+    target = tmp_path / "state" / "ollama_data" / "models"
+    assert (target / "blobs" / "sha256-a").read_text() == "model"
+    assert ran == [
+        [str(app / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
     ]
-    assert (startup / "Ollama.lnk").read_bytes() == b"lnk of ann"
-
-
-@pytest.mark.parametrize("code", [errno.ELOOP, errno.EMLINK])
-def test_a_shortcut_behind_a_junction_or_with_a_second_name_is_left(tmp_path, code):
-    _app, startup = _profile(tmp_path, "ann")
-    files = FakePlainFiles(refused=[str(startup / "Ollama.lnk")], code=code)
-    applier = _applier_with_files(tmp_path, files)
-
-    assert applier.take_over_apps() == ["ann"]
-    applier.give_back_apps()
-
-    assert (startup / "Ollama.lnk").read_bytes() == b"lnk of ann"
-    assert [move[0] for move in files.moves] == ["out"]
-
-
-def test_a_startup_folder_turned_junction_before_the_give_back_gets_nothing(
-    tmp_path,
-):
-    _app, startup = _profile(tmp_path, "ann")
-    files = FakePlainFiles()
-    applier = _applier_with_files(tmp_path, files)
-    applier.take_over_apps()
-    files.refused.add(str(startup))
-
-    applier.give_back_apps()
-
+    assert processes.ended == [41]
+    assert not app.exists() and not own.exists()
     assert not (startup / "Ollama.lnk").exists()
-    assert ("in", str(startup)) in files.moves
+    assert (profile / ".ollama" / "id_ed25519").exists()
+    assert [
+        "icacls",
+        str(target),
+        "/reset",
+        "/T",
+        "/C",
+        "/L",
+        "/Q",
+    ] in commands.commands
+    assert applier.person_copy() == {}
 
 
-def test_a_shortcut_made_again_before_the_give_back_is_left(tmp_path):
-    _app, startup = _profile(tmp_path, "ann")
-    files = FakePlainFiles()
-    applier = _applier_with_files(tmp_path, files)
-    applier.take_over_apps()
-    files.refused.add(str(startup))
-    files.code = errno.EEXIST
+def test_a_profile_path_behind_a_junction_is_not_touched(tmp_path, monkeypatch):
+    app, startup = _profile(tmp_path, "anna")
+    (app / "unins000.exe").write_text("")
+    profile = tmp_path / "Users" / "anna"
+    blob = profile / ".ollama" / "models" / "blobs" / "sha256-a"
+    blob.parent.mkdir(parents=True)
+    blob.write_text("model")
+    applier, _ = _taking_applier(
+        tmp_path, FakeProcesses({}), is_plain=lambda path: ".ollama" not in path
+    )
+    monkeypatch.setattr(
+        windows_applier.installers, "run_checked", lambda command, **kwargs: ""
+    )
 
-    applier.give_back_apps()
+    applier.remove_person_copy(applier.person_copy(), log=lambda line: None)
 
-    assert ("in", str(startup)) in files.moves
+    assert blob.read_text() == "model"
+    assert not (tmp_path / "state" / "ollama_data" / "models").exists()

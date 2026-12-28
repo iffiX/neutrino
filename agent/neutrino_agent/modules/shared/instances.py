@@ -19,8 +19,9 @@ answers ``details`` and ``journal`` in the one shape, and asks the module's
 :class:`InstanceHooks` for what differs: how the software is installed and
 found, what each instance's service runs, what its first start needs, and
 what its forwarder admits. On Windows a copy of the program a module's
-``msi`` installs with no package mark is the person's: no msi runs over it,
-and no uninstall removes it.
+``msi`` installs with no package mark is the person's, a conflict: the row
+names it, no msi runs over it, and the person's press removes it by its own
+uninstaller with no window.
 
 Not pure: drives the account service layer and the forwarders, and writes
 the package mark.
@@ -59,6 +60,14 @@ from neutrino_agent.modules.shared.account_service.constants import (
     ACCOUNT_SERVICE_TEMPLATE_ACCOUNT,
 )
 from neutrino_agent.modules.shared.base import ModuleRunner, ModuleStep
+from neutrino_agent.modules.shared.conflict import (
+    CONFLICT_SOURCE_APP,
+    conflict,
+    file_version,
+    is_plain_path,
+    run_uninstall,
+    uninstall_entry,
+)
 from neutrino_agent.modules.shared.http_forward import InstanceForwarder
 from neutrino_agent.modules.shared.log_tail import file_tail
 from neutrino_agent.modules.shared.loopback_port import (
@@ -69,7 +78,6 @@ from neutrino_agent.modules.shared.loopback_port import (
 )
 from neutrino_agent.modules.shared.package import (
     all_artifacts,
-    artifacts_of,
     joiner,
     kept_artifact_path,
     unpacked_paths,
@@ -627,6 +635,8 @@ class InstancesModuleRunner(ModuleRunner):
             )
         )
         self._hooks.bind(self._machine, self._reapply)
+        # The program's stamp a person's copy's version was read at, and it.
+        self._conflict_read = ((), "")
         self._records = InstanceRecordStore(
             directory=self._machine.record_dir,
             fields=tuple(self._hooks.record_fields)
@@ -1118,19 +1128,67 @@ class InstancesModuleRunner(ModuleRunner):
             ``{"instances": [{"account", "port", "is_running", "code",
             ...}]}`` and what the hooks add: ``is_running`` while the
             instance runs and its forwarder listens, ``code`` the reason it
-            does not; ``has_package_mark`` on Windows while the program of
-            a chosen ``msi`` is installed, false for the person's own copy,
-            which locks the module's version in the hub.
+            does not.
         """
         details = dict(self._hooks.module_details(self._records.read_all()))
         details["instances"] = [dict(state) for state in self._read_states()]
-        is_msi_chosen = any(
-            artifact.get("kind") == AGENT_ARTIFACT_KIND_MSI
-            for artifact in artifacts_of(recipe)
-        )
-        if is_msi_chosen and self._has_msi_program():
-            details["has_package_mark"] = self._is_msi_marked()
         return details
+
+    def conflict(self) -> dict:
+        """The person's own copy of the program the module's ``msi`` installs.
+
+        Returns:
+            ``{name, version, source}`` on Windows while the program stands
+            with no package mark, the version the uninstall list names, else
+            the program's version resource; empty otherwise.
+        """
+        program = self._msi_program()
+        if not program or self._is_msi_marked():
+            return {}
+        try:
+            held = os.stat(program)
+        except OSError:
+            return {}
+        stamp = (held.st_mtime_ns, held.st_size)
+        if self._conflict_read[0] != stamp:
+            entry = uninstall_entry(ntpath.dirname(program))
+            version = str(entry.get("DisplayVersion", "") or "")
+            if not version:
+                try:
+                    version = file_version(program)
+                except OSError:
+                    version = ""
+            self._conflict_read = (stamp, version)
+        return conflict(self._hooks.title, self._conflict_read[1], CONFLICT_SOURCE_APP)
+
+    def remove_conflict(self) -> None:
+        """Uninstall the person's own copy by its own uninstaller with no window, then delete its folder.
+
+        Raises:
+            ModuleApplyError: ``conflict_remove_failed {detail}``.
+        """
+        if not self.conflict():
+            return
+        folder = ntpath.dirname(self._msi_program())
+        try:
+            entry = uninstall_entry(folder)
+            if entry:
+                os.makedirs(self.module_dir, exist_ok=True)
+                run_uninstall(
+                    entry,
+                    log_path=ntpath.join(self.module_dir, "conflict_uninstall.log"),
+                )
+            if is_plain_path(folder):
+                remove_tree(folder)
+        except Exception as error:  # noqa: BLE001 - reported as the step's code
+            raise ModuleApplyError(
+                "conflict_remove_failed", {"detail": bounded_detail(str(error), 500)}
+            )
+        if self._has_msi_program():
+            raise ModuleApplyError(
+                "conflict_remove_failed", {"detail": "the copy is still there"}
+            )
+        self._log(f"{self.name}: removed the {self._hooks.title} in {folder}")
 
     def _msi_program(self) -> str:
         """The program the module's ``msi`` installs; empty off Windows or for a module with none."""

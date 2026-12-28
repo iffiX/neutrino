@@ -298,5 +298,7 @@ def test_the_uninstall_deletes_the_steps_output_and_keeps_the_servers_log(tmp_pa
     applier.uninstall()
     assert sorted(os.listdir(applier.data_dir)) == ["comfyui.log", "data"]
     assert not os.path.exists(applier.module_dir)
+    assert account.calls == []
+    applier.remove_account()
     assert account.calls == ["remove"]
     applier.uninstall()

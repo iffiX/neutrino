@@ -1,4 +1,4 @@
-"""Ollama on Linux: the unit, the account, the data directory, a person's unit.
+"""Ollama on Linux: the unit, the account, the data directory, a person's copy.
 
 What these pin: the unit runs ``ollama serve`` as ``neutrino_ollama`` with
 ``HOME``, ``OLLAMA_HOST``, ``OLLAMA_MODELS`` and ``OLLAMA_NO_CLOUD``, and
@@ -8,12 +8,13 @@ only on a change, and under ``stopped`` writes it alone; a stop disables it;
 an uninstall removes the unit and the program and keeps the data directory;
 the account is made as a system account with no login shell in the GPU
 groups the machine has, and a data directory another uid owns is handed
-over; a person's unit is found in its three places, driven through
-``systemctl`` alone and put back as it was found. The settings' variables
-go into the unit, the default context length among them, a change of them
-restarts it, and on a person's unit they go into a drop-in of the module's own, which a changed write restarts the
-unit for and which its removal takes away with a restart of a running unit,
-with its folder when nothing of the person's is in it.
+over. The settings' variables go into the unit, the default context length
+among them, and a change of them restarts it. A person's copy is found by
+its unit or its program, a package's by the package database and the
+install script's by none; its removal stops its unit, moves its models into
+the module's, and removes a package through the package manager, or the
+script's unit, program, libraries, account and home, with the module's old
+drop-in.
 """
 
 import os
@@ -59,7 +60,18 @@ class FakeSystem:
         return Result(0)
 
 
-def _applier(tmp_path, system, monkeypatch):
+class PackagePlatform:
+    """The platform's package manager, recording each removal."""
+
+    def __init__(self):
+        self.removed: list = []
+
+    def remove_system_packages(self, names):
+        self.removed.append(list(names))
+        return ""
+
+
+def _applier(tmp_path, system, monkeypatch, *, packages=None, platform=None):
     monkeypatch.setattr(
         linux_applier,
         "unit_state",
@@ -67,11 +79,16 @@ def _applier(tmp_path, system, monkeypatch):
     )
     systemd = tmp_path / "systemd"
     systemd.mkdir()
+    owned = dict(packages or {})
     applier = OllamaLinuxApplier(
         state_dir=str(tmp_path / "state"),
+        platform=platform,
         run_command=system.run,
         systemd_dir=str(systemd),
         person_unit_paths=(str(tmp_path / "etc" / "ollama.service"),),
+        person_programs=(str(tmp_path / "bin" / "ollama"),),
+        person_libraries=str(tmp_path / "lib" / "ollama"),
+        package_reader=lambda path, run: owned.get(path, ("", "")),
     )
     monkeypatch.setattr(applier, "_prepare_data", lambda account: None)
     return applier
@@ -171,27 +188,6 @@ def test_a_data_directory_another_uid_owns_is_handed_over(tmp_path, monkeypatch)
     assert given == [(applier.data_dir, os.getuid() + 1, os.getgid())]
 
 
-def test_a_person_s_unit_is_found_driven_and_put_back(tmp_path, monkeypatch):
-    system = FakeSystem()
-    applier = _applier(tmp_path, system, monkeypatch)
-    assert applier.person_unit_path() == ""
-    unit = tmp_path / "etc" / "ollama.service"
-    unit.parent.mkdir()
-    unit.write_text("[Service]\n")
-    assert applier.person_unit_path() == str(unit)
-    system.units["ollama.service"] = "active"
-    assert applier.person_unit_state() == {"is_enabled": True, "is_active": True}
-    applier.stop_person()
-    assert system.commands[-1] == ["systemctl", "disable", "--now", "ollama.service"]
-    system.commands.clear()
-    applier.restore_person({"is_enabled": False, "is_active": True})
-    assert system.commands == [
-        ["systemctl", "disable", "ollama.service"],
-        ["systemctl", "start", "ollama.service"],
-    ]
-    assert not any("useradd" in command for command in system.commands)
-
-
 def test_the_settings_variables_go_into_the_unit_and_restart_it(tmp_path, monkeypatch):
     text = render_unit(
         "/p/ollama",
@@ -210,64 +206,141 @@ def test_the_settings_variables_go_into_the_unit_and_restart_it(tmp_path, monkey
     assert "Environment=OLLAMA_KEEP_ALIVE=5m\n" in unit
 
 
-def test_the_default_context_length_reaches_the_unit_and_the_drop_in(
-    tmp_path, monkeypatch
-):
+def test_the_default_context_length_reaches_the_unit():
     environment = OllamaConfig.from_dict({}).environment("linux")
     text = render_unit("/p/ollama", "/data", environment=environment)
     assert "Environment=OLLAMA_CONTEXT_LENGTH=65536\n" in text
     assert "Environment=OLLAMA_KEEP_ALIVE=30m\n" in text
+
+
+def _place(path, text="x"):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as stream:
+        stream.write(text)
+
+
+def test_no_copy_of_the_person_s_is_none(tmp_path, monkeypatch):
     applier = _applier(tmp_path, FakeSystem(), monkeypatch)
-    applier.apply_person(environment=environment, is_started=False)
-    drop_in = tmp_path / "systemd" / "ollama.service.d" / "neutrino.conf"
-    assert "Environment=OLLAMA_CONTEXT_LENGTH=65536\n" in drop_in.read_text()
+    assert applier.person_copy() == {}
 
 
-def test_a_person_s_unit_takes_the_settings_through_a_drop_in(tmp_path, monkeypatch):
-    system = FakeSystem()
-    applier = _applier(tmp_path, system, monkeypatch)
-    drop_in = tmp_path / "systemd" / "ollama.service.d" / "neutrino.conf"
-    settings = {"OLLAMA_KEEP_ALIVE": "30m", "ROCR_VISIBLE_DEVICES": "1"}
-    assert applier.apply_person(environment=settings, is_started=False) == "written"
-    assert drop_in.read_text() == (
-        "[Service]\n"
-        "Environment=OLLAMA_KEEP_ALIVE=30m\n"
-        "Environment=ROCR_VISIBLE_DEVICES=1\n"
+def test_the_install_script_s_copy_is_found_by_its_unit_and_its_program(
+    tmp_path, monkeypatch
+):
+    applier = _applier(tmp_path, FakeSystem(), monkeypatch)
+    _place(str(tmp_path / "bin" / "ollama"))
+    _place(str(tmp_path / "etc" / "ollama.service"))
+
+    copy = applier.person_copy()
+
+    assert copy == {
+        "program": str(tmp_path / "bin" / "ollama"),
+        "unit": str(tmp_path / "etc" / "ollama.service"),
+        "package": "",
+        "version": "",
+    }
+    assert applier.copy_source(copy) == "script"
+
+
+def test_a_package_s_copy_names_the_package_and_its_version(tmp_path, monkeypatch):
+    program = str(tmp_path / "bin" / "ollama")
+    applier = _applier(
+        tmp_path, FakeSystem(), monkeypatch, packages={program: ("ollama", "0.5.7")}
     )
-    assert system.commands == [["systemctl", "daemon-reload"]]
-    system.commands.clear()
-    assert applier.apply_person(environment=settings, is_started=True) == "started"
-    assert system.commands == [["systemctl", "enable", "--now", "ollama.service"]]
-    system.units["ollama.service"] = "active"
-    system.commands.clear()
-    assert applier.apply_person(environment=settings) == "started"
-    assert system.commands == [["systemctl", "enable", "--now", "ollama.service"]]
-    system.commands.clear()
-    settings = {"OLLAMA_KEEP_ALIVE": "4h"}
-    assert applier.apply_person(environment=settings) == "restarted"
-    assert system.commands == [
-        ["systemctl", "daemon-reload"],
-        ["systemctl", "enable", "ollama.service"],
-        ["systemctl", "restart", "ollama.service"],
-    ]
-    assert not (tmp_path / "systemd" / "neutrino_ollama.service").exists()
+    _place(program)
+
+    copy = applier.person_copy()
+
+    assert (copy["package"], copy["version"]) == ("ollama", "0.5.7")
+    assert applier.copy_source(copy) == "package"
 
 
-def test_the_drop_in_s_removal_restarts_a_running_unit(tmp_path, monkeypatch):
+def test_the_package_database_is_read_again_only_once_the_file_changes(
+    tmp_path, monkeypatch
+):
+    program = str(tmp_path / "bin" / "ollama")
+    reads: list = []
+    applier = _applier(tmp_path, FakeSystem(), monkeypatch)
+    applier._package_of = lambda path, run: reads.append(path) or ("", "")
+    _place(program)
+
+    applier.person_copy()
+    applier.person_copy()
+    assert reads == [program]
+    _place(program, "longer program")
+    applier.person_copy()
+    assert reads == [program, program]
+
+
+def test_the_script_s_copy_goes_with_its_files_account_and_home_its_models_moved(
+    tmp_path, monkeypatch
+):
     system = FakeSystem()
     applier = _applier(tmp_path, system, monkeypatch)
-    assert applier.remove_person_settings() is False
-    assert system.commands == []
-    applier.apply_person(environment={"OLLAMA_KEEP_ALIVE": "1h"}, is_started=False)
-    system.commands.clear()
-    assert applier.remove_person_settings() is True
+    home = tmp_path / "usr_share_ollama"
+    _place(str(home / ".ollama" / "models" / "blobs" / "sha256-a"), "model")
+    _place(str(home / ".ollama" / "id_ed25519"), "key")
+    _place(str(tmp_path / "bin" / "ollama"))
+    _place(str(tmp_path / "etc" / "ollama.service"))
+    _place(str(tmp_path / "lib" / "ollama" / "libggml.so"))
+    _place(str(tmp_path / "systemd" / "ollama.service.d" / "neutrino.conf"))
+    monkeypatch.setattr(applier, "_person_home", lambda: str(home))
+    monkeypatch.setattr(applier, "_data_owner", lambda: None)
+    lines: list = []
+
+    applier.remove_person_copy(applier.person_copy(), log=lines.append)
+
+    moved = tmp_path / "state" / "ollama_data" / "models" / "blobs" / "sha256-a"
+    assert moved.read_text() == "model"
+    for gone in ("bin/ollama", "etc/ollama.service", "lib/ollama", "usr_share_ollama"):
+        assert not (tmp_path / gone).exists(), gone
     assert not (tmp_path / "systemd" / "ollama.service.d").exists()
-    assert system.commands == [
-        ["systemctl", "daemon-reload"],
-        ["systemctl", "try-restart", "ollama.service"],
-    ]
-    applier.apply_person(environment={"OLLAMA_KEEP_ALIVE": "1h"}, is_started=False)
-    own = tmp_path / "systemd" / "ollama.service.d" / "override.conf"
-    own.write_text("[Service]\n")
-    assert applier.remove_person_settings() is True
-    assert own.read_text() == "[Service]\n"
+    assert ["systemctl", "disable", "--now", "ollama.service"] in system.commands
+    assert ["userdel", "ollama"] in system.commands
+    assert ["groupdel", "ollama"] in system.commands
+    assert applier.person_copy() == {}
+
+
+def test_a_package_s_copy_goes_through_the_package_manager(tmp_path, monkeypatch):
+    program = str(tmp_path / "bin" / "ollama")
+    platform = PackagePlatform()
+    system = FakeSystem()
+    applier = _applier(
+        tmp_path,
+        system,
+        monkeypatch,
+        packages={program: ("ollama", "0.5.7")},
+        platform=platform,
+    )
+    _place(program)
+    monkeypatch.setattr(applier, "_person_home", lambda: "")
+
+    applier.remove_person_copy(applier.person_copy(), log=lambda line: None)
+
+    assert platform.removed == [["ollama"]]
+    assert os.path.exists(program)
+    assert ["userdel", "ollama"] not in system.commands
+
+
+def test_the_unit_s_own_models_folder_is_the_one_moved(tmp_path, monkeypatch):
+    system = FakeSystem()
+    models = tmp_path / "big" / "models"
+    _place(str(models / "manifests" / "m"), "manifest")
+    real = system.run
+
+    def run(command, **kwargs):
+        if command[:2] == ["systemctl", "show"]:
+            return Result(0, f"Environment=HOME=/x OLLAMA_MODELS={models}\n")
+        return real(command, **kwargs)
+
+    system.run = run
+    applier = _applier(tmp_path, system, monkeypatch)
+    _place(str(tmp_path / "etc" / "ollama.service"))
+    monkeypatch.setattr(applier, "_person_home", lambda: "")
+    monkeypatch.setattr(applier, "_data_owner", lambda: None)
+
+    applier.remove_person_copy(applier.person_copy(), log=lambda line: None)
+
+    moved = tmp_path / "state" / "ollama_data" / "models" / "manifests" / "m"
+    assert moved.read_text() == "manifest"
+    assert not models.exists()

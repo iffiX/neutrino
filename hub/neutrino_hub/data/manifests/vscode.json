@@ -70,7 +70,7 @@
             "web": "/var/lib/neutrino/agent/vscode/cli/code --version",
             "desktop": "test -f /var/lib/neutrino/agent/vscode/desktop/resources/app/package.json"
           },
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -108,7 +108,7 @@
             "web": "/var/lib/neutrino/agent/vscode/cli/code --version",
             "desktop": "test -f /var/lib/neutrino/agent/vscode/desktop/resources/app/package.json"
           },
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -146,7 +146,7 @@
             "web": "\"%ProgramData%\\Neutrino\\agent\\state\\vscode\\cli\\code.exe\" --version",
             "desktop": "if exist \"%ProgramData%\\Neutrino\\agent\\state\\vscode\\desktop\\Code.exe\" (exit 0) else (exit 1)"
           },
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -184,7 +184,7 @@
             "web": "\"/Library/Application Support/Neutrino/agent/state/vscode/cli/code\" --version",
             "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/vscode/desktop/Visual Studio Code.app/Contents/Info.plist\""
           },
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -222,7 +222,7 @@
             "web": "\"/Library/Application Support/Neutrino/agent/state/vscode/cli/code\" --version",
             "desktop": "test -f \"/Library/Application Support/Neutrino/agent/state/vscode/desktop/Visual Studio Code.app/Contents/Info.plist\""
           },
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     }

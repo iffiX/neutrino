@@ -464,11 +464,30 @@ class ComfyuiWindowsApplier:
             return False
         return held.get("state") == TASK_RUNNING
 
-    def uninstall(self) -> None:
-        """Unregister the task, delete the module's directory and the steps' output file, and remove the account; the data directory stays.
+    def has_account(self) -> bool:
+        """Whether the account the server runs as stands.
+
+        Returns:
+            True while Windows lists it; False when the read fails.
+        """
+        try:
+            return bool(self._service_account.read()["is_present"])
+        except OSError:
+            return False
+
+    def remove_account(self) -> None:
+        """Remove the account the server ran as.
 
         Raises:
             OSError: When the host or the policy fails.
+        """
+        self._service_account.remove()
+
+    def uninstall(self) -> None:
+        """Unregister the task and delete the module's directory and the steps' output file; the data directory and the account stay.
+
+        Raises:
+            OSError: When the host fails.
         """
         self._end()
         self._powershell.call("task_remove", {"task": COMFYUI_WINDOWS_TASK})
@@ -479,7 +498,6 @@ class ComfyuiWindowsApplier:
             self._sleep(COMFYUI_WINDOWS_REMOVE_RETRY_S)
         with contextlib.suppress(FileNotFoundError):
             os.remove(self._step_output)
-        self._service_account.remove()
 
     def journal_units(self) -> list:
         """No journal: Windows runs no unit."""

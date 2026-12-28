@@ -46,39 +46,39 @@ export function demoDataPaths(
   const join = (...parts: string[]) => parts.join(isWindows ? "\\" : "/");
   const home = (account: string) =>
     isWindows ? `C:\\Users\\${account}` : `/home/${account}`;
+  const dataDir = join(state, `${module}_data`);
+  const accountHome = isWindows ? "" : dataDir;
   if (module === "ollama") {
-    const paths = [
-      dataPath("models", join(state, "ollama", "models"), OLLAMA_MODELS_BYTES),
-      dataPath("data", join(state, "ollama"), 1_288_490),
+    return [
+      dataPath("data", dataDir, 1_288_490),
+      dataPath("models", join(dataDir, "models"), OLLAMA_MODELS_BYTES),
+      serviceAccount("neutrino_ollama", accountHome),
     ];
-    return isWindows
-      ? paths
-      : [...paths, serviceAccount("neutrino_ollama", join(state, "ollama"))];
   }
   if (module === "comfyui") {
-    const data = join(state, "comfyui", "data");
     return [
-      dataPath("models", join(data, "models"), 13_421_772_800),
-      dataPath("outputs", join(data, "output"), 734_003_200),
-      dataPath("data", data, 2_684_354_560),
-      dataPath("venv", join(state, "comfyui", "venv"), 6_120_328_806),
-      serviceAccount("neutrino_comfyui", join(state, "comfyui")),
+      dataPath("data", dataDir, 2_684_354_560),
+      dataPath("models", join(dataDir, "data", "models"), 13_421_772_800),
+      dataPath("output", join(dataDir, "data", "output"), 734_003_200),
+      serviceAccount("neutrino_comfyui", accountHome),
     ];
   }
   if (module === "opencode") {
+    const folder = isWindows
+      ? ["AppData", "Local", "Neutrino", "agent", module]
+      : [".local", "share", "neutrino", "agent", module];
     return [DEMO_ACCOUNT, DEMO_SECOND_ACCOUNT].map((account) =>
-      accountData(account, join(home(account), ".config", "opencode")),
+      accountData(account, join(home(account), ...folder)),
     );
   }
-  if (module === "gitea") {
+  if (module === "gitea" && platformOs !== "linux") {
     return [
+      dataPath("data", dataDir, 52_428_800),
       dataPath(
         "repositories",
-        join(state, "gitea", "data", "gitea-repositories"),
+        join(dataDir, "data", "gitea_repositories"),
         2_147_483_648,
       ),
-      dataPath("data", join(state, "gitea", "data"), 52_428_800),
-      serviceAccount("neutrino_gitea", join(state, "gitea")),
     ];
   }
   return [];

@@ -55,6 +55,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_ASTRBOT_MODULE,
     DEVICE_AYAKALEAF_MODULE,
     DEVICE_COMFYUI_MODULE,
+    DEVICE_CONFLICT_MARK_SUFFIX,
     DEVICE_HERMES_WEBUI_MODULE,
     DEVICE_METHOD_AGENT,
     DEVICE_METHOD_CONTAINER,
@@ -141,6 +142,7 @@ from neutrino_hub.web.models import (
     ModuleCatalogView,
     ModuleComponentView,
     ModuleComponentsRequest,
+    ModuleUninstallRequest,
     ModuleVersionEntryView,
     ModuleVersionRequest,
     ModuleVersionView,
@@ -174,6 +176,15 @@ CODE_COMPONENT_UNKNOWN = "component_unknown"
 CODE_COMPONENT_UNSUPPORTED = "component_unsupported"
 CODE_COMPONENTS_EMPTY = "components_empty"
 CODE_NETWORK_APP_NOT_CHOSEN = "network_app_not_chosen"
+# What every press on a module is refused with while the machine reports a
+# person's copy the module cannot run beside.
+CODE_MODULE_CONFLICT = "module_conflict"
+# The fields a row's conflict carries, as the agent reports them.
+CONFLICT_FIELDS = ("name", "version", "source")
+# What an uninstall naming a data path the row does not report is refused
+# with, and the fields a row's data path carries as text.
+CODE_MODULE_DATA_UNKNOWN = "module_data_unknown"
+DATA_PATH_FIELDS = ("id", "kind", "path", "account")
 # What the file share's folder read refuses a share's folder with.
 CODE_SHARE_PATH_MISSING = "share_path_missing"
 CODE_SHARE_PATH_LINK = "share_path_link"
@@ -203,6 +214,8 @@ class DeviceModuleContext:
         details: The live reads the last report carried.
         task: The module's last task as the machine reports it; None before
             its first.
+        conflict: The person's copy the module cannot run beside, as the
+            machine reports it; None for none.
     """
 
     key: str
@@ -218,6 +231,7 @@ class DeviceModuleContext:
     params: dict = field(default_factory=dict)
     details: dict = field(default_factory=dict)
     task: "dict | None" = None
+    conflict: "dict | None" = None
 
     def fields(self) -> dict:
         """What every per-device view carries beside its own fields."""
@@ -240,6 +254,7 @@ class DeviceModuleContext:
         self.params = observed["params"]
         self.details = observed["details"]
         self.task = observed["task"]
+        self.conflict = observed["conflict"]
 
 
 @router.get("", response_model=DeviceModuleListView)
@@ -537,6 +552,7 @@ def set_module_version(
     if manifest is None:
         raise _refusal(status.HTTP_404_NOT_FOUND, CODE_MODULE_UNKNOWN, name=module)
     _refuse_obsolete(manifest, module)
+    require_no_conflict(runtime, key, module)
     platform = runtime.device_platform.get(key, {})
     _, entry = resolve_platform_entry(manifest, platform)
     details = module_status(runtime, key, module, manifest=manifest)["details"]
@@ -604,6 +620,7 @@ def set_module_auto_update(
     if manifest is None:
         raise _refusal(status.HTTP_404_NOT_FOUND, CODE_MODULE_UNKNOWN, name=module)
     _refuse_obsolete(manifest, module)
+    require_no_conflict(runtime, key, module)
     platform = runtime.device_platform.get(key, {})
     _, entry = resolve_platform_entry(manifest, platform)
     details = module_status(runtime, key, module, manifest=manifest)["details"]
@@ -659,6 +676,7 @@ def set_module_components(
     if manifest is None:
         raise _refusal(status.HTTP_404_NOT_FOUND, CODE_MODULE_UNKNOWN, name=module)
     _refuse_obsolete(manifest, module)
+    require_no_conflict(runtime, key, module)
     platform = runtime.device_platform.get(key, {})
     _, entry = resolve_platform_entry(manifest, platform)
     if not request.components:
@@ -910,30 +928,93 @@ def _refuse_program(module: str) -> None:
 
 @router.post("/uninstall", response_model=DeviceModuleListView)
 def uninstall_module(
-    request: DeviceModuleRequest, runtime: PanelRuntime = Depends(get_runtime)
+    request: ModuleUninstallRequest, runtime: PanelRuntime = Depends(get_runtime)
 ) -> DeviceModuleListView:
-    """Ask for one module off a device; its data stays.
+    """Ask for one module off a device; the data paths ``delete`` names go with it, and the rest stays.
 
     Args:
-        request: The device and the module.
+        request: The device, the module and the ids of the data paths to
+            delete; none keeps every one.
         runtime: The shared runtime.
 
     Returns:
         The modules after ``want: absent`` was written and pushed.
 
     Raises:
-        HTTPException: As :func:`install_module`, and 409 ``module_in_use
-            {modules}`` while an installed module requires the module.
+        HTTPException: As :func:`install_module`, 409 ``module_in_use
+            {modules}`` while an installed module requires the module, and
+            400 ``module_data_unknown {id}`` for an id the module's row does
+            not report.
 
     Note:
         A container module's gateway key is voided, and Ollama's models
         leave the context lengths' pools.
     """
-    listed = _set_want(runtime, request, CHANNEL_MODULE_STATE_ABSENT)
+    reported = {
+        path["id"]
+        for path in module_status(
+            runtime, _require_device(request.device_id).id, request.module
+        )["data_paths"]
+    }
+    for path_id in request.delete:
+        if path_id not in reported:
+            raise _refusal(
+                status.HTTP_400_BAD_REQUEST, CODE_MODULE_DATA_UNKNOWN, id=path_id
+            )
+    listed = _set_want(
+        runtime, request, CHANNEL_MODULE_STATE_ABSENT, delete=list(request.delete)
+    )
     end_device_shares(runtime, request.device_id, request.module)
     if request.module == DEVICE_OLLAMA_MODULE:
         runtime.ollama_gateway.forget_lengths(request.device_id)
     return listed
+
+
+@router.post("/conflict/remove", response_model=DeviceModuleListView)
+def remove_conflict(
+    request: DeviceModuleRequest, runtime: PanelRuntime = Depends(get_runtime)
+) -> DeviceModuleListView:
+    """Ask the machine to remove the person's copy one module cannot run beside.
+
+    A fresh conflict mark goes into the module's entry of the state, and the
+    module is named there: a module ``modules.json`` does not name, or names
+    settled, is written ``absent``, and a takeover ends. The agent removes
+    the copy the way it came, then makes the module's ``want`` true.
+
+    Args:
+        request: The device and the module.
+        runtime: The shared runtime.
+
+    Returns:
+        The modules after the mark was written and pushed; unchanged when
+        the row names no conflict.
+
+    Raises:
+        HTTPException: 404 ``module_unknown``, ``device_unknown``; 409
+            ``agent_offline``; 500 ``config_unwritable``.
+    """
+    module = request.module
+    manifest = load_module_manifests().get(module)
+    if manifest is None:
+        raise _refusal(status.HTTP_404_NOT_FOUND, CODE_MODULE_UNKNOWN, name=module)
+    key = _require_device(request.device_id).id
+    if not runtime.agent_sessions.is_online(key):
+        raise _refusal(status.HTTP_409_CONFLICT, CODE_AGENT_OFFLINE, device_id=key)
+    if module_status(runtime, key, module, manifest=manifest)["conflict"] is None:
+        return list_modules(request.device_id, runtime)
+    store = runtime.desired_states
+    try:
+        with CONFIG_WRITE_LOCK:
+            if DEVICE_METHOD_AGENT not in manifest_methods(manifest):
+                held = store.modules(key).get(module)
+                if held is None or held.get("is_settled"):
+                    store.set_want(key, module, CHANNEL_MODULE_STATE_ABSENT)
+                store.end_takeover(key, module)
+            DeviceRetryMarks().mark(key, module + DEVICE_CONFLICT_MARK_SUFFIX)
+    except OSError as error:
+        raise _config_unwritable(error) from error
+    push_state(runtime, key)
+    return list_modules(request.device_id, runtime)
 
 
 @router.get("/journal", response_model=JournalView)
@@ -1000,6 +1081,7 @@ def module_router(
     ):
         context = device_context(runtime, module, request.device_id)
         require_online(context)
+        require_no_conflict(runtime, context.key, module)
         record_apply(runtime, context)
         mark_retry(runtime, context.key, module)
         push_state(runtime, context.key)
@@ -1110,14 +1192,17 @@ def module_status(
 
     Returns:
         ``{"state", "is_active", "version", "code", "params", "details",
-        "task", "step"}``, the details as the agent sent them and the
+        "task", "step", "conflict", "data_paths"}``, the details as the agent
+        sent them and the
         version the one they name; the state is ``unknown`` until the agent
         has said, and ``absent`` for a ``container`` module a report from
         the device leaves out and nothing asks to have, since the agent
         observes one only once a state names it. The task is the module's
         last one: None before its
         first, and None for a task outside the protocol's shape. The step is
-        the one the module's kept failure failed at, None without one.
+        the one the module's kept failure failed at, None without one. The
+        conflict is the person's copy the row names, ``{name, version,
+        source}``, None for none.
     """
     reported = runtime.device_modules.get(key, {}).get(module) or {}
     details = reported.get("details")
@@ -1132,7 +1217,62 @@ def module_status(
         "details": dict(details),
         "task": reported_task(reported.get("task")),
         "step": reported_step(reported.get("step")),
+        "conflict": reported_conflict(reported.get("conflict")),
+        "data_paths": reported_data_paths(reported.get("data_paths")),
     }
+
+
+def reported_data_paths(held: object) -> list:
+    """A module row's ``data_paths`` as the panel's views take them. Pure.
+
+    Args:
+        held: What the row carries.
+
+    Returns:
+        ``{id, kind, path, account}`` each as text, ``size_bytes`` beside
+        where the row names a whole number; an entry with no id is left
+        out.
+    """
+    paths = []
+    for entry in held if isinstance(held, list) else []:
+        if not isinstance(entry, dict) or not str(entry.get("id") or ""):
+            continue
+        path = {field: str(entry.get(field) or "") for field in DATA_PATH_FIELDS}
+        size = entry.get("size_bytes")
+        if isinstance(size, int) and not isinstance(size, bool) and size >= 0:
+            path["size_bytes"] = size
+        paths.append(path)
+    return paths
+
+
+def reported_conflict(held: object) -> "dict | None":
+    """A module row's ``conflict`` as the panel's views take it. Pure.
+
+    Args:
+        held: What the row carries.
+
+    Returns:
+        ``{name, version, source}`` as text; None for none, or for one
+        that names no program.
+    """
+    if not isinstance(held, dict) or not str(held.get("name") or ""):
+        return None
+    return {field: str(held.get(field) or "")[:200] for field in CONFLICT_FIELDS}
+
+
+def require_no_conflict(runtime: PanelRuntime, key: str, module: str) -> None:
+    """Refuse a press on a module while its machine reports a person's copy beside it.
+
+    Args:
+        runtime: The shared runtime.
+        key: The device.
+        module: The module.
+
+    Raises:
+        HTTPException: 409 ``module_conflict {module}``.
+    """
+    if module_status(runtime, key, module)["conflict"] is not None:
+        raise _refusal(status.HTTP_409_CONFLICT, CODE_MODULE_CONFLICT, module=module)
 
 
 def reported_step(step: object) -> "dict | None":
@@ -1359,8 +1499,11 @@ def store_config(
         HTTPException: 409 ``agent_offline`` when the device has no socket,
             400 with the agent's own code when it refuses the
             configuration, 502 when the agent could not be asked, 500
-            ``config_unwritable`` when the configuration cannot be written.
+            ``config_unwritable`` when the configuration cannot be written,
+            409 ``module_conflict {module}`` while the machine reports a
+            person's copy beside the module.
     """
+    require_no_conflict(runtime, context.key, context.module)
     validate_config(runtime, context, config)
     written = dict(config)
     write_module_config(runtime, context.key, context.module, written)
@@ -1586,7 +1729,11 @@ def run_command(
 
 
 def _set_want(
-    runtime: PanelRuntime, request: DeviceModuleRequest, want: str
+    runtime: PanelRuntime,
+    request: DeviceModuleRequest,
+    want: str,
+    *,
+    delete: "list | None" = None,
 ) -> DeviceModuleListView:
     """Write one module's ``want`` on one device, push it, and answer the list.
 
@@ -1607,6 +1754,8 @@ def _set_want(
         runtime: The shared runtime.
         request: The device and the module.
         want: What the device is to make of the module.
+        delete: The data paths an uninstall deletes, kept beside ``want``;
+            empty keeps every one, and None leaves what is stored.
 
     Returns:
         The modules after the write and the push.
@@ -1622,9 +1771,10 @@ def _set_want(
             ``module_in_use {modules}`` when uninstalling a module an
             installed module requires, 409 ``module_obsolete {module}`` when
             installing a module no longer supported, or starting one the
-            machine does not report installed, 409 ``agent_offline`` when
-            the device has no socket, 502 when the socket did not take the
-            state in time.
+            machine does not report installed, 409 ``module_conflict
+            {module}`` while the machine reports a person's copy beside the
+            module, 409 ``agent_offline`` when the device has no socket, 502
+            when the socket did not take the state in time.
     """
     manifests = load_module_manifests()
     manifest = manifests.get(request.module)
@@ -1636,6 +1786,7 @@ def _set_want(
             status.HTTP_400_BAD_REQUEST, CODE_MODULE_NOT_OPTIONAL, name=module
         )
     key = _require_device(request.device_id).id
+    require_no_conflict(runtime, key, module)
     platform = runtime.device_platform.get(key, {})
     _, entry = resolve_platform_entry(manifest, platform)
     if entry is None and platform:
@@ -1692,6 +1843,8 @@ def _set_want(
                     machine_gpus(runtime.device_metrics.get(key)),
                 )
             runtime.desired_states.set_want(key, module, want)
+            if delete is not None:
+                runtime.desired_states.set_delete(key, module, delete)
             if is_present:
                 auto_update_device(runtime, key, [module])
             if is_retried:

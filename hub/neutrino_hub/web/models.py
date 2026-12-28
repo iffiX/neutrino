@@ -2703,6 +2703,12 @@ class DeviceModuleRequest(BaseModel):
     module: str
 
 
+class ModuleUninstallRequest(DeviceModuleRequest):
+    """An uninstall, with the ids of the data paths it deletes; none keeps all."""
+
+    delete: list[str] = Field(default_factory=list)
+
+
 class ModuleCatalogEntryView(BaseModel):
     """One module of the catalog, in the Add module dialog."""
 
@@ -3967,8 +3973,7 @@ class OllamaDeviceView(ModuleDeviceFields):
 
     # The version the machine reports; empty before it reports one.
     version: str = ""
-    # What the machine last reported: ``{is_running, port, version, found,
-    # has_package_mark}``.
+    # What the machine last reported: ``{is_running, port, version}``.
     details: dict = Field(default_factory=dict)
     # Whether the server answers, as the machine reports it.
     is_running: bool = False

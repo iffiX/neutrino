@@ -567,6 +567,8 @@
   "ui.modules.step.tex": "安装 TeX 宏包",
   "ui.modules.step.tools": "设置 {account} 的 AI 工具",
   "ui.modules.step.uninstall": "卸载模块",
+  "ui.modules.step.remove_conflict": "卸载已存在的冲突版本",
+  "ui.modules.step.remove_data": "删除选中的数据",
   "ui.modules.step.update_check": "读取更新设置",
   "ui.modules.step.verify": "检查安装结果",
   "ui.modules.step.wait_app": "等待应用启动",

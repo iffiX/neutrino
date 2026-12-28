@@ -1,5 +1,7 @@
-"""The Remote desktop module: one switch handed to the desktop host, and
-running while the copy listens."""
+"""The Remote desktop module: one switch handed to the desktop host,
+running while the copy listens, and a person's RustDesk as the row's
+conflict, a package removed through the package manager and an app through
+the host."""
 
 import pytest
 
@@ -14,6 +16,15 @@ class FakeHost:
         self.switches = []
         self.is_listening = False
         self.is_service = False
+        self.copy = {}
+        self.removed = []
+
+    def person_copy(self):
+        return dict(self.copy)
+
+    def remove_person_copy(self, copy):
+        self.removed.append(dict(copy))
+        self.copy = {}
 
     def set_switch(self, is_enabled):
         self.switches.append(is_enabled)
@@ -27,6 +38,13 @@ class FakeHost:
 
 class Linux(AgentPlatform):
     os_name = "linux"
+
+    def __init__(self):
+        self.removed = []
+
+    def remove_system_packages(self, names):
+        self.removed.append(list(names))
+        return ""
 
 
 class Mac(AgentPlatform):
@@ -83,3 +101,53 @@ def test_its_journal_is_rustdesks_unit_on_linux_only(runner):
 
     assert runner.journal_units() == ["rustdesk.service"]
     assert mac.journal_units() == []
+
+
+def test_no_person_s_rustdesk_is_no_conflict(runner):
+    assert runner.conflict() == {}
+    runner.remove_conflict()
+    assert runner.host.removed == []
+
+
+def test_a_packaged_rustdesk_is_the_conflict_and_goes_by_the_package_manager(
+    runner,
+):
+    runner.host.copy = {"package": "rustdesk", "version": "1.4.2", "source": "package"}
+    assert runner.conflict() == {
+        "name": "RustDesk",
+        "version": "1.4.2",
+        "source": "package",
+    }
+
+    def gone(names):
+        runner._platform.removed.append(list(names))
+        runner.host.copy = {}
+        return ""
+
+    runner._platform.remove_system_packages = gone
+    runner.remove_conflict()
+
+    assert runner._platform.removed == [["rustdesk"]]
+    assert runner.host.removed == []
+
+
+def test_an_app_goes_through_the_host(runner):
+    runner.host.copy = {
+        "app": "/Applications/RustDesk.app",
+        "version": "1.4.2",
+        "source": "app",
+    }
+
+    runner.remove_conflict()
+
+    assert runner.host.removed == [runner.host.removed[0]]
+    assert runner.conflict() == {}
+
+
+def test_a_copy_that_stands_after_its_removal_fails_the_step(runner):
+    runner.host.copy = {"package": "rustdesk", "version": "1.4.2", "source": "package"}
+
+    with pytest.raises(ModuleApplyError) as failed:
+        runner.remove_conflict()
+
+    assert failed.value.code == "conflict_remove_failed"

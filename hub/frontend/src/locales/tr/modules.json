@@ -567,6 +567,8 @@
   "ui.modules.step.tex": "TeX paketlerini yükle",
   "ui.modules.step.tools": "AI araçlarını ayarla, hesap: {account}",
   "ui.modules.step.uninstall": "Modülü kaldır",
+  "ui.modules.step.remove_conflict": "Çakışan kurulumu kaldır",
+  "ui.modules.step.remove_data": "Seçilen verileri sil",
   "ui.modules.step.update_check": "Güncelleme ayarını oku",
   "ui.modules.step.verify": "Yüklemeyi denetle",
   "ui.modules.step.wait_app": "Uygulamanın başlamasını bekle",

@@ -134,6 +134,42 @@ def test_a_takeover_s_mark_reaches_the_state_until_a_press_ends_it(config):
     }
 
 
+def test_a_conflict_s_mark_reaches_the_module_s_entry_beside_its_retry_mark(config):
+    store = DesiredStateStore()
+    store.set_want(DEVICE, "samba", "absent")
+
+    desired, _ = store.compose(
+        DEVICE,
+        PLATFORM,
+        retry_marks={"samba/conflict": "c1", "remote_desktop/conflict": "c2"},
+    )
+
+    assert desired["modules"]["samba"]["conflict_mark"] == "c1"
+    assert "retry_mark" not in desired["modules"]["samba"]
+    assert desired["modules"]["remote_desktop"]["conflict_mark"] == "c2"
+    assert "conflict_mark" not in desired["modules"]["terminal"]
+
+
+def test_an_uninstall_s_delete_list_is_kept_and_sent_while_it_wants_absent(config):
+    store = DesiredStateStore()
+    store.set_want(DEVICE, "gitea", "absent")
+    store.set_delete(DEVICE, "gitea", ["data", "repositories"])
+
+    desired, _ = store.compose(DEVICE, PLATFORM)
+    assert store.modules(DEVICE)["gitea"]["delete"] == ["data", "repositories"]
+    assert desired["modules"]["gitea"]["delete"] == ["data", "repositories"]
+
+    store.set_want(DEVICE, "gitea", "installed")
+    desired, _ = store.compose(DEVICE, PLATFORM)
+    assert "delete" not in store.modules(DEVICE)["gitea"]
+    assert "delete" not in desired["modules"]["gitea"]
+
+    store.set_want(DEVICE, "gitea", "absent")
+    store.set_delete(DEVICE, "gitea", ["data"])
+    store.set_delete(DEVICE, "gitea", [])
+    assert "delete" not in store.modules(DEVICE)["gitea"]
+
+
 def test_a_version_ends_a_takeover_and_keeps_the_want(config):
     store = DesiredStateStore()
     store.set_want(DEVICE, "vscode", "running", is_taken_over=True)

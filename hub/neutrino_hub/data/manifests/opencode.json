@@ -37,7 +37,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/opencode/package/bin/opencode --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -59,7 +59,7 @@
             }
           ],
           "verify": "/var/lib/neutrino/agent/opencode/package/bin/opencode --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -81,7 +81,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/opencode/package/bin/opencode\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -103,7 +103,7 @@
             }
           ],
           "verify": "\"/Library/Application Support/Neutrino/agent/state/opencode/package/bin/opencode\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -125,7 +125,7 @@
             }
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\opencode\\package\\bin\\opencode.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     },
@@ -147,7 +147,7 @@
             }
           ],
           "verify": "\"%ProgramData%\\Neutrino\\agent\\state\\opencode\\package\\bin\\opencode.exe\" --version",
-          "uninstall": {"post_uninstall": [], "is_data_kept": true}
+          "uninstall": {"post_uninstall": []}
         }
       }
     }

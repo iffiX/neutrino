@@ -245,6 +245,7 @@ class GiteaModuleRunner(ModuleRunner):
 
     runner = "gitea"
     name = "gitea"
+    data_parts = (("repositories", ("data", "gitea_repositories")),)
 
     def __init__(
         self,

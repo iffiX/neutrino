@@ -141,7 +141,7 @@ def test_each_platform_gets_the_entry_its_platform_resolves_to(box):
                             }
                         ],
                         "verify": "engine --version",
-                        "uninstall": {"post_uninstall": [], "is_data_kept": True},
+                        "uninstall": {"post_uninstall": []},
                     },
                 },
             },

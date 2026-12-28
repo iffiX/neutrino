@@ -3,13 +3,15 @@
 With the switch on the agent writes ``com.carriez.RustDesk_service`` into
 ``/Library/LaunchDaemons`` and ``com.carriez.RustDesk_server`` into
 ``/Library/LaunchAgents``, both running its copy, and bootstraps the service
-into the system domain and the session job into the seated account's. A
-plist found under either name that is not the agent's is moved to
-``kept/`` first. With the switch off both jobs are booted out of every session
-its copy runs in and the agent's plists deleted; what was kept is moved back
-and bootstrapped again.
+into the system domain and the session job into the seated account's. With
+the switch off both jobs are booted out of every session its copy runs in
+and the agent's plists deleted. The publisher's app in ``/Applications`` is
+a conflict, which the module reports and the person's press removes: its
+jobs booted out and their plists deleted, its processes ended, its bundle
+deleted.
 
-Not pure: drives launchd, writes plists and ends processes.
+Not pure: drives launchd, writes plists, deletes the person's bundle and
+ends processes.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -19,12 +21,12 @@ from __future__ import annotations
 import os
 import plistlib
 import posixpath
-import shutil
 import signal
 import time
 
 from neutrino_agent.modules.remote_desktop.constants import (
     REMOTE_DESKTOP_DARWIN_APP,
+    REMOTE_DESKTOP_DARWIN_PERSON_APP,
     REMOTE_DESKTOP_DARWIN_PROGRAM_MARK,
     REMOTE_DESKTOP_DARWIN_ROOT_SETTINGS,
     REMOTE_DESKTOP_DARWIN_SEAT_SETTINGS,
@@ -36,7 +38,13 @@ from neutrino_agent.modules.remote_desktop.constants import (
     REMOTE_DESKTOP_STOP_TIMEOUT_S,
 )
 from neutrino_agent.modules.remote_desktop.linux_applier import is_viewer
+from neutrino_agent.modules.shared.conflict import (
+    CONFLICT_SOURCE_APP,
+    bundle_version,
+    is_plain_path,
+)
 from neutrino_agent.modules.shared.subprocess_run import run as run_command
+from neutrino_agent.modules.shared.unpacked_tree import remove_tree
 
 LAUNCHCTL = "/bin/launchctl"
 LSOF = "/usr/sbin/lsof"
@@ -121,7 +129,7 @@ def console_uid() -> "int | None":
 
 
 class RemoteDesktopDarwinApplier:
-    """Takes RustDesk over on macOS and gives it back."""
+    """Registers the agent's RustDesk on macOS, and finds and removes a person's copy."""
 
     def __init__(
         self,
@@ -134,10 +142,11 @@ class RemoteDesktopDarwinApplier:
         kill=os.kill,
         sleep=time.sleep,
         seat_uid=None,
+        person_app: str = REMOTE_DESKTOP_DARWIN_PERSON_APP,
     ):
         """
         Args:
-            kept_dir: Where what is kept aside goes.
+            kept_dir: The module's folder of kept files.
             run: Runs one command as :func:`subprocess_run.run` does; None
                 runs it.
             app: The agent's copy of the bundle.
@@ -147,6 +156,7 @@ class RemoteDesktopDarwinApplier:
             sleep: Waits a number of seconds.
             seat_uid: Returns the uid at the screen, None for nobody; None
                 asks the system configuration.
+            person_app: Where the publisher's app stands.
         """
         self.program = posixpath.join(app, "Contents", "MacOS", "RustDesk")
         self._app = app
@@ -159,6 +169,57 @@ class RemoteDesktopDarwinApplier:
         self._kill = kill
         self._sleep = sleep
         self._seat_uid = seat_uid if seat_uid is not None else console_uid
+        self._person_app = person_app
+
+    def person_copy(self) -> dict:
+        """The publisher's RustDesk app the person installed.
+
+        Returns:
+            ``{app, version, source}``, the version its ``Info.plist``
+            names; empty when it is not there.
+        """
+        if not os.path.isdir(self._person_app) or self._person_app == self._app:
+            return {}
+        return {
+            "app": self._person_app,
+            "version": bundle_version(self._person_app),
+            "source": CONFLICT_SOURCE_APP,
+        }
+
+    def remove_person_copy(self, copy: dict, *, log=print) -> None:
+        """Boot the person's RustDesk's jobs out, delete their plists, end its processes and delete its bundle.
+
+        Args:
+            copy: The copy, as :meth:`person_copy` gives it.
+            log: Called with a line for each thing done.
+
+        Raises:
+            OSError: When a file cannot be deleted.
+        """
+        app = str(copy.get("app", "") or "")
+        if not app or not is_plain_path(app):
+            return
+        for label, path, _ in self._plists:
+            if (
+                not os.path.isfile(path)
+                or self._is_own(path)
+                or not (self._is_of(path, app))
+            ):
+                continue
+            seat_uid = self._seat_uid()
+            if label == REMOTE_DESKTOP_DARWIN_SERVICE_LABEL:
+                domain = f"system/{label}"
+            else:
+                domain = f"gui/{seat_uid}/{label}" if seat_uid else ""
+            if domain:
+                self._run([LAUNCHCTL, "bootout", domain], is_checked=False)
+            os.unlink(path)
+        prefix = app + "/"
+        self._end(
+            [pid for pid, program, _ in self._rustdesk() if program.startswith(prefix)]
+        )
+        remove_tree(app)
+        log(f"remote_desktop: removed {app}")
 
     def is_copy_present(self) -> bool:
         """Whether the agent's copy is on the machine."""
@@ -192,26 +253,6 @@ class RemoteDesktopDarwinApplier:
             is_checked=False,
         )
         return printed.exit_code == 0 and "state = running" in printed.stdout
-
-    def keep_aside(self) -> dict:
-        """Move aside each plist under upstream's names that is not the
-        agent's.
-
-        Returns:
-            ``{"plists": [file name, ...]}``, empty when none was found.
-
-        Raises:
-            OSError: When a plist cannot be moved.
-        """
-        moved = []
-        for _, path, _ in self._plists:
-            if os.path.isfile(path) and not self._is_own(path):
-                os.makedirs(self._kept_dir, mode=0o700, exist_ok=True)
-                shutil.move(
-                    path, posixpath.join(self._kept_dir, posixpath.basename(path))
-                )
-                moved.append(posixpath.basename(path))
-        return {"plists": moved} if moved else {}
 
     def stop_hosts(self) -> None:
         """Boot both jobs out and end every RustDesk host left, viewers
@@ -262,26 +303,6 @@ class RemoteDesktopDarwinApplier:
             if self._is_own(path):
                 os.unlink(path)
         self._end(self.copy_pids())
-
-    def restore(self) -> None:
-        """Move the kept plists back and bootstrap them again.
-
-        Raises:
-            OSError: When a kept plist cannot be moved back.
-        """
-        seat_uid = self._seat_uid()
-        for label, path, _ in self._plists:
-            kept = posixpath.join(self._kept_dir, posixpath.basename(path))
-            if not os.path.isfile(kept):
-                continue
-            shutil.move(kept, path)
-            if label == REMOTE_DESKTOP_DARWIN_SERVICE_LABEL:
-                self._run([LAUNCHCTL, "bootstrap", "system", path], is_checked=False)
-            elif seat_uid:
-                self._run(
-                    [LAUNCHCTL, "bootstrap", f"gui/{seat_uid}", path],
-                    is_checked=False,
-                )
 
     def copy_pids(self) -> list:
         """The processes of the agent's copy."""
@@ -412,6 +433,10 @@ class RemoteDesktopDarwinApplier:
             )
 
     def _is_own(self, path: str) -> bool:
+        return self._is_of(path, self._app)
+
+    def _is_of(self, path: str, app: str) -> bool:
+        """Whether a plist's job runs a program of one bundle."""
         try:
             with open(path, "rb") as stream:
                 job = plistlib.load(stream)
@@ -419,7 +444,7 @@ class RemoteDesktopDarwinApplier:
             return False
         arguments = job.get("ProgramArguments") if isinstance(job, dict) else None
         return isinstance(arguments, list) and any(
-            str(argument).startswith(self._app + "/") for argument in arguments
+            str(argument).startswith(app + "/") for argument in arguments
         )
 
     def _end(self, pids: list) -> None:

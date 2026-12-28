@@ -162,6 +162,15 @@ AGENT_PACKAGE_CACHE_DIR = UTILS_STATE_ROOT / "agent_cache"
 DEVICE_RETRY_MARKS_PATH = UTILS_STATE_ROOT / "device_retry_marks.json"
 DEVICE_RETRY_MARK_KEY = "retry_mark"
 DEVICE_RETRY_MARK_BYTES = 8
+# The press on a conflict's removal: its mark is kept beside the retry marks
+# under the module's name and this suffix, and goes into the module's entry
+# under this key (agent.md, "Parallel, never take over").
+DEVICE_CONFLICT_MARK_SUFFIX = "/conflict"
+DEVICE_CONFLICT_MARK_KEY = "conflict_mark"
+# The ids of the data paths an uninstall deletes, kept in the module's entry
+# of modules.json beside ``want: absent`` and sent in its entry of the state
+# (module_install.md, "What an uninstall removes").
+DEVICE_DELETE_KEY = "delete"
 # The key of the mark a module the hub took over carries, in ``modules.json``
 # and in its entry of the state, until the person's first press on it.
 DEVICE_TAKEN_OVER_KEY = "is_taken_over"

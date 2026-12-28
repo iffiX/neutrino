@@ -13,7 +13,7 @@ gets a task, :class:`ModuleTask`, that makes its actual state equal its
 
 | ``want`` | The task ensures |
 | --- | --- |
-| ``absent`` | the software is uninstalled by its recipe, the configuration the hub wrote and the configured mark are gone; the data stays |
+| ``absent`` | the software is uninstalled by its recipe, the configuration the hub wrote and the configured mark are gone; the data the entry's ``delete`` names is deleted, the rest stays |
 | ``installed`` | the software is there; nothing is configured, nothing started |
 | ``stopped`` | the software is there, the configuration applied, the unit stopped |
 | ``running`` | the software is there, the configuration applied, the unit up |
@@ -61,6 +61,7 @@ import time
 
 from neutrino_agent import AGENT_BUILD
 from neutrino_agent.constants import (
+    AGENT_CONFLICT_MARK_KEY,
     AGENT_CONTAINERS_MODULE,
     AGENT_DESIRED_STATE_PATH,
     AGENT_LEAVING_KEY,
@@ -628,7 +629,11 @@ class DesiredStateApplier:
         ``running`` one ``configure`` step that checks the configuration
         and writes nothing. An entry of the stop that follows a leave plans
         no install and no version switch either, and the configure steps
-        only for a module the presence check finds.
+        only for a module the presence check finds. While the runner reports
+        a person's copy it cannot run beside, the entry plans nothing,
+        unless it carries a ``conflict_mark`` the module has not acted on:
+        then the ``remove_conflict`` step comes first and the rest is
+        planned as above.
 
         Args:
             task: The task.
@@ -645,6 +650,20 @@ class DesiredStateApplier:
             return PLAN_CONFIGURE, self._ai_tools.steps(
                 entry.get("section"), receive=self.receive
             )
+        if self._engine.conflict_of(name, entry):
+            if not self._engine.is_conflict_mark_new(
+                name, str(entry.get(AGENT_CONFLICT_MARK_KEY, "") or "")
+            ):
+                self._log(task_line(name, "a copy installed outside Neutrino stands"))
+                return PLAN_CONFIGURE, []
+            removal = self._engine.conflict_steps(name, entry)
+            kind, steps = self._plan_module(task, entry, has_installed=has_installed)
+            return kind, removal + steps
+        return self._plan_module(task, entry, has_installed=has_installed)
+
+    def _plan_module(self, task, entry: dict, *, has_installed: bool) -> tuple:
+        """Plan a module's steps from its entry, as :meth:`plan_task` says, its conflict aside."""
+        name = task.name
         want = str(entry.get("want", "") or "")
         if want == AGENT_WANT_ABSENT:
             if (
