@@ -60,6 +60,11 @@ runs the server's own Node.js on `out/server-main.js`:
 | Linux, macOS | `--socket-path <run-dir>/vs_codium.sock`, `<run-dir>` being `vs_codium/run/<account>/` under the state root, owned by the account, mode 700, so root and the account alone open it |
 | Windows | `--host 127.0.0.1 --port <upstream port>`, a loopback port the agent picks and keeps in the record as `upstream_port` |
 
+The socket is the service's stale file, deleted before each start
+([module_template.md](../module_template.md), "The run"): the server
+leaves it when it stops, and a start on a socket that is there fails with
+`EADDRINUSE` and keeps running with nothing listening.
+
 On every system it runs with `--connection-token-file` naming
 `vs_codium/tokens/<account>.token`, the account's own file, mode 600, which
 holds the connection token the server checks itself: `HMAC-SHA256(secret,

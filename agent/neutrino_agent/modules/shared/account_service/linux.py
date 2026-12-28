@@ -43,6 +43,7 @@ from neutrino_agent.modules.shared.account_service.constants import (
     ACCOUNT_SERVICE_READ_DIR_MODE,
     ACCOUNT_SERVICE_READ_FILE_ACL,
     ACCOUNT_SERVICE_READ_FILE_MODE,
+    ACCOUNT_SERVICE_REMOVE_PROGRAM,
     ACCOUNT_SERVICE_SESSION_DIR_NAME,
     ACCOUNT_SERVICE_SESSION_TARGET,
     ACCOUNT_SERVICE_TEMPLATE_ACCOUNT,
@@ -85,6 +86,10 @@ def render_unit(template, *, environment_dir: str) -> str:
         lines.append(f"UMask={template.umask}")
     if template.is_output_discarded:
         lines += ["StandardOutput=null", "StandardError=null"]
+    lines += [
+        f"ExecStartPre=-{ACCOUNT_SERVICE_REMOVE_PROGRAM} -f -- {path}"
+        for path in template.stale_files
+    ]
     lines += [
         f"ExecStart={' '.join(template.command)}",
         "Restart=always",

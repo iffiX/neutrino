@@ -22,6 +22,7 @@ from __future__ import annotations
 import contextlib
 import os
 import plistlib
+import shlex
 import shutil
 import stat
 import subprocess
@@ -39,10 +40,12 @@ from neutrino_agent.modules.shared.account_service import (
 from neutrino_agent.modules.shared.account_service.constants import (
     ACCOUNT_SERVICE_DARWIN_READ_DIR_RIGHTS,
     ACCOUNT_SERVICE_DARWIN_READ_FILE_RIGHTS,
+    ACCOUNT_SERVICE_DARWIN_SHELL,
     ACCOUNT_SERVICE_LOG_SUFFIX,
     ACCOUNT_SERVICE_PLIST_SUFFIX,
     ACCOUNT_SERVICE_READ_DIR_MODE,
     ACCOUNT_SERVICE_READ_FILE_MODE,
+    ACCOUNT_SERVICE_REMOVE_PROGRAM,
     ACCOUNT_SERVICE_SESSION_DIR_NAME,
 )
 from neutrino_agent.modules.shared.handle_walk import make_dirs, open_dir
@@ -66,7 +69,7 @@ def render_plist(service, *, home: str, log_path: str) -> bytes:
     document = {
         "Label": label(service.name, service.account),
         "UserName": service.account,
-        "ProgramArguments": list(service.command),
+        "ProgramArguments": program_arguments(service),
         "RunAtLoad": True,
         "KeepAlive": True,
     }
@@ -84,6 +87,29 @@ def render_plist(service, *, home: str, log_path: str) -> bytes:
     if service.is_process_group_abandoned:
         document["AbandonProcessGroup"] = True
     return plistlib.dumps(document)
+
+
+def program_arguments(service) -> list:
+    """The job's argument vector: the command, behind a shell that deletes the stale files first when the service names some.
+
+    Args:
+        service: The service.
+
+    Returns:
+        The command; with stale files, ``/bin/sh -c '/bin/rm -f -- <files>;
+        exec "$@"' sh <command>``.
+    """
+    if not service.stale_files:
+        return list(service.command)
+    files = " ".join(shlex.quote(path) for path in service.stale_files)
+    script = f'{ACCOUNT_SERVICE_REMOVE_PROGRAM} -f -- {files}; exec "$@"'
+    return [
+        ACCOUNT_SERVICE_DARWIN_SHELL,
+        "-c",
+        script,
+        os.path.basename(ACCOUNT_SERVICE_DARWIN_SHELL),
+        *service.command,
+    ]
 
 
 def plist_path(service, machine) -> str:
