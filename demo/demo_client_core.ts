@@ -445,6 +445,7 @@ interface DemoSshForward {
   is_autostart: boolean;
   state: "running" | "stopped" | "failing";
   code: string;
+  params: Record<string, unknown>;
 }
 
 const DEMO_SSH_SECOND_ACCOUNT = "lab";
@@ -604,6 +605,7 @@ export class DemoClientCore {
       is_autostart: true,
       state: "running",
       code: "",
+      params: {},
     },
     {
       name: "grafana",
@@ -618,6 +620,7 @@ export class DemoClientCore {
       is_autostart: false,
       state: "running",
       code: "",
+      params: {},
     },
     {
       name: "postgres",
@@ -632,6 +635,22 @@ export class DemoClientCore {
       is_autostart: true,
       state: "failing",
       code: FORWARD_PORT_IN_USE,
+      params: {},
+    },
+    {
+      name: "notebook",
+      local_port: 8890,
+      target_host: "10.8.0.30",
+      target_port: 8888,
+      via_kind: "jump",
+      via_hub_id: "",
+      via_device_id: "",
+      via_account: "",
+      via_jump: "old-login",
+      is_autostart: false,
+      state: "stopped",
+      code: "",
+      params: {},
     },
   ];
 
@@ -1818,6 +1837,7 @@ export class DemoClientCore {
       is_autostart: body.is_autostart === true,
       state: "stopped",
       code: "",
+      params: {},
     };
     if (held === undefined) {
       this.forwards.push(forward);
