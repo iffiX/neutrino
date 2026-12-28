@@ -154,6 +154,7 @@ def test_a_file_an_older_build_wrote_is_read_without_its_keys(tmp_path):
         "local_ports": {},
         "files_addresses": {},
         "ssh_jump_hosts": [],
+        "ssh_forwards": [],
         "mounts": {"r1": RECORD},
     }
 
@@ -177,6 +178,35 @@ def test_the_jump_hosts_are_kept_in_order_and_one_of_another_shape_is_dropped(
     assert store.ssh_jump_hosts() == [jump, dict(jump, name="gpu2")]
     store.set_ssh_jump_hosts([dict(jump, port="22")])
     assert store.ssh_jump_hosts() == []
+
+
+def test_the_port_forwards_are_kept_in_order_and_one_of_another_shape_is_dropped(
+    tmp_path,
+):
+    store = ClientServiceStore(path=str(tmp_path / "state.json"))
+    forward = {
+        "name": "jupyter",
+        "local_port": 8888,
+        "target_host": "127.0.0.1",
+        "target_port": 8888,
+        "via_kind": "machine",
+        "via_hub_id": "h1",
+        "via_device_id": "d1",
+        "via_account": "alice",
+        "via_jump": "",
+        "is_autostart": True,
+    }
+
+    store.set_ssh_forwards(
+        [forward, dict(forward, name="web", local_port=8080), {"name": "x"}]
+    )
+
+    assert store.ssh_forwards() == [
+        forward,
+        dict(forward, name="web", local_port=8080),
+    ]
+    store.set_ssh_forwards([dict(forward, local_port="8888"), dict(forward, name="")])
+    assert store.ssh_forwards() == []
 
 
 def test_the_local_ports_are_kept_and_one_of_another_shape_is_dropped(tmp_path):

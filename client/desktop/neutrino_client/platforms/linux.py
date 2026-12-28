@@ -16,6 +16,7 @@ import json
 import os
 import select
 import shutil
+import signal
 import socket
 import struct
 import subprocess
@@ -180,6 +181,10 @@ def update_failure(exit_code: "int | None") -> "ClientUpdateError | None":
     return ClientUpdateError(
         "update_install_failed", {"exit_code": -1 if exit_code is None else exit_code}
     )
+
+
+# prctl's option that sets the signal a child gets when its parent ends.
+LINUX_PR_SET_PDEATHSIG = 1
 
 
 class LinuxPlatform(ClientPlatform):
@@ -530,6 +535,26 @@ class LinuxPlatform(ClientPlatform):
     def easytier_log_dir(self) -> str:
         """``/var/log/neutrino/client``."""
         return CLIENT_LOG_DIR_LINUX
+
+    def child_start_options(self) -> dict:
+        """A child that the kernel sends ``SIGTERM`` when the resident's thread ends.
+
+        The parent-death signal follows the thread that started the child,
+        so a child is started from a thread that lives as long as the
+        resident.
+
+        Returns:
+            ``{"preexec_fn": ...}``; empty when ``prctl`` cannot be found.
+        """
+        try:
+            prctl = ctypes.CDLL(None, use_errno=True).prctl
+        except (OSError, AttributeError):
+            return {}
+
+        def end_with_parent() -> None:
+            prctl(LINUX_PR_SET_PDEATHSIG, signal.SIGTERM, 0, 0, 0)
+
+        return {"preexec_fn": end_with_parent}
 
     def share_mount_dir(self) -> str:
         """``/run/neutrino/client``, the directory of the daemon's socket."""

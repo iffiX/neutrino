@@ -5,7 +5,7 @@ directory. It holds this installation's id, the language this person
 reads, the palette the window draws in, the terminal's font size, whether
 the virtual networks' subnet routes are accepted, the AI tool choices, the local port each forwardable entry takes, the address
 each machine that provides a share takes on the Windows files adapter, the
-jump hosts, and the mount records: the hub and entry a share came from, its host, its login
+jump hosts, the port forwards, and the mount records: the hub and entry a share came from, its host, its login
 name and where it goes, and on Windows the server name a share of this
 machine is mounted from. Nothing about a service standing on is here; that is the
 running client's own and starts clean.
@@ -74,6 +74,18 @@ STORE_JUMP_TEXT_KEYS = (
     "via_hub_id",
     "via_device_id",
 )
+
+# A port forward's text fields, and its two port numbers.
+STORE_FORWARD_TEXT_KEYS = (
+    "name",
+    "target_host",
+    "via_kind",
+    "via_hub_id",
+    "via_device_id",
+    "via_account",
+    "via_jump",
+)
+STORE_FORWARD_PORT_KEYS = ("local_port", "target_port")
 
 
 def _tool_configs(raw) -> dict:
@@ -164,6 +176,32 @@ def _jump_host(raw) -> "dict | None":
     return jump
 
 
+def _ssh_forward(raw) -> "dict | None":
+    """One port forward, None when the file held no usable one.
+
+    Args:
+        raw: What the file held for it.
+
+    Returns:
+        ``{name, local_port, target_host, target_port, via_kind,
+        via_hub_id, via_device_id, via_account, via_jump, is_autostart}``.
+    """
+    if not isinstance(raw, dict):
+        return None
+    forward = {key: raw.get(key, "") for key in STORE_FORWARD_TEXT_KEYS}
+    if not all(isinstance(value, str) for value in forward.values()):
+        return None
+    if not forward["name"]:
+        return None
+    for key in STORE_FORWARD_PORT_KEYS:
+        port = raw.get(key)
+        if isinstance(port, bool) or not isinstance(port, int):
+            return None
+        forward[key] = port
+    forward["is_autostart"] = raw.get("is_autostart") is True
+    return forward
+
+
 def _record(raw: dict) -> dict:
     """One mount record with only the fields the store keeps.
 
@@ -227,7 +265,8 @@ def _kept(data: dict) -> dict:
         "terminal_font_size": int, "is_overlay_routes_wanted": bool,
         "ai": {"tool_configs": {...}},
         "local_ports": {service key: record}, "files_addresses": {address:
-        record}, "ssh_jump_hosts": [jump host], "mounts": {id: record}}``.
+        record}, "ssh_jump_hosts": [jump host], "ssh_forwards": [forward],
+        "mounts": {id: record}}``.
     """
     ai = data.get("ai")
     mounts = data.get("mounts")
@@ -249,6 +288,8 @@ def _kept(data: dict) -> dict:
             kept_addresses[str(address)] = record
     jumps = data.get("ssh_jump_hosts")
     jumps = jumps if isinstance(jumps, list) else []
+    forwards = data.get("ssh_forwards")
+    forwards = forwards if isinstance(forwards, list) else []
     machine_id = data.get("machine_id")
     return {
         "machine_id": machine_id if isinstance(machine_id, str) else "",
@@ -261,6 +302,11 @@ def _kept(data: dict) -> dict:
         "files_addresses": kept_addresses,
         "ssh_jump_hosts": [
             jump for jump in (_jump_host(raw) for raw in jumps) if jump is not None
+        ],
+        "ssh_forwards": [
+            forward
+            for forward in (_ssh_forward(raw) for raw in forwards)
+            if forward is not None
         ],
         "mounts": {
             str(record_id): _record(record)
@@ -490,6 +536,29 @@ class ClientServiceStore:
 
         def change(data: dict) -> None:
             data["ssh_jump_hosts"] = kept
+
+        self._mutate(change)
+
+    def ssh_forwards(self) -> list:
+        """The port forwards this person keeps, in the order they were added.
+
+        Returns:
+            ``[{name, local_port, target_host, target_port, via_kind,
+            via_hub_id, via_device_id, via_account, via_jump,
+            is_autostart}]``.
+        """
+        return self._read()["ssh_forwards"]
+
+    def set_ssh_forwards(self, forwards: list) -> None:
+        """Keep the port forwards, the whole list at once.
+
+        Args:
+            forwards: The forwards; one of an unusable shape is dropped.
+        """
+        kept = [row for row in (_ssh_forward(raw) for raw in forwards) if row]
+
+        def change(data: dict) -> None:
+            data["ssh_forwards"] = kept
 
         self._mutate(change)
 

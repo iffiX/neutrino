@@ -848,6 +848,15 @@ class ClientPlatform:
         os.makedirs(path, mode=0o700, exist_ok=True)
         os.chmod(path, 0o700)
 
+    def child_start_options(self) -> dict:
+        """What ``subprocess.Popen`` takes so a resident's child ends with the resident.
+
+        Returns:
+            Nothing here: on macOS a forward's ``ssh`` ends when its
+            ``ProxyCommand`` loses the resident.
+        """
+        return {}
+
     def bind_child_process(self, process) -> None:
         """Tie a child the daemon started to the daemon's own life.
 
