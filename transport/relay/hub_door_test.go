@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"io"
@@ -297,5 +298,47 @@ func TestAnswerIsPadded(t *testing.T) {
 	}
 	if len(sizes) < 5 {
 		t.Fatalf("%d sizes of message 2 in 40 answers", len(sizes))
+	}
+}
+
+// openEmptyStreams opens up to count streams on c with no record on them,
+// each open waiting at most a moment for the hub's acknowledgement.
+func openEmptyStreams(c *connected, count int) {
+	for range count {
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		_, err := c.session.OpenStream(ctx)
+		cancel()
+		if err != nil {
+			return
+		}
+	}
+}
+
+// TestJoinersBeforeTheirFirstFrameLeaveAdmittedStreams checks that sessions
+// opening empty streams while they wait to send their first frame never take
+// the memory cap from an admitted client's next stream.
+func TestJoinersBeforeTheirFirstFrameLeaveAdmittedStreams(t *testing.T) {
+	memory := session.NewTransportMemory(session.TransportMemoryMaxBytes)
+	hub := newTestHubWith(t, fixedDraws(knock.DoorReadBytesMax, testHold), memory)
+	address := hub.listen(t)
+	client := newPeer(t, hub, "cli", "client")
+	clientConn, _ := client.admit(t, hub, address, "cli")
+
+	for range 4 {
+		joiner := &peer{role: "agent"}
+		joiner.key, _ = handshake.GenerateKey()
+		c := joiner.connect(t, address, hub.key.Public, handshake.ZeroPsk, true)
+		openEmptyStreams(c, session.SessionAcceptBacklog+1)
+	}
+	bound := int64(2+4+session.SessionStreamsHeldMax) * session.StreamWindowInitialBytes
+	deadline := time.Now().Add(3 * time.Second)
+	for memory.Used() > bound {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d bytes held for sessions not yet admitted, past %d", memory.Used(), bound)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, refusal := openStream(t, clientConn, session.KindConnect, map[string]any{"id": "nothing"}); refusal == nil || refusal.Code != "service_unknown" {
+		t.Fatalf("the admitted client's stream: %v", refusal)
 	}
 }

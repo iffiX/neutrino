@@ -559,6 +559,8 @@ the hub's Python counts in `modules/channel/constants.py`.
 | admitted sessions | `SessionsMax` 512 | the next `hello` is refused `channel_full {limit}` | One binding holds one session, and a home has far fewer than 512 bindings. |
 | the bytes the hub's transport holds for one stream | `StreamWindowMaxBytes` 16 MiB, the stream's largest window | the window grows no further, and the sender waits | A stream whose reader is slow holds at most one window on the hub. |
 | the bytes the hub's transport holds for every stream together | `TransportMemoryMaxBytes`, through go-yamux's memory manager | a window grows only while the total has room, and a stream the manager refuses at its open is reset; the transport writes one line for it, at most once a minute, with the count of streams reset since the line before | 512 sessions of 256 streams at a full window each is more memory than any hub box has. |
+| streams a session opens before the hub has admitted it, beside its control stream | `SessionStreamsHeldMax` 64, across the hub | a further stream is reset at once; a held stream is served once its session is admitted, and reset when the session ends first | A peer may open a stream right after its `hello`, before the hub reads the `hello`. Each stream holds its first window, 256 KiB, and a session not yet admitted has shown only the hub's public key, which every link carries. |
+| streams of one session the hub has accepted and not yet read the open record of, the held ones among them | `SessionStreamsUnopenedMax` 64 | a further stream is reset at once | The hub takes every stream as it arrives, so each first window meets the memory cap at once. A stream that never sends its open record holds its window until `RelayOpenRecordTimeout`, 10 seconds. |
 | failed admissions across the hub | `CHANNEL_ADMISSION_FAILURES_MAX` 30 within `CHANNEL_ADMISSION_WINDOW_S` 60 | every `join` is refused `admission_paused {retry_after_s}` until the oldest failure leaves the window | It ends a search for a ticket long before the search can succeed. |
 
 ### Under load
@@ -608,6 +610,8 @@ are in [protocol.md](protocol.md), "The timings".
 | one control frame | `ControlFrameBytesMax` 2 MiB |
 | dialling the far end of a `connect` stream | `ConnectDialTimeout` 10 s |
 | open `connect` streams on one client session | `ConnectStreamsMax` 256 |
+| streams of one session with no open record read yet | `SessionStreamsUnopenedMax` 64 |
+| streams held across the hub for their sessions' admission | `SessionStreamsHeldMax` 64 |
 | a UDP stream's source with no datagram either way, before its far-end socket closes | `UdpIdleTimeout` 60 s |
 | sources one UDP stream's far end keeps a socket for | `UdpSourcesMax` 64 |
 | datagrams held while a UDP stream waits for its `accept`: the client's before the hub's, the hub's before the agent's | `UdpHeldDatagramsMax` 16 |

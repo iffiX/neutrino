@@ -386,6 +386,12 @@ func (h *Hub) admit(d *door, conn net.Conn, facts peerFacts) {
 	if err != nil {
 		return
 	}
+	rs := &RelaySession{
+		ID: h.newSessionID(), BindingID: facts.bindingID, Role: facts.role, Protocol: facts.protocol,
+		Address: facts.address, LocalAddress: facts.localAddress, Listener: facts.listener, PublicKey: facts.publicKey,
+		hub: h, session: sess, streams: make(map[*relayStream]struct{}),
+	}
+	go rs.acceptStreams()
 	record := NewRecordStream(stream)
 	open, err := session.ReadRecord(record.Reader)
 	if err != nil || open.Type != session.RecordOpen {
@@ -399,11 +405,7 @@ func (h *Hub) admit(d *door, conn net.Conn, facts peerFacts) {
 	if err := control.WriteRaw(session.AcceptRecord()); err != nil {
 		return
 	}
-	rs := &RelaySession{
-		ID: h.newSessionID(), BindingID: facts.bindingID, Role: facts.role, Protocol: facts.protocol,
-		Address: facts.address, LocalAddress: facts.localAddress, Listener: facts.listener, PublicKey: facts.publicKey,
-		hub: h, session: sess, control: control, streams: make(map[*relayStream]struct{}),
-	}
+	rs.control = control
 	// From here the session ends itself: the admission timer closes it when
 	// the hello is late, and a refusal ends it after the peer read it.
 	d.isHandedOver = true
@@ -452,13 +454,13 @@ func (h *Hub) admit(d *door, conn net.Conn, facts peerFacts) {
 	}
 	d.admission.Stop()
 	d.closer.disarm()
-	rs.hello = frame
+	rs.setHello(frame)
 	h.logRefusalsEnded()
 	h.log("session_open", "session", rs.ID, "binding", facts.bindingID, "role", facts.role, "address", facts.address, "listener", facts.listener)
 	h.python.Event("session_open", rs.openEvent())
 	h.python.Frame(rs.ID, frame)
+	rs.serveHeld()
 	go rs.readFrames()
-	go rs.acceptStreams()
 	go rs.watchEnd()
 }
 

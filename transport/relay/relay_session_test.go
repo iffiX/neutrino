@@ -573,3 +573,29 @@ func TestAForwardOnTheHubOpensOnTheBindingsSession(t *testing.T) {
 	default:
 	}
 }
+
+// TestStreamsWithNoOpenRecordAreCapped checks that an admitted client
+// holding streams with no open record never takes the memory cap from
+// another client's next stream.
+func TestStreamsWithNoOpenRecordAreCapped(t *testing.T) {
+	memory := session.NewTransportMemory(session.TransportMemoryMaxBytes)
+	hub := newTestHubWith(t, fixedDraws(knock.DoorReadBytesMax, testHold), memory)
+	address := hub.listen(t)
+	other := newPeer(t, hub, "other", "client")
+	otherConn, _ := other.admit(t, hub, address, "other")
+	client := newPeer(t, hub, "cli", "client")
+	clientConn, _ := client.admit(t, hub, address, "cli")
+
+	openEmptyStreams(clientConn, session.SessionStreamsMax)
+	bound := int64(2+session.SessionStreamsUnopenedMax) * session.StreamWindowInitialBytes
+	deadline := time.Now().Add(3 * time.Second)
+	for memory.Used() > bound {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d bytes held for streams with no open record, past %d", memory.Used(), bound)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, refusal := openStream(t, otherConn, session.KindConnect, map[string]any{"id": "nothing"}); refusal == nil || refusal.Code != "service_unknown" {
+		t.Fatalf("the other client's stream: %v", refusal)
+	}
+}

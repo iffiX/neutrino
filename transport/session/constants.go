@@ -55,6 +55,13 @@ const (
 	SessionStreamsMax = 1024
 	// SessionAcceptBacklog is how many opened streams wait for an accept.
 	SessionAcceptBacklog = 256
+	// SessionStreamsUnopenedMax bounds the streams of one session the hub
+	// accepted and has not read the open record of, those held for the
+	// session's admission among them.
+	SessionStreamsUnopenedMax = 64
+	// SessionStreamsHeldMax bounds the streams held for their sessions'
+	// admission across the hub, beside each session's control stream.
+	SessionStreamsHeldMax = 64
 	// SessionReadBufferBytes is yamux's read buffer over the Noise connection.
 	SessionReadBufferBytes = 64 * 1024
 	// PingNonceCharsMax is how much of a ping's nonce a pong echoes.

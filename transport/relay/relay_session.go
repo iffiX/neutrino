@@ -44,7 +44,8 @@ type RelaySession struct {
 	session *session.Session
 	control *session.ControlStream
 
-	// mu guards hello, isWelcomed, isEnded, endReason, streams and connects.
+	// mu guards hello, isWelcomed, isEnded, endReason, streams, connects,
+	// isServing, held and unopened.
 	mu         sync.Mutex
 	hello      []byte
 	isWelcomed bool
@@ -52,6 +53,21 @@ type RelaySession struct {
 	endReason  string
 	streams    map[*relayStream]struct{}
 	connects   int
+	// isServing is set once the session is admitted and announced; until
+	// then a stream the peer opens is held.
+	isServing bool
+	// held are the streams opened before the session was served.
+	held []*yamux.Stream
+	// unopened counts the streams accepted whose open record is not read
+	// yet, the held ones among them.
+	unopened int
+}
+
+// setHello records the hello the session was admitted with.
+func (rs *RelaySession) setHello(frame []byte) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	rs.hello = frame
 }
 
 // isClientOrGuest reports whether the session opens connect streams of its
@@ -121,6 +137,7 @@ func (rs *RelaySession) endSoon(reason string) {
 		streams = append(streams, stream)
 	}
 	rs.mu.Unlock()
+	rs.dropHeld()
 	_ = rs.control.CloseWrite()
 	for _, stream := range streams {
 		stream.closeWith(nil)
@@ -250,15 +267,80 @@ func (rs *RelaySession) answerService(frame []byte) {
 	_ = rs.control.WriteFrame(session.MakeFrame(session.FrameReply, reply))
 }
 
-// acceptStreams handles every stream the peer opens after the control
-// stream.
+// acceptStreams takes every stream the peer opens after the control stream,
+// from the session's start to its end. A stream opened before the session
+// is served waits for it, within SessionStreamsHeldMax across the hub. A
+// stream past SessionStreamsUnopenedMax of the session, past the hub's
+// held streams, or opened while the session ends is reset.
 func (rs *RelaySession) acceptStreams() {
+	defer rs.dropHeld()
 	for {
 		stream, err := rs.session.AcceptStream()
 		if err != nil {
 			return
 		}
+		isServed, isTaken := rs.takeUnopened(stream)
+		switch {
+		case isServed:
+			go rs.handleStream(stream)
+		case !isTaken:
+			_ = stream.Reset()
+		}
+	}
+}
+
+// takeUnopened counts a stream whose open record is not read yet. It
+// returns whether the stream is served now, and whether it is taken, served
+// or held.
+func (rs *RelaySession) takeUnopened(stream *yamux.Stream) (isServed, isTaken bool) {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	if rs.endReason != "" || rs.isEnded || rs.unopened >= session.SessionStreamsUnopenedMax {
+		return false, false
+	}
+	if rs.isServing {
+		rs.unopened++
+		return true, true
+	}
+	if !rs.hub.takeHeld() {
+		return false, false
+	}
+	rs.unopened++
+	rs.held = append(rs.held, stream)
+	return false, true
+}
+
+// releaseUnopened counts a stream's open record read, or its read failed.
+func (rs *RelaySession) releaseUnopened() {
+	rs.mu.Lock()
+	defer rs.mu.Unlock()
+	rs.unopened--
+}
+
+// serveHeld marks the session served and handles the streams held for it.
+func (rs *RelaySession) serveHeld() {
+	rs.mu.Lock()
+	rs.isServing = true
+	held := rs.held
+	rs.held = nil
+	rs.mu.Unlock()
+	rs.hub.releaseHeld(len(held))
+	for _, stream := range held {
 		go rs.handleStream(stream)
+	}
+}
+
+// dropHeld resets the streams held for a session that ends before it is
+// served.
+func (rs *RelaySession) dropHeld() {
+	rs.mu.Lock()
+	held := rs.held
+	rs.held = nil
+	rs.unopened -= len(held)
+	rs.mu.Unlock()
+	rs.hub.releaseHeld(len(held))
+	for _, stream := range held {
+		_ = stream.Reset()
 	}
 }
 
@@ -269,6 +351,7 @@ func (rs *RelaySession) handleStream(stream *yamux.Stream) {
 	_ = stream.SetReadDeadline(time.Now().Add(RelayOpenRecordTimeout))
 	open, err := session.ReadRecord(record.Reader)
 	_ = stream.SetReadDeadline(time.Time{})
+	rs.releaseUnopened()
 	if err != nil || open.Type != session.RecordOpen {
 		stream.Reset()
 		return
