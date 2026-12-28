@@ -2672,10 +2672,10 @@ def test_a_resize_goes_to_the_shell_as_a_record(two_hubs_up):
     stream.end({"exit_code": 0})
 
     assert stream.records == [("resize", 132, 50)]
-    assert resident.resize_terminal(terminal_id, 80, 24) == {
-        "code": "shell_unknown",
-        "params": {"shell": terminal_id},
-    }
+    ended = {"code": "unknown_terminal", "params": {}}
+    assert resident.resize_terminal(terminal_id, 80, 24) == ended
+    assert resident.terminal_input(terminal_id, b"ls\n") == ended
+    assert resident.clear_terminal(terminal_id) == ended
     assert resident.resize_terminal("nobody", 80, 24)["code"] == "unknown_terminal"
 
 

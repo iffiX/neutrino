@@ -9,6 +9,7 @@ are. A password is asked without echo at a terminal and read from a pipe
 otherwise, never from the command line.
 """
 
+import pathlib
 import re
 
 from neutrino_client.cli import help_pages, wording
@@ -55,6 +56,30 @@ def test_every_code_the_catalogs_word_has_words():
 def test_every_emitted_code_has_words():
     for code in emitted_codes() - DETAIL_FALLBACK_CODES:
         assert wording.CLIENT_CODE_WORDS.get(code), code
+
+
+def removed_codes() -> list:
+    """The codes protocol.md's version tables mark removed."""
+    page = (
+        pathlib.Path(__file__).resolve().parents[4]
+        / "skills/core-code-author/design/protocol.md"
+    )
+    codes = []
+    for line in page.read_text(encoding="utf-8").splitlines():
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if len(cells) >= 2 and cells[-1] == "removed":
+            codes += re.findall(r"`([a-z0-9_]+)`", cells[0])
+    return codes
+
+
+def test_no_code_protocol_md_removes_is_emitted_or_worded():
+    removed = removed_codes()
+
+    assert "shell_unknown" in removed
+    for code in removed:
+        assert code not in emitted_codes(), code
+        assert code not in catalog_keys("code."), code
+        assert code not in wording.CLIENT_CODE_WORDS, code
 
 
 def test_the_new_codes_of_0_6_have_words():

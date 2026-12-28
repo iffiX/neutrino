@@ -1754,14 +1754,14 @@ class ClientResident:
             rows: The new height in rows.
 
         Returns:
-            Empty on success; ``unknown_terminal``, or ``shell_unknown`` for
-            a terminal whose stream has ended.
+            Empty on success; ``unknown_terminal`` for a terminal that is
+            not open or whose stream has ended.
         """
         opened = self._terminal(terminal_id)
         if opened is None:
             return {"code": "unknown_terminal", "params": {}}
         if not opened[1].resize(cols, rows):
-            return {"code": "shell_unknown", "params": {"shell": terminal_id}}
+            return {"code": "unknown_terminal", "params": {}}
         return {}
 
     def terminal_result(self, terminal_id: str) -> dict:
@@ -1834,13 +1834,13 @@ class ClientResident:
 
         Returns:
             Empty when they went; ``unknown_terminal`` for a terminal that is
-            not open, ``shell_unknown`` for one whose shell has ended.
+            not open or whose shell has ended.
         """
         opened = self._terminal(terminal_id)
         if opened is None:
             return {"code": "unknown_terminal", "params": {}}
         if not opened[1].send(data):
-            return {"code": "shell_unknown", "params": {"shell": terminal_id}}
+            return {"code": "unknown_terminal", "params": {}}
         return {}
 
     def clear_terminal(self, terminal_id: str) -> dict:
@@ -1855,14 +1855,14 @@ class ClientResident:
 
         Returns:
             Empty when Ctrl+C went; ``unknown_terminal`` for a terminal that
-            is not open, ``shell_unknown`` for one whose shell has ended.
+            is not open or whose shell has ended.
         """
         opened = self._terminal(terminal_id)
         if opened is None:
             return {"code": "unknown_terminal", "params": {}}
         self._hand_terminal({"id": terminal_id, "clearing": True})
         if not opened[1].clear():
-            return {"code": "shell_unknown", "params": {"shell": terminal_id}}
+            return {"code": "unknown_terminal", "params": {}}
         return {}
 
     def persist_terminal(

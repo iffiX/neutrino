@@ -117,7 +117,6 @@
   "code.share_session_conflict": "Windows 已經用另一個帳號連著這台伺服器，請先中斷那個連線。",
   "code.share_unreachable": "連不上主機。",
   "code.shell_program_unusable": "那個系統無法執行 {path}",
-  "code.shell_unknown": "中樞那邊已經沒有這個終端機了",
   "code.ssh_entry_unknown": "{machine} 沒有給 {account} 開放 SSH。",
   "code.ssh_jump_invalid": "無效的跳板主機：{field} 填得不對。",
   "code.ssh_jump_name_taken": "已有名為 {name} 的跳板主機。",
