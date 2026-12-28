@@ -264,7 +264,8 @@ Settings are not confirmed here. A group of them ends in an apply bar, and the
 bar's `warning` is where its cost is stated. Deleting data that cannot be
 re-derived asks for more than a press: the name typed back, in a red-bordered
 box inside the card rather than in this dialog ([visual.md](visual.md)). A
-module's uninstall asks in the dialog alone, the same dialog for every module.
+module's uninstall asks in the dialog alone, the same dialog for every module
+but Ollama and ComfyUI, whose **Uninstall** arms ("The machine page").
 
 ## Modals, and where a record's detail lives
 
@@ -1035,9 +1036,12 @@ split: on the left a vertical, scrollable list of the machine's modules, the
 rows `GET /api/agent/module` marks `is_shown`, the first one picked when the
 page opens and the picked one kept in the address as `?module=`, each
 row the module's icon (`images/icons/modules/<module>.svg`, the generic glyph
-for a module without one), its title and its state dot, with a warning sign
-in the warn tone left of the dot on a row that reads `is_obsolete`, labelled
-`ui.modules.obsolete`, and under it **+ Add module**, a
+for a module without one), its title and its state dot, with a circle
+holding an exclamation mark in the warn tone left of the dot on a row that
+reads `is_obsolete`, labelled `ui.modules.obsolete` (the tab's Obsolete chip
+carries the same circle), and a warning triangle in the error tone left of
+the dot on a row whose `conflict` is not null, labelled
+`ui.modules.conflict_mark`, and under it **+ Add module**, a
 bordered button as wide as the list; on the right the picked module's tab.
 A tab reads, top to bottom: its state line, which holds the module's title,
 its chips and its state; `ui.modules.log_title` and the
@@ -1363,7 +1367,8 @@ account and its machine").
 `ui.confirm.cancel` and `ui.modules.stop`, and **Stop** on any other module acts
 at once.
 
-**Uninstall** asks through `useConfirm`, one dialog for every module: the
+**Uninstall** asks through `useConfirm`, one dialog for every module but
+Ollama and ComfyUI: the
 title `ui.modules.uninstall_title`, the body `ui.modules.uninstall_body`, and
 under it the module's own line, the row's `uninstall_data` text in the
 panel's language ([agent/module_install.md](../agent/module_install.md), "The
@@ -1377,6 +1382,34 @@ manifest"):
 The line is the manifest's words, never composed on the page, so the dialog
 says the same thing for a module on every machine of its system. A module
 the agent carries has no **Uninstall** and no line.
+
+Ollama's and ComfyUI's **Uninstall** deletes the module's data with it, the
+models and, of ComfyUI, the inputs, the outputs and the custom nodes
+([agent/modules/ollama.md](../agent/modules/ollama.md),
+[agent/modules/comfyui.md](../agent/modules/comfyui.md)). It opens no dialog
+and arms, as the panel's other armed buttons do ("Tables"):
+
+| Rule | Reason |
+| --- | --- |
+| The first press arms the button: its label turns to what goes, `ui.modules.uninstall_armed_ollama` or `ui.modules.uninstall_armed_comfyui`, and it is filled in the error colour with its text in the background colour, as the clients' armed button is ([../client.md](../client.md), "The button rule"). The second press within 5 seconds sends `POST /api/agent/module/uninstall`. After 5 seconds, or on another tab, the button is unarmed again. | The label states what the press deletes, where a dialog's line would. |
+| An arm belongs to one machine, one module and one button. | A press on another tab after an arm is a first press. |
+
+**A person's conflicting copy.** A module row whose `conflict` is not null
+reports a copy of the module's software the person installed that the module
+cannot run beside: Ollama's, the remote desktop's RustDesk or VSCodium's
+([agent.md](../agent.md), "Parallel, never take over"). Its tab:
+
+| Part | Idiom |
+| --- | --- |
+| The line | under the tab's title and chips, before the steps and the version line: the warning triangle and `ui.modules.conflict_found {name, version, source}` in the error tone, `source` worded `ui.modules.conflict_source_package`, `ui.modules.conflict_source_script` or `ui.modules.conflict_source_app` |
+| **Remove the conflicting install** (`ui.modules.conflict_remove`) | a bordered `button--danger`, the one button of the tab's action row, at the right edge where the module's buttons stand; a tab of a module the agent carries shows the button in a row of its own. The first press arms it: its label turns to `ui.modules.conflict_remove_armed`, and it is filled in the error colour with its text in the background colour, as the clients' armed button is ([../client.md](../client.md), "The button rule"). The second press within 5 seconds sends `POST /api/agent/module/conflict/remove` ([protocol.md](../protocol.md), "`/api/agent/module`"). After 5 seconds, or on another tab, the button is unarmed again. It is disabled while the agent is offline, the machine has no default account, a press is on its way, or the module is in transit |
+| The module's buttons | not shown: **Install**, **Start**, **Stop**, **Uninstall** and **Configure**, and the version block's **Update**, **Install another version…**, **Automatic update** and its components; the version line stays |
+| The module's panel | disabled, its apply bars reading `ui.modules.conflict_first` as their reason, the remote desktop's switch among them; the RustDesk card's **Reset seat password** disabled with the same reason on hover, and the AnyDesk and TeamViewer cards as they are |
+| After the removal | the row's `conflict` reads null: the line, the list's mark and the red button go, and the module's buttons come back as the row's state says |
+
+Gitea, Containers and the file share take a person's copy over and never
+show a conflict. The agent reports no `conflict` yet, and the route and the
+refusal `module_conflict` are the next step.
 
 A module whose last report is `failed` keeps the button of what it was
 asked for live: **Install** while its `want` is `installed`, **Start** while

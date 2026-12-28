@@ -224,9 +224,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
       step("artifact", { name: "ollama" }),
       step("verify"),
     ],
-    uninstallData: uninstallKept(
-      "拉取的模型都留在它的数据目录里。",
-      "The pulled models stay in its data directory.",
+    uninstallData: uninstallDeleted(
+      "拉取的模型都会删除，无法恢复。",
+      "The pulled models are deleted and cannot be recovered.",
     ),
     web: null,
   },
@@ -251,9 +251,9 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
       step("account", { account: "neutrino_comfyui" }),
       step("artifact", { name: "venv" }),
     ],
-    uninstallData: uninstallKept(
-      "模型、输入、输出和自定义节点都留在它的数据目录里。",
-      "The models, inputs, outputs and custom nodes stay in its data directory.",
+    uninstallData: uninstallDeleted(
+      "模型、输入、输出和自定义节点都会删除，无法恢复。",
+      "The models, inputs, outputs and custom nodes are deleted and cannot be recovered.",
     ),
     web: {
       title: "ComfyUI",

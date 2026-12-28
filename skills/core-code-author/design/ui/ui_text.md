@@ -496,7 +496,7 @@ where they fit.
 | `ui.modules.forward_only`, the chip of a module whose data moves forward only | Upgrade only | 只能升级 |
 | `ui.modules.capability_cli`, `ui.modules.capability_network_app`, `ui.modules.capability_desktop`, the words of the capability chip of a module's tab and of a catalog card | Command line, Network app, Desktop | 命令行、网络应用、桌面端 |
 | `ui.modules.no_digest`, the chip of a module a file of which has no publisher's digest | No digest | 无校验值 |
-| `ui.modules.obsolete`, the chip of a module no longer supported, its catalog card's tag and the label of its warning sign in the module list | Obsolete | 不再支持 |
+| `ui.modules.obsolete`, the chip of a module no longer supported, its catalog card's tag and the label of its circled mark in the module list | Obsolete | 不再支持 |
 | `ui.modules.log_title` | Log · last 200 lines | 日志 · 最后 200 行 |
 | `ui.modules.config_title` | Configuration | 配置 |
 | `ui.modules.enabled_accounts` | Enabled accounts | 启用的账户 |
@@ -751,6 +751,30 @@ machine's system.
 | `ayakaleaf` | yes | The papers and projects are deleted and cannot be recovered. | 论文和项目都会删除，无法恢复。 |
 | `astrbot` | yes | The bots, conversations, plugins and settings are deleted and cannot be recovered. | 机器人、对话、插件和设置都会删除，无法恢复。 |
 
+Ollama's and ComfyUI's **Uninstall** opens no dialog and arms
+([ui_behavior.md](ui_behavior.md), "The machine page"); the armed label says
+what goes:
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.modules.uninstall_armed_ollama` | Uninstall and delete models | 卸载并删除模型 |
+| `ui.modules.uninstall_armed_comfyui` | Uninstall and delete models and outputs | 卸载并删除模型和输出 |
+
+## A conflicting copy's words
+
+A module row that reports a person's conflicting copy
+([ui_behavior.md](ui_behavior.md), "The machine page"). The keys are in
+`locales/<language>/modules.json`.
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.modules.conflict_found`, the line under the title | Found {name} {version} already installed on this machine ({source}) | 发现本机已安装的 {name} {version}（{source}） |
+| `ui.modules.conflict_source_package`, `ui.modules.conflict_source_script`, `ui.modules.conflict_source_app`, the `{source}` of the line | system package, publisher's install script, publisher's app | 系统软件包、官方安装脚本、官方应用 |
+| `ui.modules.conflict_remove`, the red button | Remove the conflicting install | 卸载已存在的冲突版本 |
+| `ui.modules.conflict_remove_armed`, the button armed | Click again to remove | 再点一次以卸载 |
+| `ui.modules.conflict_first`, the reason of the panel's apply bars and of **Reset seat password** | Remove the conflicting install first. | 先卸载已存在的冲突版本。 |
+| `ui.modules.conflict_mark`, the label of the mark in the module list | Conflicting install | 存在冲突版本 |
+
 ## The Cancel of a first install's words
 
 While a module's first install runs, **Install** reads **Cancel**
@@ -782,7 +806,7 @@ account and the shell program it set before.
 | `ui.terminal_module.apply_hint` | Terminals opened from now on use these; open ones keep what they run. | 之后打开的终端用这些设置，已打开的不变。 |
 | `state.ready`, an enabled account's row on the Terminal tab while the module reads `running` | ready | 可用 |
 | `ui.remote_desktop_module.switch` | Share this machine's desktop | 共享这个系统的桌面 |
-| `ui.remote_desktop_module.switch_hint` | Whether this machine runs the agent's RustDesk for this hub's clients. Turning it on stops every other RustDesk host on the machine; turning it off puts back what was there. | 是否让这个系统运行被控端自带的 RustDesk，供这台中枢的客户端连接。打开时会停掉系统上其它的 RustDesk 主机，关闭时还原原来的。 |
+| `ui.remote_desktop_module.switch_hint` | Whether this machine runs the agent's RustDesk for this hub's clients. | 是否让这个系统运行被控端自带的 RustDesk，供这台中枢的客户端连接。 |
 | `ui.remote_desktop_module.apply` | Apply remote desktop | 应用远程桌面 |
 | `ui.remote_desktop_module.apply_hint` | Starts or stops sharing this desktop now. | 立即开始或停止共享这个桌面。 |
 | `ui.remote_desktop.shared_by`, the RustDesk card's line before the viewer count, shown only while the report names an account; with nobody at the screen the line is the count alone | Shared by {account}. | 由 {account} 共享。 |

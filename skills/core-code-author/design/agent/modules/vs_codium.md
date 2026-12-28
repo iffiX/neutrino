@@ -52,6 +52,16 @@ home.
 | On Windows the module writes the file `package_mark` in its directory before it runs the msi, and drops it when no `%ProgramFiles%\VSCodium\VSCodium.exe` stands afterwards. Where that program stands and no mark does, the module runs no msi, and neither a version change, the desktop component taken off, nor an uninstall removes it. | A VSCodium the person installed from the same msi is the person's ([../../agent.md](../../agent.md), "Parallel, never take over"), as Grok Build Desktop's install is ([grok_build_desktop.md](grok_build_desktop.md)). |
 | While the program stands and the desktop component is chosen, `details` carries `has_package_mark`, false for the person's copy. The hub then lists that machine's one version, locked, refuses `version/set` with `version_locked`, and leaves it out of the automatic update, as for a person's Podman ([containers.md](containers.md)). | The module installs no version over a person's copy, so a version offered there would change nothing. |
 
+**Next step: a person's VSCodium is a conflict.** The agent reports a
+VSCodium the module did not install, the program on Windows with no
+`package_mark` or a system package on Linux, on the module's row as
+`conflict {name: VSCodium, version, source}`. Every press on the module is
+then refused `module_conflict`, and **Remove the conflicting install** on the
+tab removes that copy the way it came, after which the module installs its
+own ([../../agent.md](../../agent.md), "Parallel, never take over"). The
+panel draws it; the agent's side is not built, and until it is the two rows
+above hold.
+
 **The web server listens where only its account reaches it.** The service
 runs the server's own Node.js on `out/server-main.js`:
 
