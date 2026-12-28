@@ -83,6 +83,7 @@ def request(
     path: str,
     body: "dict | None" = None,
     timeout_s: int = CLIENT_CONTROL_REQUEST_TIMEOUT_S,
+    account: str = "",
 ) -> "tuple[int, dict]":
     """One HTTP request over the control socket.
 
@@ -92,6 +93,8 @@ def request(
         path: The request path.
         body: Sent as JSON when given.
         timeout_s: How long to wait.
+        account: The account whose resident serves a Windows pipe; empty
+            for this process's own.
 
     Returns:
         The status code and the decoded JSON reply.
@@ -101,7 +104,9 @@ def request(
         ValueError: When the reply is not JSON.
     """
     if socket_path.startswith(CLIENT_CONTROL_PIPE_PREFIX):
-        connection = _ControlPipeHttpConnection(socket_path, timeout_s=timeout_s)
+        connection = _ControlPipeHttpConnection(
+            socket_path, timeout_s=timeout_s, account=account
+        )
     else:
         connection = _ControlSocketHttpConnection(socket_path, timeout_s=timeout_s)
     try:
@@ -142,21 +147,24 @@ class _ControlSocketHttpConnection(http.client.HTTPConnection):
 class _ControlPipeHttpConnection(http.client.HTTPConnection):
     """An HTTP connection over a Windows named pipe."""
 
-    def __init__(self, pipe_name: str, *, timeout_s: int):
+    def __init__(self, pipe_name: str, *, timeout_s: int, account: str = ""):
         """
         Args:
             pipe_name: The pipe to connect to.
             timeout_s: How long to wait; a blocking pipe carries no deadline,
                 so this is accepted for shape.
+            account: The account whose resident serves it; empty for this
+                process's own.
         """
         super().__init__("localhost", timeout=timeout_s)
         self._pipe_name = pipe_name
+        self._account = account
 
     def connect(self) -> None:
         """Open the pipe instead of a host and port."""
         from neutrino_client.platforms.windows_pipe import open_pipe_connection
 
-        self.sock = open_pipe_connection(self._pipe_name)
+        self.sock = open_pipe_connection(self._pipe_name, account=self._account)
 
 
 def _open_raw(socket_path: str, timeout_s: int):

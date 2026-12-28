@@ -396,7 +396,13 @@ class FakeOwnPipe:
     def __init__(self, *, served_by=4242, owner="S-1-5-21-1-2-3-1001"):
         self.served_by = served_by
         self.owner = owner
-        self.accounts = {"S-1-5-21-1-2-3-1001": "lab", "S-1-5-21-1-2-3-1002": "iris"}
+        self.sids = {
+            "lab": "S-1-5-21-1-2-3-1001",
+            "iris": "S-1-5-21-1-2-3-1002",
+            "张三": "S-1-5-21-1-2-3-1003",
+            "李四": "S-1-5-21-1-2-3-1004",
+        }
+        self.own_sid = "S-1-5-21-1-2-3-1001"
         self.opened = []
         self.written = []
         self.closed = []
@@ -417,10 +423,13 @@ class FakeOwnPipe:
     def owner_sid(self, handle):
         return self.owner
 
-    def account_of_sid(self, sid):
-        if sid not in self.accounts:
+    def sid_of_account(self, account):
+        if account not in self.sids:
             raise OSError(1332, "no account")
-        return self.accounts[sid]
+        return self.sids[account]
+
+    def current_user_sid(self):
+        return self.own_sid
 
     def write(self, handle, data):
         self.written.append(data)
@@ -470,31 +479,43 @@ def test_a_transport_pipe_whose_server_cannot_be_read_is_closed():
 
 
 @pytest.mark.parametrize(
-    "pipe_name, owner",
+    "pipe_name, account, owner",
     [
-        (r"\\.\pipe\neutrino_client_lab", "S-1-5-21-1-2-3-1001"),
-        (r"\\.\pipe\NEUTRINO_CLIENT_LAB", "S-1-5-21-1-2-3-1001"),
-        (r"\\.\pipe\neutrino_client_iris", "S-1-5-21-1-2-3-1002"),
-        (r"\\.\pipe\neutrino_client_lab", "S-1-5-32-544"),
+        (r"\\.\pipe\neutrino_client_lab", "", "S-1-5-21-1-2-3-1001"),
+        (r"\\.\pipe\neutrino_client_iris", "iris", "S-1-5-21-1-2-3-1002"),
+        (r"\\.\pipe\neutrino_client___", "张三", "S-1-5-21-1-2-3-1003"),
+        (r"\\.\pipe\neutrino_client_lab", "", "S-1-5-32-544"),
     ],
 )
-def test_a_control_pipe_its_account_owns_is_used(pipe_name, owner):
+def test_a_control_pipe_its_account_owns_is_used(pipe_name, account, owner):
     api = FakeOwnPipe(owner=owner)
 
-    connection = windows_pipe.open_pipe_connection(pipe_name, api=api)
+    connection = windows_pipe.open_pipe_connection(pipe_name, api=api, account=account)
 
     assert api.opened == [(pipe_name, True)]
     assert connection.pipe_handle == 6
     assert api.closed == []
 
 
-@pytest.mark.parametrize("owner", ["S-1-5-21-1-2-3-1002", "S-1-5-21-9-9-9-1003"])
-def test_a_control_pipe_another_account_owns_is_closed_unused(owner):
-    """A join link sent to a pipe another account made reaches that account."""
+@pytest.mark.parametrize(
+    "account, owner",
+    [
+        ("", "S-1-5-21-1-2-3-1002"),
+        ("", "S-1-5-21-9-9-9-1009"),
+        ("张三", "S-1-5-21-1-2-3-1004"),
+    ],
+)
+def test_a_control_pipe_another_account_owns_is_closed_unused(account, owner):
+    """A join link sent to a pipe another account made reaches that account.
+
+    张三 and 李四 both fold to the pipe name ``neutrino_client___``.
+    """
     api = FakeOwnPipe(owner=owner)
 
-    with pytest.raises((PermissionError, OSError)):
-        windows_pipe.open_pipe_connection(r"\\.\pipe\neutrino_client_lab", api=api)
+    with pytest.raises(PermissionError):
+        windows_pipe.open_pipe_connection(
+            r"\\.\pipe\neutrino_client___", api=api, account=account
+        )
 
     assert api.written == []
     assert api.closed == [6]

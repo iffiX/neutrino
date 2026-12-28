@@ -130,3 +130,24 @@ def test_a_holders_client_it_cannot_reach_is_named(platform, monkeypatch, capsys
     assert capsys.readouterr().err.strip() == wording.word_code(
         "client_held", {"account": "lab"}
     )
+
+
+def test_the_holders_pipe_is_asked_as_that_accounts(platform, monkeypatch):
+    """The pipe is used only while the holder's SID owns it."""
+    monkeypatch.setattr(
+        wording, "ask_hold", lambda verb: {"holder": "lab", "is_holder": False}
+    )
+    asked = []
+
+    def answer(**kwargs):
+        asked.append(kwargs)
+        if not kwargs.get("account"):
+            raise OSError("nothing answers")
+        return 200, {}
+
+    monkeypatch.setattr(quit_cli.client, "request", answer)
+    platform.control_socket_path_of = "holder-{}.sock".format
+
+    assert quit_cli.main() == 0
+
+    assert [held.get("account", "") for held in asked] == ["", "lab"]

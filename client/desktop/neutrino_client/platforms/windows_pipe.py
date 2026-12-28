@@ -14,8 +14,9 @@ called and cannot act as the caller, and nothing is sent unless the pipe's
 owner is SYSTEM or the administrators, which no other account can make it.
 The same holds for a person's own pipes: the transport's is used only while
 the transport the resident started serves it, by
-``GetNamedPipeServerProcessId``, and a resident's control pipe only while the
-account it is named for, SYSTEM or the administrators own it.
+``GetNamedPipeServerProcessId``, and a resident's control pipe only while its
+owner's SID is the SID of the account whose resident it is, SYSTEM's or the
+administrators'.
 Every Win32 call rides one seam class, so nothing here needs Windows to
 import or to test.
 """
@@ -134,37 +135,40 @@ def open_duplex_pipe(
     return DuplexPipeConnection(api=pipe_api, handle=handle)
 
 
-def open_pipe_connection(pipe_name: str, *, api=None) -> "PipeConnection":
+def open_pipe_connection(
+    pipe_name: str, *, api=None, account: str = ""
+) -> "PipeConnection":
     """Dial a resident's control pipe as a client, at identification level.
 
     Args:
         pipe_name: The pipe to open.
         api: The Win32 seam; None uses the real one.
+        account: The account whose resident serves it; empty for this
+            process's own.
 
     Returns:
         A connection the HTTP client machinery can use.
 
     Raises:
         OSError: When nothing answers on the pipe, or Windows does not say
-            who owns it.
-        PermissionError: When the pipe's owner is neither the account it is
-            named for, SYSTEM nor the administrators; the handle is closed
+            who owns it or whose SID the account has.
+        PermissionError: When the pipe's owner is neither that account,
+            SYSTEM nor the administrators, by SID; the handle is closed
             with nothing written.
     """
     pipe_api = api if api is not None else Win32PipeApi()
     handle = pipe_api.open_client(pipe_name, is_identified=True)
     try:
         owner = pipe_api.owner_sid(handle)
-        is_trusted = owner in win32.SYSTEM_PIPE_OWNER_SIDS or (
-            control_pipe_name(pipe_api.account_of_sid(owner)).lower()
-            == pipe_name.lower()
+        expected = (
+            pipe_api.sid_of_account(account) if account else pipe_api.current_user_sid()
         )
     except OSError:
         pipe_api.close(handle)
         raise
-    if not is_trusted:
+    if owner not in win32.SYSTEM_PIPE_OWNER_SIDS and owner != expected:
         pipe_api.close(handle)
-        raise PermissionError(f"{pipe_name} is owned by {owner}, not its account")
+        raise PermissionError(f"{pipe_name} is owned by {owner}, not {expected}")
     return PipeConnection(api=pipe_api, handle=handle)
 
 
@@ -324,40 +328,40 @@ class Win32PipeApi:
             raise ctypes.WinError(ctypes.get_last_error())
         return int(pid.value)
 
-    def account_of_sid(self, sid: str) -> str:
-        """The account name a string SID belongs to, without its domain.
+    def sid_of_account(self, account: str) -> str:
+        """The SID of an account, as text.
 
         Args:
-            sid: The string SID.
+            account: The account's name.
 
         Returns:
-            The account name.
+            The SID.
 
         Raises:
-            OSError: When the SID cannot be read or names no account.
+            OSError: When Windows names no such account.
         """
-        binary = ctypes.c_void_p()
-        if not self._advapi32.ConvertStringSidToSidW(sid, ctypes.byref(binary)):
+        sid = ctypes.create_string_buffer(win32.SID_BYTES_MAX)
+        sid_size = ctypes.c_ulong(len(sid))
+        domain = ctypes.create_unicode_buffer(256)
+        domain_size = ctypes.c_ulong(len(domain))
+        use = ctypes.c_ulong(0)
+        if not self._advapi32.LookupAccountNameW(
+            None,
+            account,
+            sid,
+            ctypes.byref(sid_size),
+            domain,
+            ctypes.byref(domain_size),
+            ctypes.byref(use),
+        ):
+            raise ctypes.WinError(ctypes.get_last_error())
+        text = ctypes.c_wchar_p()
+        if not self._advapi32.ConvertSidToStringSidW(sid, ctypes.byref(text)):
             raise ctypes.WinError(ctypes.get_last_error())
         try:
-            name = ctypes.create_unicode_buffer(256)
-            domain = ctypes.create_unicode_buffer(256)
-            name_size = ctypes.c_ulong(len(name))
-            domain_size = ctypes.c_ulong(len(domain))
-            use = ctypes.c_ulong(0)
-            if not self._advapi32.LookupAccountSidW(
-                None,
-                binary,
-                name,
-                ctypes.byref(name_size),
-                domain,
-                ctypes.byref(domain_size),
-                ctypes.byref(use),
-            ):
-                raise ctypes.WinError(ctypes.get_last_error())
-            return name.value
+            return text.value or ""
         finally:
-            self._kernel32.LocalFree(binary)
+            self._kernel32.LocalFree(text)
 
     def read_overlapped(
         self, handle: int, size: int, *, timeout_s: "float | None" = None

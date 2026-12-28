@@ -44,7 +44,9 @@ def main(*, is_upgrade: bool = False) -> int:
             wording.refuse("client_not_running")
             return 1
         try:
-            status, reply = _ask_quit(platform.control_socket_path_of(holder), body)
+            status, reply = _ask_quit(
+                platform.control_socket_path_of(holder), body, account=holder
+            )
         except (OSError, ValueError, PlatformUnsupportedError):
             wording.refuse("client_held", {"account": holder})
             return 1
@@ -55,13 +57,19 @@ def main(*, is_upgrade: bool = False) -> int:
     return 0
 
 
-def _ask_quit(socket_path: str, body: "dict | None") -> "tuple[int, dict]":
-    """One quit asked of the resident on one socket or pipe.
+def _ask_quit(
+    socket_path: str, body: "dict | None", *, account: str = ""
+) -> "tuple[int, dict]":
+    """One quit asked of the resident on one socket or pipe, of this account's or of ``account``'s.
 
     Raises:
         OSError: When nothing answers there.
         ValueError: When the answer is not JSON.
     """
     return client.request(
-        socket_path=socket_path, method="POST", path="/api/quit", body=body
+        socket_path=socket_path,
+        method="POST",
+        path="/api/quit",
+        body=body,
+        account=account,
     )

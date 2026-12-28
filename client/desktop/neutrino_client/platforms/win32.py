@@ -99,6 +99,8 @@ SECURITY_IDENTIFICATION = 0x00010000
 # The owners a pipe made by a service of SYSTEM's can have: SYSTEM, or the
 # administrators, both out of any other account's reach.
 SYSTEM_PIPE_OWNER_SIDS = ("S-1-5-18", "S-1-5-32-544")
+# The most bytes a SID takes, ``SECURITY_MAX_SID_SIZE``.
+SID_BYTES_MAX = 68
 PROTECTED_DACL_SECURITY_INFORMATION = 0x80000000
 
 # Console modes a raw terminal sets and clears: keys as VT sequences in,
@@ -750,8 +752,13 @@ class Win32Libraries:
             ctypes.c_void_p,
             ctypes.c_void_p,
         ]
-        self.advapi32.ConvertStringSidToSidW.argtypes = [
+        self.advapi32.LookupAccountNameW.argtypes = [
             ctypes.c_wchar_p,
+            ctypes.c_wchar_p,
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.c_wchar_p,
+            ctypes.c_void_p,
             ctypes.c_void_p,
         ]
         self.advapi32.GetSecurityInfo.restype = DWORD
