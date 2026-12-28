@@ -39,9 +39,10 @@ class SystemPackageController:
     binary = ""
 
     #: What follows the executable to install. Printed rather than run when
-    #: something the hub needs is missing: installing NetworkManager under a
-    #: hub that is already running is what design/install.md exists to
-    #: prevent, so the person is told and decides when.
+    #: something the hub needs is missing: a hub that is already running
+    #: never installs NetworkManager under itself
+    #: (design/general/architecture.md), so the person is told and decides
+    #: when.
     install_arguments = ("install",)
 
     def install_command(self, packages: tuple) -> str:

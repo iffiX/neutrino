@@ -11,7 +11,7 @@ converges rather than duplicating work.
 
 On macOS and Windows the hub is one service in server mode, and the steps
 that install units, guard SSH or take the interfaces over are Linux's; the
-table is in design/install_and_dev.md. There the one service starts once,
+table is in design/general/architecture.md. There the one service starts once,
 at the end, in every way of answering: the steps write what it runs into
 ``services.json``, then the password is stored, then the service starts,
 and then this machine's agent joins the panel it serves. The order is:
@@ -839,7 +839,7 @@ def _skipped_steps() -> tuple:
     runs the panel instead. Outside Linux the installer registered the one
     service, SSH and the interfaces are the system's, and the service is
     started once by :func:`_start_panel`, after the password. The table is
-    in design/install_and_dev.md.
+    in design/general/architecture.md.
 
     Returns:
         The step functions to leave out, empty on a real Linux install.
@@ -1478,7 +1478,7 @@ def _step_required_packages(reporter: InstallReporter) -> str:
     package manager installed them before anything of the hub was running —
     which is the only moment when taking NetworkManager down costs nothing. A
     checkout has no package, so it is told what to run. The division is in
-    design/install.md.
+    design/general/architecture.md.
 
     Args:
         reporter: Where progress lines go.
