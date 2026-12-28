@@ -620,7 +620,7 @@
   "ui.remote_desktop_module.apply": "リモートデスクトップを適用",
   "ui.remote_desktop_module.apply_hint": "このデスクトップの共有をすぐに開始または停止します。",
   "ui.remote_desktop_module.switch": "このマシンのデスクトップを共有",
-  "ui.remote_desktop_module.switch_hint": "このマシンでエージェント内蔵のRustDeskを動かし、このハブのクライアントから接続できるようにするかどうか。オンにするとマシン上のほかのRustDeskホストはすべて停止し、オフにすると元の状態に戻ります。",
+  "ui.remote_desktop_module.switch_hint": "このマシンでエージェント内蔵のRustDeskを動かし、このハブのクライアントから接続できるようにするかどうか。",
   "ui.samba.apply": "ファイル共有を適用",
   "ui.samba.apply_hint": "チェックした各アカウントの共有パスで、共有を1つずつ提供します。",
   "ui.samba.status_empty": "接続している人はいません。",

@@ -620,7 +620,7 @@
   "ui.remote_desktop_module.apply": "Remotedesktop anwenden",
   "ui.remote_desktop_module.apply_hint": "Startet oder beendet die Freigabe dieses Desktops sofort.",
   "ui.remote_desktop_module.switch": "Desktop dieses Rechners freigeben",
-  "ui.remote_desktop_module.switch_hint": "Legt fest, ob dieser Rechner das RustDesk des Agents für die Clients dieses Hubs ausführt. Beim Einschalten werden alle anderen RustDesk-Hosts auf dem Rechner gestoppt; beim Ausschalten wird der vorherige Zustand wiederhergestellt.",
+  "ui.remote_desktop_module.switch_hint": "Legt fest, ob dieser Rechner das RustDesk des Agents für die Clients dieses Hubs ausführt.",
   "ui.samba.apply": "Dateifreigabe anwenden",
   "ui.samba.apply_hint": "Stellt für jedes markierte Konto eine Freigabe unter seinem Freigabepfad bereit.",
   "ui.samba.status_empty": "Niemand ist verbunden.",

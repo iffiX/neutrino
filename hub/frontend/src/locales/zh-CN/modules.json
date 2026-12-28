@@ -620,7 +620,7 @@
   "ui.remote_desktop_module.apply": "应用远程桌面",
   "ui.remote_desktop_module.apply_hint": "立即开始或停止共享这个桌面。",
   "ui.remote_desktop_module.switch": "共享这个系统的桌面",
-  "ui.remote_desktop_module.switch_hint": "是否让这个系统运行被控端自带的 RustDesk，供这台中枢的客户端连接。打开时会停掉系统上其它的 RustDesk 主机，关闭时还原原来的。",
+  "ui.remote_desktop_module.switch_hint": "是否让这个系统运行被控端自带的 RustDesk，供这台中枢的客户端连接。",
   "ui.samba.apply": "应用文件共享",
   "ui.samba.apply_hint": "为每个勾选的账户在它的共享路径上提供一个共享。",
   "ui.samba.status_empty": "没有人连接。",

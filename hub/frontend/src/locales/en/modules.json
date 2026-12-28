@@ -620,7 +620,7 @@
   "ui.remote_desktop_module.apply": "Apply remote desktop",
   "ui.remote_desktop_module.apply_hint": "Starts or stops sharing this desktop now.",
   "ui.remote_desktop_module.switch": "Share this machine's desktop",
-  "ui.remote_desktop_module.switch_hint": "Whether this machine runs the agent's RustDesk for this hub's clients. Turning it on stops every other RustDesk host on the machine; turning it off puts back what was there.",
+  "ui.remote_desktop_module.switch_hint": "Whether this machine runs the agent's RustDesk for this hub's clients.",
   "ui.samba.apply": "Apply file share",
   "ui.samba.apply_hint": "Serves one share per checked account at its share path.",
   "ui.samba.status_empty": "Nobody is connected.",

@@ -620,7 +620,7 @@
   "ui.remote_desktop_module.apply": "Uzak masaüstünü uygula",
   "ui.remote_desktop_module.apply_hint": "Bu masaüstünün paylaşımını hemen başlatır veya durdurur.",
   "ui.remote_desktop_module.switch": "Bu makinenin masaüstünü paylaş",
-  "ui.remote_desktop_module.switch_hint": "Bu makinenin, bu hub'ın istemcileri için ajanın RustDesk'ini çalıştırıp çalıştırmayacağı. Açmak makinedeki diğer tüm RustDesk ana makinelerini durdurur; kapatmak önceki durumu geri getirir.",
+  "ui.remote_desktop_module.switch_hint": "Bu makinenin, bu hub'ın istemcileri için ajanın RustDesk'ini çalıştırıp çalıştırmayacağı.",
   "ui.samba.apply": "Dosya paylaşımını uygula",
   "ui.samba.apply_hint": "İşaretlenen her hesap için paylaşım yolunda bir paylaşım sunar.",
   "ui.samba.status_empty": "Bağlı kimse yok.",

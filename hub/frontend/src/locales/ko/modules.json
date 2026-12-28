@@ -620,7 +620,7 @@
   "ui.remote_desktop_module.apply": "원격 데스크톱 적용",
   "ui.remote_desktop_module.apply_hint": "이 데스크톱 공유를 즉시 시작하거나 중지합니다.",
   "ui.remote_desktop_module.switch": "이 머신의 데스크톱 공유",
-  "ui.remote_desktop_module.switch_hint": "이 머신에서 에이전트에 포함된 RustDesk를 실행해 이 허브의 클라이언트가 연결할 수 있게 할지 여부입니다. 켜면 이 머신의 다른 RustDesk 호스트를 모두 중지하고, 끄면 원래 상태로 되돌립니다.",
+  "ui.remote_desktop_module.switch_hint": "이 머신에서 에이전트에 포함된 RustDesk를 실행해 이 허브의 클라이언트가 연결할 수 있게 할지 여부입니다.",
   "ui.samba.apply": "파일 공유 적용",
   "ui.samba.apply_hint": "선택한 각 계정의 파일 공유 경로에 공유를 하나씩 제공합니다.",
   "ui.samba.status_empty": "연결된 사람이 없습니다.",
