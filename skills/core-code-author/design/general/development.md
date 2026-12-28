@@ -17,9 +17,8 @@ sudo .venv/bin/nhub --dev run       # the panel, the proxy core and the gateway
 ```
 
 `--dev`, which comes before the subcommand, moves the five roots under
-`hub_dev_root/` in the working copy, by setting `NEUTRINO_DEV_ROOT`; the
-agent's own development root is `agent_dev_root/` beside it. Everything the
-hub writes about itself goes there:
+`hub_dev_root/` in the working copy, by setting `NEUTRINO_DEV_ROOT`.
+Everything the hub writes about itself goes there:
 
 ```text
 hub_dev_root/
@@ -45,7 +44,7 @@ hub as a service:
 | Preparing the Python environment | Included in the package | Builds `.venv` |
 | Installing xray-core and geodata | Included in the package | Fetches the pinned pair into the dev root |
 | Installing frpc | Included in the package | Fetches the pinned frpc into the dev root |
-| The transport | Included in the package, a unit of its own account | Built from `transport/` with the `go` on `PATH` into the dev root, and refused with one sentence when there is none |
+| The transport | Included in the package, a unit of its own account | Its account, directories, secret and `transport.json` made; the program never built, and a note when the dev root's `opt/neutrino/bin/` holds none |
 | Preparing config from examples | Copies them | Copies them |
 | **Installing systemd units** | **Writes them** | **Skipped** |
 | Applying the interface roles | Takes the interfaces over | Takes the interfaces over |
@@ -90,13 +89,21 @@ programs"):
 
 ```bash
 cd transport && go test -race ./... && go build -o ../hub_dev_root/opt/neutrino/bin/ ./cmd/neutrino_transport
-cd agent/sshserver && go test -race ./... && go build -o ../../agent_dev_root/opt/neutrino/agent/bin/ ./cmd/neutrino_ssh_server
+cd agent/sshserver && go test -race ./... && go build ./cmd/neutrino_ssh_server
 ```
 
-`nhub --dev setup` runs the first build itself. An agent or a client run
-from a checkout finds `neutrino_transport` in its own development root's
-`bin/`, and `NEUTRINO_TRANSPORT_BIN` names another file; the Python
-packages carry no Go and import none.
+`nhub --dev setup` builds neither. Without the transport in the dev root's
+`opt/neutrino/bin/` it writes a note and goes on, and no peer reaches the
+hub.
+
+The agent has no development root. Run from a checkout, it takes
+`neutrino_transport` and `neutrino_ssh_server` from the agent's own `bin`
+directory, `/opt/neutrino/agent/bin` on Linux and `bin` under the program
+directory on macOS and Windows, and `NEUTRINO_TRANSPORT_BIN` names another
+transport. A client run from a checkout takes `NEUTRINO_TRANSPORT_BIN` first,
+then the transport where the client's package puts it,
+`/opt/neutrino/client/bin/` on Linux, then `neutrino_transport` on `PATH`.
+The Python packages carry no Go and import none.
 
 ## Why a checkout installs nothing either
 
