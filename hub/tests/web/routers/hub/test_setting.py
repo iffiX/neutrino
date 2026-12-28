@@ -954,6 +954,7 @@ def test_a_member_outside_the_config_root_is_refused():
         "../etc/passwd",
         "etc/passwd",
         "",
+        "config/\x00",
     ],
 )
 def test_paths_that_would_land_outside_config_are_refused(name):
