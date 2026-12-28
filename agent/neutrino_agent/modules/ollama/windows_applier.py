@@ -15,10 +15,12 @@ login, so an unchanged task is left running. The account lists the state
 root and the agent's folder above it. A stop ends the task and every
 process of the module's program. A person's Ollama here is the publisher's
 per-user app, a conflict: its removal ends the app, moves the profile's
-models into the module's models folder, runs the app's own uninstaller with
-no window, and deletes what the uninstaller leaves in the profile: the app's
-folder, its own data and its Startup shortcut. A path in a profile is
-touched only while no level of it is a junction or a link.
+models into the module's models folder, and deletes the app from the
+profile: its folder, its own data, its Start menu and Startup shortcuts,
+each entry on a handle no junction or link led to, and its uninstall entry
+and ``PATH`` part from the account's hive. Nothing of the profile's runs. A
+path in a profile is touched only while no level of it is a junction or a
+link.
 
 Not pure: writes under ``%ProgramData%``, drives the Task Scheduler, makes
 and removes the account and ends processes.
@@ -50,7 +52,6 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_WINDOWS_APP_DATA_PARTS,
     OLLAMA_WINDOWS_APP_DIR_PARTS,
     OLLAMA_WINDOWS_APP_PROGRAM_NAME,
-    OLLAMA_WINDOWS_APP_UNINSTALLER_NAME,
     OLLAMA_WINDOWS_LOG_NAME,
     OLLAMA_WINDOWS_PROGRAM_NAME,
     OLLAMA_WINDOWS_REMOVE_RETRY_S,
@@ -59,13 +60,13 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_WINDOWS_STOP_RETRY_S,
     OLLAMA_WINDOWS_STOP_TRIES,
     OLLAMA_WINDOWS_TASK,
+    OLLAMA_WINDOWS_PROGRAMS_PARTS,
     OLLAMA_WINDOWS_STARTUP_NAME,
     OLLAMA_WINDOWS_STARTUP_PARTS,
     OLLAMA_WINDOWS_TASK_MARKER,
     OLLAMA_WINDOWS_TASK_PRIORITY,
 )
 from neutrino_agent.modules.ollama.models_move import merge_models
-from neutrino_agent.modules.shared import installers
 from neutrino_agent.modules.shared.account_service import write_if_changed
 from neutrino_agent.modules.shared.conflict import (
     CONFLICT_SOURCE_APP,
@@ -79,7 +80,10 @@ from neutrino_agent.modules.shared.windows_acl import (
     take_account_off,
 )
 from neutrino_agent.platforms.windows_accounts import account_sid
-from neutrino_agent.platforms.windows_folder import WindowsFolderAccess
+from neutrino_agent.platforms.windows_folder import (
+    WindowsFolderAccess,
+    WindowsPlainFiles,
+)
 from neutrino_agent.platforms.windows_service_account import WindowsServiceAccount
 
 # The shell the task runs the script with, and the state of a running task.
@@ -184,6 +188,7 @@ class OllamaWindowsApplier:
         service_account=None,
         read_file_version=file_version,
         user_traces=remove_user_traces,
+        plain_files=None,
     ):
         """
         Args:
@@ -210,6 +215,9 @@ class OllamaWindowsApplier:
                 version.
             user_traces: Called with a profile and the app's removed folder
                 to delete what the app left in the account's hive.
+            plain_files: Deletes a tree or a file in a profile on handles no
+                junction led to, as :class:`WindowsPlainFiles`; None is the
+                real one.
         """
         self._join = join
         self.module_dir = join(state_dir, OLLAMA_NAME)
@@ -240,6 +248,9 @@ class OllamaWindowsApplier:
         self._account_sid_of = account_sid_of
         self._file_version = read_file_version
         self._user_traces = user_traces
+        self._plain_files = (
+            plain_files if plain_files is not None else WindowsPlainFiles()
+        )
         self._service_account = (
             service_account
             if service_account is not None
@@ -286,13 +297,14 @@ class OllamaWindowsApplier:
         return CONFLICT_SOURCE_APP
 
     def remove_person_copy(self, copy: dict, *, log=print) -> None:
-        """End the publisher's app, move each profile's models into the module's, and uninstall it.
+        """End the publisher's app, move each profile's models into the module's, and delete the app.
 
-        Per profile: its ``.ollama\\models`` moved, the app's uninstaller run
-        with no window, then the app's folder, its own data and its Startup
-        shortcut deleted where they stand, and its uninstall entry and
-        ``PATH`` part taken out of the account's hive. The moved models are
-        given the models folder's inherited access.
+        Per profile: its ``.ollama\\models`` moved, then the app's folder,
+        its own data and its Start menu and Startup shortcuts deleted where
+        they stand, each entry on a handle no junction or link led to, and
+        its uninstall entry and ``PATH`` part taken out of the account's
+        hive. The app's own uninstaller lies in the profile and is not run.
+        The moved models are given the models folder's inherited access.
 
         Args:
             copy: The copy, as :meth:`person_copy` gives it.
@@ -300,7 +312,6 @@ class OllamaWindowsApplier:
 
         Raises:
             OSError: When a file cannot be moved or deleted.
-            InstallError: When the uninstaller fails.
         """
         target = self._join(self.data_dir, OLLAMA_MODELS_DIR_NAME)
         self.stop_apps()
@@ -310,12 +321,6 @@ class OllamaWindowsApplier:
             if self._is_plain(models):
                 moved += merge_models(models, target)
             folder = self._join(profile, *OLLAMA_WINDOWS_APP_DIR_PARTS)
-            uninstaller = self._join(folder, OLLAMA_WINDOWS_APP_UNINSTALLER_NAME)
-            if self._is_plain(uninstaller):
-                installers.run_checked(
-                    [uninstaller, *installers.INNO_UNINSTALL_ARGUMENTS],
-                    timeout_s=installers.INSTALL_TIMEOUT_S,
-                )
             self.stop_apps()
             for leftover in (
                 folder,
@@ -323,11 +328,10 @@ class OllamaWindowsApplier:
             ):
                 if self._is_plain(leftover):
                     self._remove_leftover(leftover)
-            shortcut = self._join(
-                profile, *OLLAMA_WINDOWS_STARTUP_PARTS, OLLAMA_WINDOWS_STARTUP_NAME
-            )
-            if self._is_plain(shortcut):
-                os.unlink(shortcut)
+            for parts in (OLLAMA_WINDOWS_PROGRAMS_PARTS, OLLAMA_WINDOWS_STARTUP_PARTS):
+                shortcut = self._join(profile, *parts, OLLAMA_WINDOWS_STARTUP_NAME)
+                if self._is_plain(shortcut) and os.path.isfile(shortcut):
+                    self._plain_files.remove(shortcut)
             self._user_traces(
                 profile,
                 folder,
@@ -342,9 +346,9 @@ class OllamaWindowsApplier:
             log(f"ollama: moved {moved} model files into {target}")
 
     def _remove_leftover(self, path: str) -> None:
-        """Delete one folder the uninstaller left, trying again while a file of it is held."""
+        """Delete one folder of the app's, trying again while a file of it is held."""
         for _turn in range(OLLAMA_WINDOWS_REMOVE_TRIES):
-            remove_tree(path)
+            self._plain_files.remove_tree(path, left=[])
             if not os.path.exists(path):
                 return
             self._sleep(OLLAMA_WINDOWS_REMOVE_RETRY_S)

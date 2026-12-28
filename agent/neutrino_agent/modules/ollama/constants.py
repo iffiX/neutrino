@@ -127,7 +127,6 @@ OLLAMA_WINDOWS_LOG_NAME = "ollama.log"
 OLLAMA_WINDOWS_PROGRAM_NAME = "ollama.exe"
 OLLAMA_WINDOWS_APP_DIR_PARTS = ("AppData", "Local", "Programs", "Ollama")
 OLLAMA_WINDOWS_APP_PROGRAM_NAME = "ollama app.exe"
-OLLAMA_WINDOWS_APP_UNINSTALLER_NAME = "unins000.exe"
 OLLAMA_WINDOWS_APP_DATA_PARTS = ("AppData", "Local", "Ollama")
 # The app's start at login: the shortcut it copies into the profile's
 # Startup folder at its first start.
@@ -141,6 +140,8 @@ OLLAMA_WINDOWS_STARTUP_PARTS = (
     "Startup",
 )
 OLLAMA_WINDOWS_STARTUP_NAME = "Ollama.lnk"
+# The app's Start menu shortcut, of the same name, the folder above Startup.
+OLLAMA_WINDOWS_PROGRAMS_PARTS = OLLAMA_WINDOWS_STARTUP_PARTS[:-1]
 # How many times, and how often, a stop waits for the program's processes to
 # end, and an uninstall deletes the module's directory.
 OLLAMA_WINDOWS_STOP_TRIES = 30

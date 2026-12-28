@@ -19,9 +19,10 @@ and restarts the server. The uninstall keeps the account, which its own
 removal takes off the folders it lists before it goes. The publisher's app
 in any profile is a person's copy, its version the program's; its removal
 ends the app, moves each profile's models into the module's and gives them
-the folder's inherited access, runs the app's uninstaller with no window,
-and deletes the app's folder, its own data and its Startup shortcut; a
-profile path behind a junction is not touched.
+the folder's inherited access, runs nothing of the profile's, its
+uninstaller among it, and deletes the app's folder, its own data and its
+Start menu and Startup shortcuts; a profile path behind a junction is not
+touched.
 """
 
 import ntpath
@@ -30,13 +31,14 @@ from types import SimpleNamespace
 
 import pytest
 
-from neutrino_agent.modules.ollama import windows_applier
 from neutrino_agent.modules.ollama.config import OllamaConfig
 from neutrino_agent.modules.ollama.windows_applier import (
     OllamaWindowsApplier,
     render_script,
     task_description,
 )
+from neutrino_agent.modules.shared import installers
+from neutrino_agent.modules.shared.data_paths import remove_data_tree
 
 STATE = "C:\\ProgramData\\Neutrino\\agent\\state"
 
@@ -321,6 +323,21 @@ def _profile(tmp_path, name, *, is_started=True):
     return app, startup
 
 
+class ProfileFiles:
+    """Deletes in a profile as the real one does on its handles, here by descriptor."""
+
+    def __init__(self):
+        self.removed: list = []
+
+    def remove_tree(self, path, *, kept=(), left=None):
+        self.removed.append(path)
+        remove_data_tree(path, keep=kept, left=left)
+
+    def remove(self, path):
+        self.removed.append(path)
+        os.unlink(path)
+
+
 def _taking_applier(tmp_path, processes, *, is_plain=None, traces=None):
     commands = FakeCommands()
     applier = OllamaWindowsApplier(
@@ -337,6 +354,7 @@ def _taking_applier(tmp_path, processes, *, is_plain=None, traces=None):
         user_traces=lambda profile, folder, **kwargs: (
             traces.append((profile, folder)) if traces is not None else None
         ),
+        plain_files=ProfileFiles(),
     )
     return applier, commands
 
@@ -394,11 +412,14 @@ def test_the_app_in_any_profile_is_a_person_s_copy(tmp_path):
     assert applier.copy_source(copy) == "app"
 
 
-def test_the_removal_moves_the_models_uninstalls_and_deletes_the_leftovers(
+def test_the_removal_moves_the_models_and_deletes_the_app_running_nothing_of_it(
     tmp_path, monkeypatch
 ):
+    """Any account can put a program of its own where the uninstaller lies."""
     app, startup = _profile(tmp_path, "anna")
     (app / "unins000.exe").write_text("")
+    programs = startup.parent
+    (programs / "Ollama.lnk").write_bytes(b"menu lnk")
     profile = tmp_path / "Users" / "anna"
     blob = profile / ".ollama" / "models" / "blobs" / "sha256-a"
     blob.parent.mkdir(parents=True)
@@ -412,7 +433,7 @@ def test_the_removal_moves_the_models_uninstalls_and_deletes_the_leftovers(
     applier, commands = _taking_applier(tmp_path, processes, traces=traces)
     ran: list = []
     monkeypatch.setattr(
-        windows_applier.installers,
+        installers,
         "run_checked",
         lambda command, **kwargs: ran.append(list(command)) or "",
     )
@@ -421,12 +442,12 @@ def test_the_removal_moves_the_models_uninstalls_and_deletes_the_leftovers(
 
     target = tmp_path / "state" / "ollama_data" / "models"
     assert (target / "blobs" / "sha256-a").read_text() == "model"
-    assert ran == [
-        [str(app / "unins000.exe"), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]
-    ]
+    assert ran == []
+    assert not any("unins000" in " ".join(command) for command in commands.commands)
     assert processes.ended == [41]
     assert not app.exists() and not own.exists()
     assert not (startup / "Ollama.lnk").exists()
+    assert not (programs / "Ollama.lnk").exists()
     assert (profile / ".ollama" / "id_ed25519").exists()
     assert traces == [(str(profile), str(app))]
     assert [
@@ -451,9 +472,7 @@ def test_a_profile_path_behind_a_junction_is_not_touched(tmp_path, monkeypatch):
     applier, _ = _taking_applier(
         tmp_path, FakeProcesses({}), is_plain=lambda path: ".ollama" not in path
     )
-    monkeypatch.setattr(
-        windows_applier.installers, "run_checked", lambda command, **kwargs: ""
-    )
+    monkeypatch.setattr(installers, "run_checked", lambda command, **kwargs: "")
 
     applier.remove_person_copy(applier.person_copy(), log=lambda line: None)
 
