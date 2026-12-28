@@ -19,6 +19,7 @@ agent at a port, or an address the hub's transport dials itself. An agent's
 goes to the gateway while that machine's AI tools setting is on.
 """
 
+import re
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 
@@ -35,6 +36,7 @@ from neutrino_hub.modules.clients.constants import (
     CLIENT_CODE_PERMISSION_DENIED,
     CLIENT_CODE_RDP_NOT_SHARED,
     CLIENT_CODE_SERVICE_UNKNOWN,
+    CLIENT_HOST_KEY_PATTERN,
     CLIENT_PERMISSION_PANEL,
     CLIENT_RDP_SERVICE_PREFIX,
 )
@@ -598,7 +600,8 @@ def host_key_of(runtime, device_id: str, account: str) -> str:
         account: The account whose instance it is.
 
     Returns:
-        The key in OpenSSH form, empty while the machine has not reported it.
+        The key in OpenSSH form, ``<type> <base64>``; empty while the
+        machine has not reported it or reported anything else.
     """
     report = runtime.agent_sessions.reports().get(device_id) or {}
     modules = report.get("modules") if isinstance(report, dict) else None
@@ -612,7 +615,8 @@ def host_key_of(runtime, device_id: str, account: str) -> str:
         return ""
     for instance in details.get("instances") or []:
         if isinstance(instance, dict) and instance.get("account") == account:
-            return str(instance.get("host_key", "") or "")
+            key = str(instance.get("host_key", "") or "")
+            return key if re.match(CLIENT_HOST_KEY_PATTERN, key) else ""
     return ""
 
 

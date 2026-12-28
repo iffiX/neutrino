@@ -13,6 +13,9 @@ CLIENTS_CONFIG_PATH = "clients/clients.json"
 # stored permission that names ``terminal``; a file without it is a 0.5 one.
 CLIENT_SSH_GRANTED_KEY = "is_ssh_granted"
 CLIENT_TOKEN_BYTES = 24
+# A host key a machine reports, as one line of OpenSSH's form: its type, one
+# space and its base64.
+CLIENT_HOST_KEY_PATTERN = r"^[A-Za-z0-9@._+-]{1,64} [A-Za-z0-9+/]{1,16384}={0,3}\Z"
 
 # The gateway key label every client's key carries: the prefix, then its name.
 CLIENT_AI_KEY_LABEL_PREFIX = "client/"

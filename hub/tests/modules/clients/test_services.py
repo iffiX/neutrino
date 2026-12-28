@@ -1005,6 +1005,34 @@ def test_an_ssh_entrys_host_key_is_its_own_accounts_instances():
     assert services.host_key_of(runtime, "d2", "ann") == ""
 
 
+@pytest.mark.parametrize(
+    "host_key",
+    [
+        "ssh-ed25519 AAAAann\n@revoked * ssh-ed25519 AAAAother",
+        "ssh-ed25519 AAAAann\r* ssh-ed25519 AAAAevil",
+        "ssh-ed25519  AAAAann",
+        "ssh-ed25519 AAAA ann",
+        "ssh-ed25519",
+    ],
+)
+def test_a_host_key_of_another_shape_is_none(host_key):
+    """A managed machine under another's control reports what it likes."""
+    reports = {
+        "d1": {
+            "modules": {
+                "ssh_server": {
+                    "details": {"instances": [{"account": "ann", "host_key": host_key}]}
+                }
+            }
+        }
+    }
+    runtime = types.SimpleNamespace(
+        agent_sessions=types.SimpleNamespace(reports=lambda: reports)
+    )
+
+    assert services.host_key_of(runtime, "d1", "ann") == ""
+
+
 class OnlineSessions:
     """The agents' sessions as the panel's Open reads them: who is online."""
 
