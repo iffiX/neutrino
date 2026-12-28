@@ -23,8 +23,8 @@ RestartForceExitStatus=75
 # systemd, and installs packages — so what is narrowed is what root may reach
 # for, not who it runs as.
 #
-# sudo cannot run under NoNewPrivileges, which is why stepping down to a
-# service account uses runuser (see modules/gitea/ops.py).
+# sudo cannot run under NoNewPrivileges, so stepping down to an account uses
+# runuser (see design/general/privilege.md).
 NoNewPrivileges=yes
 RestrictRealtime=yes
 LockPersonality=yes
