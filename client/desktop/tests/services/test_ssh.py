@@ -40,6 +40,7 @@ from neutrino_client.services.ssh import (
     jump_refusal,
     keep_forwards,
     proxy_command_program,
+    ssh_machines,
 )
 
 MATERIAL = {"private_key": "key", "host_key": "ssh-ed25519 AAAA"}  # scan: allow
@@ -443,6 +444,76 @@ def test_ssh_resolves_each_account_to_its_own_alias(tmp_path):
     assert resolved_alias(writer.config_path, "Iris@lab.nt") == "+iris@lab.nt"
     assert resolved_alias(writer.config_path, "lab.nt") == "lab@lab.nt"
     assert resolved_alias(writer.config_path, "carol@lab.nt") == ""
+
+
+HOSTILE_ACCOUNTS = [
+    'x #"\n    proxycommand touch /tmp/neutrino_test\n#',
+    '"x"\n    ProxyCommand touch /tmp/neutrino_test\n#',
+    "x$(uname&&id)",
+    "x`id`",
+    "lab user",
+    "x'y",
+    "x%r",
+    "x\\y",
+    "x\ty",
+]
+
+
+def with_account(account: str, index: int = 1) -> dict:
+    """Two accounts' refresh, one account's name replaced, the second by default."""
+    arguments = two_accounts()
+    entry = arguments["entries"][index]
+    entry["payload"] = dict(entry["payload"], account=account)
+    return arguments
+
+
+@pytest.mark.parametrize("account", HOSTILE_ACCOUNTS)
+def test_an_account_no_config_word_takes_writes_no_line(tmp_path, account):
+    """A hub passes on the account names a managed machine reports."""
+    writer = SshConfigWriter(
+        home=str(tmp_path),
+        open_service=instance_keys,
+        log=str,
+        start_thread=run_inline,
+    )
+
+    writer.refresh(**with_account(account))
+
+    text = writer.config_text()["text"]
+    assert account not in text
+    assert "touch" not in text and "$(" not in text
+    assert text.count("\nMatch ") == 1
+    assert sorted(os.listdir(writer.keys_dir)) == ["known_hosts", "lab_lab"]
+
+
+@pytest.mark.skipif(shutil.which("ssh") is None, reason="no ssh on this machine")
+@pytest.mark.parametrize("account", HOSTILE_ACCOUNTS[:2])
+def test_ssh_reads_only_the_clients_proxy_command(tmp_path, account):
+    writer = SshConfigWriter(
+        home=str(tmp_path),
+        open_service=instance_keys,
+        log=str,
+        start_thread=run_inline,
+    )
+    writer.refresh(**with_account(account, index=0))
+
+    printed = subprocess.run(
+        ["ssh", "-G", "-F", writer.config_path, "lab.nt"],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=True,
+    ).stdout
+
+    assert "proxycommand nclient ssh proxy" in printed
+    assert "touch" not in printed
+
+
+def test_a_machine_whose_host_is_no_config_word_is_left_out():
+    arguments = two_accounts()
+    arguments["apps"][0]["local_name"] = "ssh.lab#x.localhost"
+
+    assert ssh_machines(**arguments) == []
 
 
 # --- the jump hosts ---

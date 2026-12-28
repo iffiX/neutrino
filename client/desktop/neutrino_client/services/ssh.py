@@ -77,6 +77,10 @@ SSH_JUMP_NAME_SHAPE = re.compile(r"^[A-Za-z0-9._-]+$")
 SSH_JUMP_HOST_SHAPE = re.compile(r'^[^\s@"]+$')
 SSH_JUMP_ACCOUNT_SHAPE = re.compile(r'^[^\s"@]*$')
 SSH_JUMP_KEY_FILE_SHAPE = re.compile(r'^[^"\r\n]*$')
+# What a machine's host or account may not hold, in a configuration line or
+# in the ``ProxyCommand`` a shell runs with ``%r``: white space, a control
+# character, a comment mark, a quote, a shell expansion or an ssh token.
+SSH_CONFIG_WORD_REFUSED = re.compile(r"[\s\x00-\x1f\x7f-\x9f#\"'`$\\%]")
 SSH_JUMP_PORT_FIRST = 1
 SSH_JUMP_PORT_LAST = 65535
 SSH_JUMP_PORT_DEFAULT = 22
@@ -105,6 +109,19 @@ def slug(text: str, fallback: str = "machine") -> str:
     """
     cut = SSH_SLUG_OUTSIDE.sub("-", str(text).lower()).strip("-")[:SSH_SLUG_LENGTH_MAX]
     return cut.strip("-") or fallback
+
+
+def is_config_word(value: str) -> bool:
+    """Whether a value from a hub can be written as one word of a configuration line.
+
+    Args:
+        value: A machine's host or an account.
+
+    Returns:
+        True when it is not empty and holds nothing
+        ``SSH_CONFIG_WORD_REFUSED`` names.
+    """
+    return bool(value) and SSH_CONFIG_WORD_REFUSED.search(value) is None
 
 
 def app_machine(app: dict) -> str:
@@ -136,12 +153,17 @@ def ssh_machines(entries: list, apps: list, hub_names: dict) -> list:
         ``[{host, hub_id, device_id, name, accounts, entries}]`` in the
         entries' order: ``host`` without ``.nt``, ``accounts`` the enabled
         accounts in the hub's order, the first the default, and
-        ``entries`` the ``ssh`` entry of each.
+        ``entries`` the ``ssh`` entry of each. An entry whose account, or a
+        machine whose host, is no word :func:`is_config_word` takes is left
+        out.
     """
     by_app = {(app.get("hub_id"), app.get("id")): app for app in apps}
     machines: list = []
     for entry in entries:
         if entry.get("type") != SSH_ENTRY_KIND:
+            continue
+        account = str((entry.get("payload") or {}).get("account", "") or "")
+        if not is_config_word(account):
             continue
         key = (entry.get("hub_id"), entry.get("device_id") or entry.get("app_id"))
         found = next((row for row in machines if row["key"] == key), None)
@@ -160,7 +182,6 @@ def ssh_machines(entries: list, apps: list, hub_names: dict) -> list:
                 "entries": [],
             }
             machines.append(found)
-        account = str((entry.get("payload") or {}).get("account", "") or "")
         found["accounts"].append(account)
         found["entries"].append(entry)
     hubs_of: dict = {}
@@ -172,7 +193,7 @@ def ssh_machines(entries: list, apps: list, hub_names: dict) -> list:
             host = f"{host}.{slug(hub_names.get(row['hub_id'], ''), 'hub')}"
         row["host"] = host
         row.pop("key")
-    return machines
+    return [row for row in machines if is_config_word(row["host"])]
 
 
 def keep_forwards(forwards, *, hub_id: str, entries: list) -> dict:
