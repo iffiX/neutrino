@@ -293,3 +293,21 @@ func TestListenRefusesAnAddressOffLoopback(t *testing.T) {
 		})
 	}
 }
+
+func TestAUserNameWithASpaceIsAdmittedAndRunsACommand(t *testing.T) {
+	server := startServer(t)
+	client, err := ssh.Dial("tcp", server.address, &ssh.ClientConfig{
+		User:            "John Smith",
+		Auth:            []ssh.AuthMethod{ssh.PublicKeys(server.key)},
+		HostKeyCallback: ssh.FixedHostKey(server.hostKey),
+		Timeout:         5 * time.Second,
+	})
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	t.Cleanup(func() { client.Close() })
+	output, err := newSession(t, client).Output("echo through the server")
+	if err != nil || string(output) != "through the server\n" {
+		t.Fatalf("got %q, %v", output, err)
+	}
+}

@@ -22,6 +22,11 @@ from neutrino_agent.modules.ssh_server.openssh_key import is_public_key
 # An account name that survives a unit name, a launchd label, a task name,
 # a path and a command line.
 ACCOUNT_PATTERN = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}\Z")
+# The same on Windows, whose task names, paths and command lines are quoted
+# whole: an account's name there can hold a space inside it.
+WINDOWS_ACCOUNT_PATTERN = re.compile(
+    r"^[A-Za-z0-9_](?:[A-Za-z0-9_. -]{0,62}[A-Za-z0-9_.-])?\Z"
+)
 
 
 @dataclass
@@ -93,7 +98,8 @@ class SshServerConfig:
 
         Args:
             os_name: The system the instances run on; on ``windows`` every
-                instance needs its account's password.
+                instance needs its account's password, and an account's name
+                may hold a space inside it.
 
         Raises:
             ModuleApplyError: ``account_invalid``, ``account_duplicate`` or
@@ -104,7 +110,10 @@ class SshServerConfig:
         """
         accounts: set = set()
         for instance in self.instances:
-            if not ACCOUNT_PATTERN.match(instance.account):
+            pattern = (
+                WINDOWS_ACCOUNT_PATTERN if os_name == "windows" else ACCOUNT_PATTERN
+            )
+            if not pattern.match(instance.account):
                 raise ModuleApplyError("account_invalid", {"account": instance.account})
             if instance.account.lower() in accounts:
                 raise ModuleApplyError(

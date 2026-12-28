@@ -89,3 +89,20 @@ def test_windows_needs_each_account_s_password():
 
     assert refusal.value.code == "credential_missing"
     assert refusal.value.params == {"account": "lab"}
+
+
+@pytest.mark.parametrize("account", ["nmx test", "John Smith"])
+def test_a_windows_account_may_hold_a_space_inside_its_name(account):
+    SshServerConfig.from_dict(
+        {"instances": [instance(account=account, password="pw")]}  # scan: allow
+    ).validate(os_name="windows")
+
+
+@pytest.mark.parametrize("account", ["lab ", " lab", "lab\tuser", "lab  "])
+def test_a_windows_account_with_a_space_at_an_end_or_a_tab_is_refused(account):
+    with pytest.raises(ModuleApplyError) as refusal:
+        SshServerConfig.from_dict(
+            {"instances": [instance(account=account, password="pw")]}  # scan: allow
+        ).validate(os_name="windows")
+
+    assert refusal.value.code == "account_invalid"

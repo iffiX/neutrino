@@ -88,8 +88,10 @@ line programs the account is enabled in ([../../protocol.md](../../protocol.md),
 "The account layer in the state"). `details` is `{instances: [{account,
 port, is_running, code, host_key, host_key_fingerprint}]}`, `host_key` the
 instance's public host key in OpenSSH form and `host_key_fingerprint` its
-`SHA256:<base64>`, both empty before the key is made. An apply refuses `account_invalid`,
-`account_duplicate`, `key_missing`, each naming the `account`, and
+`SHA256:<base64>`, both empty before the key is made. An apply refuses `account_invalid`
+for a name outside letters, digits, `_`, `.` and `-`, a Windows name also
+taking a space inside it, `account_duplicate`, `key_missing`, each naming the
+`account`, and
 `account_unknown {account}`; on Windows `account_no_profile {account}` for an
 account that never signed in, `credential_missing {account}` and
 `credential_invalid {account}`.
