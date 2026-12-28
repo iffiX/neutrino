@@ -37,7 +37,7 @@ The document has these parts:
 | `hubs[].test_run` | the test that runs, null when none: `traffic_mb`, `started_at`, `is_reach_only`, and `paths[]` with `path`, `stage` (`waiting`, `handshake`, `idle`, `download`, `upload`, `done`) and `progress` (0 to 1 through that path's steps) |
 | `hubs[].jobs` | `is_refreshing`, `overlay_job` (empty, `connecting`, `disconnecting`), `is_leaving`, `is_opening_panel`, `is_testing` |
 | `apps[]` | one per app the hub publishes to this client, with the hub's wire fields (`hub_id`, `id`, `title`, `source`, `device_id`, `device_name`, `local_name`), plus `job`, `last_error` and `is_in_use` (its forwards listen) |
-| `services[]` | one per published service, with the hub's wire fields (`hub_id`, `id`, `app_id`, `name`, `device_id`, `module`, `kind`, `payload`, `is_healthy`, `unhealthy_code`), plus `job`, `last_error` and, for every entry the client forwards ("The local port table"), `local_port` (the setting: the hub's number, a number of the person's, or `auto` for an entry of no app) and `forward` (empty, or the loopback port the forward listens on) |
+| `services[]` | one per published service, with the hub's wire fields (`hub_id`, `id`, `type`, `title`, `app_id`, `name`, `device_id`, `device_name`, `payload`, `is_healthy`), plus `job`, `last_error` and, for every entry the client forwards ("The local port table"), `local_port` (the setting: the hub's number, a number of the person's, or `auto` for an entry of no app) and `forward` (empty, or the loopback port the forward listens on) |
 | `mounts[]` | the desktop's mount records, one per share mounted or being mounted |
 | `terminals` | `machines[]`, each with its enabled `accounts`, and `sessions[]`, as the hub sends them |
 | `language`, `theme`, `terminal_font_size`, `is_overlay_routes_wanted`, `is_ssh_include_enabled` | the client's own settings, at the top level; `is_overlay_routes_wanted` (false until the person turns it on) on a desktop and on Android ("The subnet routes"), and `is_ssh_include_enabled` on a desktop alone ("SSH for other programs") |
@@ -202,6 +202,7 @@ column is the wording the English catalog holds.
 | `ui.through.lan` | LAN |
 | `ui.through.netbird` | NetBird |
 | `ui.through.easytier` | EasyTier |
+| `ui.through.tailscale` | Tailscale |
 | `ui.through.ssh_relay` | SSH relay |
 | `ui.through.frps` | Own frp server |
 | `ui.through.direct` | Direct |
@@ -241,7 +242,7 @@ column is the wording the English catalog holds.
 | `ui.job.updating` | Updating… |
 
 The Chinese catalog's words for the ways in are 局域网, NetBird, EasyTier,
-SSH 中继, 自己的 frp, 直连, SakuraFrp, OpenFrp and ChmlFrp, the relay's word
+Tailscale, SSH 中继, 自己的 frp, 直连, SakuraFrp, OpenFrp and ChmlFrp, the relay's word
 being the one [ui_text.md](ui/ui_text.md) fixes. Each word is the title of an
 **Access** card, 局域网 aside, so the row and the panel name a way in alike.
 

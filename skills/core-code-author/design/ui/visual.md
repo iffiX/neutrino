@@ -24,8 +24,8 @@ Spending the glow on every accent-coloured control leaves nothing for the
 committing action, and the page stops having an obvious next step.
 
 In practice: `.button--primary` carries the accent; the glow comes from
-sitting in `.page_actions`, `.apply_bar` or `.settings_group_actions`, or
-from `.button--commit` where a footer's save button needs it by name.
+sitting in `.page_actions` or `.apply_bar`, or from `.button--commit` where a
+footer's save button needs it by name.
 
 ## A face is its own frame
 

@@ -319,7 +319,7 @@ writes back the directory chosen (`directory_picker_modal.tsx`).
 
 A secret the hub is **given** is write-only: typed once, listed back as metadata
 — name, fingerprint, reference count, when it was last used — and never shown
-again. The field for one stands empty behind `PRIVATE_KEY_PLACEHOLDER`, which is
+again. The field for one stands empty behind `privateKeyPlaceholder()`, which is
 deliberately a template so nothing reads as stored key material.
 
 A secret the hub **generates** is shown to its owner: masked by default, with
@@ -464,7 +464,7 @@ and after a login (`panel_identity.ts`).
 | Visualizing panel | On its own, every tick, with no action from anybody |
 | Configurable panel | On its apply, never on a keystroke |
 | A revocation — deleting a key, a token, a credential, a device | At once; the confirm dialog is the whole of the delay |
-| Expensive or rude work — a LAN scan | Only on an explicit press |
+| Expensive or rude work — a Wi-Fi scan | Only on an explicit press |
 
 A revocation never waits behind an apply bar. What else waits is what a frame
 stages, and nothing else does.
