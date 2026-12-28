@@ -207,7 +207,9 @@ func (p *PeerSession) isTestPong(frame []byte) bool {
 	var body struct {
 		Nonce string `json:"nonce"`
 	}
-	_ = json.Unmarshal(frame, &body)
+	if err := json.Unmarshal(frame, &body); err != nil {
+		return false
+	}
 	p.mu.Lock()
 	sink := p.pongSink
 	if p.checkNonce != "" && body.Nonce == p.checkNonce {

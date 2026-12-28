@@ -102,7 +102,9 @@ func (c *LineConnection) WriteObject(object any) error {
 }
 
 // WriteFrameLine writes a frame line, the frame's bytes unchanged, with the
-// extra fields given, as `{"frame":<frame>,"<key>":"<value>"}`.
+// extra fields given, as `{"frame":<frame>,"<key>":"<value>"}`. It
+// returns the encoder's error, which a string value never meets, or the
+// write's.
 func (c *LineConnection) WriteFrameLine(frame []byte, key, value string) error {
 	var buffer bytes.Buffer
 	buffer.WriteString(`{"frame":`)
@@ -111,7 +113,10 @@ func (c *LineConnection) WriteFrameLine(frame []byte, key, value string) error {
 		buffer.WriteString(`,"`)
 		buffer.WriteString(key)
 		buffer.WriteString(`":`)
-		encoded, _ := json.Marshal(value)
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return fmt.Errorf("frame line: %w", err)
+		}
 		buffer.Write(encoded)
 	}
 	buffer.WriteByte('}')

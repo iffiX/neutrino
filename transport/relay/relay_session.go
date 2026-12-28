@@ -260,12 +260,15 @@ func endReason(err error) string {
 }
 
 // answerService asks the Python the token question for a client's service
-// frame and writes the reply.
+// frame and writes the reply. A frame whose request is not a string gets
+// no reply.
 func (rs *RelaySession) answerService(frame []byte) {
 	var body struct {
 		Request string `json:"request"`
 	}
-	_ = json.Unmarshal(frame, &body)
+	if err := json.Unmarshal(frame, &body); err != nil {
+		return
+	}
 	answer, refusal := rs.hub.ask("token", map[string]any{"session": rs.ID, "binding_id": rs.BindingID, "frame": json.RawMessage(frame)})
 	reply := map[string]any{"request": body.Request}
 	if refusal != nil {
@@ -756,23 +759,26 @@ func (f closerFunc) Close() error {
 	return nil
 }
 
-// openProtocol reads the protocol of an open record, tcp when it names none.
+// openProtocol reads the protocol of an open record, tcp when it names none
+// or is not a JSON object with a string protocol.
 func openProtocol(open json.RawMessage) string {
 	var fields struct {
 		Protocol string `json:"protocol"`
 	}
-	_ = json.Unmarshal(open, &fields)
-	if fields.Protocol == "" {
+	if err := json.Unmarshal(open, &fields); err != nil || fields.Protocol == "" {
 		return session.ProtocolTCP
 	}
 	return fields.Protocol
 }
 
-// openSessionID reads a shell open's kept session id, empty when none.
+// openSessionID reads a shell open's kept session id, empty when none or
+// when the open is not a JSON object with a string session id.
 func openSessionID(open []byte) string {
 	var fields struct {
 		SessionID string `json:"session_id"`
 	}
-	_ = json.Unmarshal(open, &fields)
+	if err := json.Unmarshal(open, &fields); err != nil {
+		return ""
+	}
 	return fields.SessionID
 }

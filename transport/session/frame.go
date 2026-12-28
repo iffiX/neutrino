@@ -43,13 +43,15 @@ func RefusedFrame(refusal *Refusal) ([]byte, error) {
 }
 
 // PongFrame answers a ping frame: its nonce echoed, cut to PingNonceCharsMax,
-// an empty string when the ping had none. It returns the encoder's error,
-// which a string nonce never meets.
+// an empty string when the ping had none or is not a JSON object. It returns
+// the encoder's error, which a string nonce never meets.
 func PongFrame(ping []byte) ([]byte, error) {
 	var body struct {
 		Nonce string `json:"nonce"`
 	}
-	_ = json.Unmarshal(ping, &body)
+	if err := json.Unmarshal(ping, &body); err != nil {
+		body.Nonce = ""
+	}
 	nonce := body.Nonce
 	if len(nonce) > PingNonceCharsMax {
 		nonce = nonce[:PingNonceCharsMax]
@@ -58,10 +60,12 @@ func PongFrame(ping []byte) ([]byte, error) {
 }
 
 // ParseRefused reads a refused frame, or a reply, as a refusal: a frame with
-// no code gives an empty Code.
+// no code, or one that is not a JSON object, gives an empty Code.
 func ParseRefused(frame []byte) *Refusal {
 	var refusal Refusal
-	_ = json.Unmarshal(frame, &refusal)
+	if err := json.Unmarshal(frame, &refusal); err != nil {
+		refusal = Refusal{}
+	}
 	if refusal.Params == nil {
 		refusal.Params = map[string]any{}
 	}

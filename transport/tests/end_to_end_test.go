@@ -705,6 +705,21 @@ func TestForwardBindsBeforeTheFirstDial(t *testing.T) {
 	}
 }
 
+// TestForwardStopRefusesABodyOfWrongTypes checks that a forward_stop
+// whose fields do not decode is refused body_invalid on the agent and the
+// client.
+func TestForwardStopRefusesABodyOfWrongTypes(t *testing.T) {
+	dir := shortTempDir(t)
+	agent := startAgent(t, dir, echoServer(t))
+	client := startClient(t, dir)
+	for name, side := range map[string]*peerSide{"agent": agent, "client": client} {
+		answer := side.python.command("forward_stop", map[string]any{"listen": 5, "protocol": "tcp"})
+		if answer["code"] != control.CodeBodyInvalid {
+			t.Fatalf("the %s's forward_stop of a numeric listen: %v", name, answer)
+		}
+	}
+}
+
 // must returns value, and panics on err: the tests build their frames and
 // records from literals JSON always holds.
 func must[T any](value T, err error) T {

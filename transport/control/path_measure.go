@@ -3,6 +3,7 @@ package control
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"time"
 
@@ -348,17 +349,20 @@ func benchDeadlines(stream io.ReadWriteCloser, end time.Time) {
 
 // openBench opens a bench stream on the probe and reads its answer.
 func (m *pathMeasure) openBench(probe *PeerSession, direction string, bytes int64) (*relay.RecordStream, *session.Refusal, error) {
-	open, _ := json.Marshal(map[string]any{"kind": session.KindBench, "direction": direction, "bytes": bytes})
+	open, err := json.Marshal(map[string]any{"kind": session.KindBench, "direction": direction, "bytes": bytes})
+	if err != nil {
+		return nil, nil, fmt.Errorf("bench open: %w", err)
+	}
 	return probe.OpenStream(m.link.ctx, open)
 }
 
-// closeParamsOf reads a close record's params.
+// closeParamsOf reads a close record's params, empty for a payload with
+// none or one that is not a JSON object.
 func closeParamsOf(payload []byte) map[string]any {
 	var closed struct {
 		Params map[string]any `json:"params"`
 	}
-	_ = json.Unmarshal(payload, &closed)
-	if closed.Params == nil {
+	if err := json.Unmarshal(payload, &closed); err != nil || closed.Params == nil {
 		return map[string]any{}
 	}
 	return closed.Params
