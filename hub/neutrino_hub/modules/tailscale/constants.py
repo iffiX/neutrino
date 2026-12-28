@@ -52,6 +52,8 @@ TAILSCALE_STATE_FILE_NAME = "tailscaled.state"
 # The variable naming the folder of the daemon's log files and log id,
 # else /var/lib/tailscale or ProgramData\Tailscale, the vendor's own.
 TAILSCALE_LOGS_DIR_VARIABLE = "TS_LOGS_DIR"
+# The daemon's flag that turns off its log uploads to Tailscale.
+TAILSCALE_NO_LOG_UPLOAD_FLAG = "--no-logs-no-support"
 TAILSCALE_SOCKET_NAME = "tailscaled.sock"
 # The file a join hands its key over in, read by ``tailscale up`` and
 # deleted after it, so the key never stands in a command line.

@@ -77,9 +77,6 @@ servers.
   no RustDesk ID. / 远程桌面使用的 RustDesk 启动时会解析 4 个公网 STUN 服务器的
   域名（Cloudflare、Google、antisip、Nextcloud）；在有公网 IPv6 地址的机器上，还会
   向它们询问这个地址。请求里不带 RustDesk ID。
-- Tailscale on the hub runs with Tailscale's default settings, which upload
-  its logs to Tailscale. / 中枢上的 Tailscale 使用 Tailscale 的默认设置，会把日志
-  上传给 Tailscale。
 - NetBird, EasyTier and cloudflared exchange their own signalling with their
   projects' servers once you use them. / 你使用 NetBird、EasyTier 或 cloudflared
   后，它们会和各自项目的服务器交换自己的连接信令。
