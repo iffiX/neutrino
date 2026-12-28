@@ -4653,8 +4653,8 @@ function openForwardDialog(state, forward) {
   }
   let autostart = null;
   function placeAutostart() {
-    const next = configLine(flagSwitch(t('ui.ssh.forward_autostart'), draft.is_autostart, true,
-      () => { draft.is_autostart = !draft.is_autostart; placeAutostart(); check(); }), '', '');
+    const next = flagSwitch(t('ui.ssh.forward_autostart'), draft.is_autostart, true,
+      () => { draft.is_autostart = !draft.is_autostart; placeAutostart(); check(); });
     if (autostart) autostart.replaceWith(next); else body.appendChild(next);
     autostart = next;
   }
