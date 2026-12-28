@@ -286,7 +286,12 @@ Neutrino Hub ships with:
 - **One way in**: devices and apps reach the hub through one port only, and a connection without a join link gets no answer at all. Every join link expires.
 - **Device credentials**: each device joins with its own key and token, and the hub keeps only their hashes.
 - **Separated privileges**: before the agent touches an account's files or runs a program for it, it switches to that account first; the client's privileged part accepts only local programs whose identity it has checked. This holds on all three systems. On Linux, each of the hub's components also runs under its own system account.
-- **Release review**: before every release, a list of attackers is reviewed item by item, covering the internet, the local network, local privilege escalation, the browser and the supply chain. Automatic scanning and fuzzing are being added to the release process.
+- **Release review**: before every release, AI reviewers check the code item by item against a list of attackers, covering the internet, the local network, local privilege escalation, the browser and the supply chain.
+  - **Major and minor releases** (such as 0.8.0): seven reviewers, one per category, each read the whole of their code from scratch without earlier findings, to catch old problems. Local privilege escalation is checked once each for Linux, Windows and macOS.
+  - **Patch releases** (such as 0.7.9): one reviewer reads every change since the last release and the code it calls, against the whole list. Each finding of 7.0 or higher is checked by a second reviewer, and again after its fix.
+  - **Every push**: CI runs CodeQL, gosec, govulncheck, bandit and dependency scanners, and fuzzing when parser code changes.
+  - **Before a release**: every fuzz target runs for 5 minutes in all on a local machine, and the list's items are tested on Linux, Windows and macOS virtual machines.
+  - No release ships with a known problem of 7.0 or higher, and fixes go into the latest release only.
 
 ## Reporting problems and wishes
 

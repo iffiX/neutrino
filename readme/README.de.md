@@ -286,7 +286,12 @@ Neutrino Hub bringt diese Software mit:
 - **Ein Eingang**: Geräte und Apps erreichen den Hub nur über einen Port, und eine Verbindung ohne Beitrittslink bekommt überhaupt keine Antwort. Jeder Beitrittslink läuft ab.
 - **Gerätezugangsdaten**: Jedes Gerät meldet sich mit seinem eigenen Schlüssel und Token an, und der Hub speichert nur deren Hashes.
 - **Getrennte Rechte**: Bevor der Agent die Dateien eines Kontos anfasst oder ein Programm dafür ausführt, wechselt er zuerst zu diesem Konto; der privilegierte Teil des Clients nimmt nur lokale Programme an, deren Identität er geprüft hat. Das gilt auf allen drei Systemen. Unter Linux läuft außerdem jede Komponente des Hubs unter einem eigenen Systemkonto.
-- **Prüfung vor jeder Version**: Vor jeder Version wird eine Liste von Angreifern Punkt für Punkt geprüft, vom Internet über das lokale Netz, die lokale Rechteausweitung und den Browser bis zur Lieferkette. Automatische Scans und Fuzzing werden gerade in den Veröffentlichungsablauf eingebaut.
+- **Prüfung vor jeder Version**: Vor jeder Version prüfen KI-Prüfer den Code Punkt für Punkt anhand einer Liste von Angreifern, vom Internet über das lokale Netz, lokale Rechteausweitung und den Browser bis zur Lieferkette.
+  - **Haupt- und Nebenversionen** (etwa 0.8.0): Sieben Prüfer, einer je Kategorie, lesen ihren gesamten Code neu, ohne frühere Befunde, um alte Probleme zu finden. Lokale Rechteausweitung wird für Linux, Windows und macOS je einmal geprüft.
+  - **Patch-Versionen** (etwa 0.7.9): Ein Prüfer liest jede Änderung seit der letzten Version und den Code, den sie aufruft, gegen die ganze Liste. Jeden Befund ab 7.0 prüft ein zweiter Prüfer unabhängig, und nach der Behebung noch einmal.
+  - **Bei jedem Push**: Die CI führt CodeQL, gosec, govulncheck, bandit und Abhängigkeitsscans aus, bei Änderungen an Parser-Code auch Fuzzing.
+  - **Vor einer Version**: Alle Fuzz-Ziele laufen lokal zusammen 5 Minuten, und die Punkte der Liste werden auf virtuellen Maschinen mit Linux, Windows und macOS getestet.
+  - Solange ein bekanntes Problem ab 7.0 offen ist, erscheint keine Version; Behebungen gehen nur in die neueste Version.
 
 ## Probleme melden und Wünsche
 

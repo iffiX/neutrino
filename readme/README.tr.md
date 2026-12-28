@@ -286,7 +286,12 @@ Neutrino Hub şu yazılımlarla birlikte gelir:
 - **Tek giriş**: cihazlar ve uygulamalar hub'a yalnızca tek bir porttan ulaşır; katılma bağlantısı olmayan bir bağlantı hiçbir yanıt almaz. Her katılma bağlantısının bir süresi vardır.
 - **Cihaz kimlik bilgileri**: her cihaz kendi anahtarı ve belirteciyle bağlanır, hub yalnızca bunların özetlerini saklar.
 - **Ayrılmış yetkiler**: ajan bir hesabın dosyalarına dokunmadan ya da onun yerine bir program çalıştırmadan önce o hesaba geçer; istemcinin yetkili bölümü yalnızca kimliğini doğruladığı yerel programları kabul eder. Bu üç sistemde de böyledir. Linux'ta hub'ın her bileşeni ayrıca kendi sistem hesabıyla çalışır.
-- **Sürüm denetimi**: her sürümden önce bir saldırgan listesi madde madde gözden geçirilir; internet, yerel ağ, yerelde yetki yükseltme, tarayıcı ve tedarik zinciri kapsanır. Otomatik tarama ve fuzzing sürüm sürecine ekleniyor.
+- **Sürüm denetimi**: her sürümden önce yapay zekâ denetçileri kodu bir saldırgan listesine göre madde madde inceler; internet, yerel ağ, yerel yetki yükseltme, tarayıcı ve tedarik zinciri kapsanır.
+  - **Ana ve ara sürümler** (örneğin 0.8.0): her kategoriye bir tane olmak üzere yedi denetçi, önceki bulguları görmeden kendi kodlarının tamamını baştan okur ve birikmiş eski sorunları arar. Yerel yetki yükseltme Linux, Windows ve macOS için ayrı ayrı denetlenir.
+  - **Yama sürümleri** (örneğin 0.7.9): bir denetçi son sürümden beri yapılan tüm değişiklikleri ve bunların çağırdığı kodu listenin tamamına göre okur. 7.0 ve üzeri her bulguyu ikinci bir denetçi bağımsız olarak doğrular, düzeltmeden sonra bir kez daha.
+  - **Her gönderimde**: CI, CodeQL, gosec, govulncheck, bandit ve bağımlılık taramalarını çalıştırır; ayrıştırıcı kodu değiştiğinde fuzz testi de çalışır.
+  - **Sürümden önce**: tüm fuzz hedefleri yerel bir makinede toplam 5 dakika çalışır, listedeki maddeler Linux, Windows ve macOS sanal makinelerinde denenir.
+  - 7.0 ve üzeri bilinen bir sorun varken sürüm çıkmaz; düzeltmeler yalnızca en son sürüme girer.
 
 ## Sorun bildirme ve istekler
 

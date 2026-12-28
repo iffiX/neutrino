@@ -22,6 +22,7 @@ How a finding is judged and scored is in [model.md](model.md).
 | --- | --- |
 | Before a major or a minor release (0.8.0), the seven read the whole of their code. | Revocation, origins and file ownership show in no single diff, and faults older than the last release are found here. |
 | Before a patch release (0.7.9) one reviewer reads the change since the last release, and before a commit one reviewer reads the diff, each with the code the change calls, against the whole checklist. A commit that changes only pages, tests or translations gets none. | The rest was read by the last full review. |
+| A finding of 7.0 or higher is checked by a second reviewer who did not find it, and again after its fix. | One reviewer's reading of a race or a quoting rule can be wrong both ways, and a fix can leave a second path open. |
 | Reviewers are divided by category. A file two categories apply to is read by two reviewers. | A split by folder leaves a credential's whole life with nobody. |
 | The rows of local privilege are checked once for Linux, once for Windows and once for macOS. | Each system has its own account switch, access lists and service manager. |
 | A reviewer of a full review starts from the code and the checklist, without the earlier findings. | A reviewer handed a list confirms the list. |
