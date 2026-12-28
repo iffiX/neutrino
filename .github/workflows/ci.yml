@@ -97,7 +97,7 @@ jobs:
         with:
           python-version: "3.13"
 
-      - run: pip install -e client/desktop pytest pytest-cov pytest-xdist
+      - run: pip install -e client/desktop pytest pytest-cov pytest-xdist hypothesis
 
       # Four workers for the client, whose tests spend their time in Python.
       - run: pytest -q -n 4 --dist loadgroup --cov=neutrino_client --cov-report=xml

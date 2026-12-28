@@ -41,7 +41,7 @@ def is_network_name(name: str) -> bool:
         True for 1 to 64 letters, digits, dots, dashes and underscores, and
         never ``.`` or ``..``.
     """
-    return bool(NETWORK_NAME_PATTERN.match(name or "")) and name not in (".", "..")
+    return bool(NETWORK_NAME_PATTERN.fullmatch(name or "")) and name not in (".", "..")
 
 
 def is_hostname(name: str) -> bool:
@@ -53,7 +53,7 @@ def is_hostname(name: str) -> bool:
     Returns:
         True for 1 to 64 letters, digits, dots, dashes and underscores.
     """
-    return bool(HOSTNAME_PATTERN.match(name or ""))
+    return bool(HOSTNAME_PATTERN.fullmatch(name or ""))
 
 
 def is_peer_uri(uri: str) -> bool:
@@ -110,7 +110,7 @@ def is_console_address(address: str) -> bool:
         and bool(parts.hostname)
         and port is not None
         and 0 < port < 65536
-        and bool(CONSOLE_PATH_PATTERN.match(parts.path))
+        and bool(CONSOLE_PATH_PATTERN.fullmatch(parts.path))
         and not parts.query
         and not parts.fragment
         and parts.username is None

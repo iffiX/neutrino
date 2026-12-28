@@ -34,6 +34,10 @@ dev = [
     # formats that this repo's own rules do not. gitleaks is used the same way
     # when it happens to be installed, but it is a Go binary and not required.
     "detect-secrets>=1.5",
+    # The property tests of the parsers that run as root.
+    "hypothesis>=6.100",
+    # The static scan of the Python packages the ci workflow blocks on.
+    "bandit>=1.9",
 ]
 
 [tool.black]

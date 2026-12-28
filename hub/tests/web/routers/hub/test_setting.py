@@ -28,6 +28,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from hypothesis import given, settings, strategies
 from fastapi import Depends, FastAPI, HTTPException, Response
 from fastapi.testclient import TestClient
 
@@ -959,6 +960,30 @@ def test_paths_that_would_land_outside_config_are_refused(name):
     with pytest.raises(HTTPException) as raised:
         _checked_member(_renamed_member(member(name)))
     assert raised.value.status_code == 400
+
+
+# The parts a member's name is made of, the ones that move a path among them.
+MEMBER_NAME_PARTS = ("config", "..", ".", "", "x", "etc", "\\", "/", "config\\..")
+
+
+@settings(database=None, deadline=None, max_examples=300)
+@given(
+    name=strategies.lists(
+        strategies.sampled_from(MEMBER_NAME_PARTS) | strategies.text(max_size=6),
+        max_size=6,
+    ).map("/".join),
+    kind=strategies.sampled_from((tarfile.REGTYPE, tarfile.DIRTYPE, tarfile.SYMTYPE)),
+)
+def test_any_member_is_refused_or_lands_inside_config(name, kind):
+    try:
+        checked = _checked_member(_renamed_member(member(name, kind)))
+    except HTTPException as error:
+        assert error.status_code == 400
+        return
+    root = settings_router.UTILS_CONFIG_DIR.resolve()
+    landed = (settings_router.UTILS_CONFIG_DIR.parent / checked.name).resolve()
+    assert checked.isreg() or checked.isdir()
+    assert landed == root or landed.is_relative_to(root)
 
 
 @pytest.mark.parametrize(

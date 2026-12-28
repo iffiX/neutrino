@@ -38,6 +38,11 @@ import zlib
 
 import pytest
 
+try:
+    from hypothesis.configuration import set_hypothesis_home_dir
+except ImportError:  # a run with pytest alone
+    set_hypothesis_home_dir = None
+
 import neutrino_client.cli.wording as wording_module
 import neutrino_client.core.enrollment as enrollment
 import neutrino_client.services.forward as forward_module
@@ -423,6 +428,13 @@ def _no_test_touches_the_outer_runtime_folder():
     changed = sorted(name for name, held in before.items() if after.get(name) != held)
     if changed:
         pytest.fail(f"the test removed or replaced {changed}")
+
+
+@pytest.fixture(autouse=True, scope="session")
+def _hypothesis_home_in_the_test_folder(tmp_path_factory):
+    """Keep Hypothesis's caches in the session's temporary folder."""
+    if set_hypothesis_home_dir is not None:
+        set_hypothesis_home_dir(tmp_path_factory.getbasetemp() / "hypothesis")
 
 
 @pytest.fixture(autouse=True)

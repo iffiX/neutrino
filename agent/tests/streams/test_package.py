@@ -11,8 +11,19 @@ purpose, the agent's own package, is removed by the start-up sweep.
 import hashlib
 import os
 
-from neutrino_agent.streams.package import PackageStream, remove_stale
+import pytest
+
+try:
+    from hypothesis import given, settings, strategies
+except ImportError:  # a run with pytest alone, the agent's 3.9 job among them
+    given = None
+
+from neutrino_agent.streams.package import PackageStream, release_name, remove_stale
 from tests.streams.fake_channel import FakeChannel
+
+needs_hypothesis = pytest.mark.skipif(
+    given is None, reason="Hypothesis is not installed"
+)
 
 
 def sha256(data: bytes) -> str:
@@ -162,3 +173,26 @@ def test_the_sweep_of_a_directory_not_there_is_nothing(tmp_path):
     remove_stale(str(tmp_path / "packages"))
 
     assert not (tmp_path / "packages").exists()
+
+
+@needs_hypothesis
+def test_any_name_a_close_carries_is_one_file_in_the_folder(tmp_path):
+    fallback = "neutrino_agent-0.7.8.deb"
+
+    @settings(database=None, deadline=None, max_examples=300)
+    @given(
+        name=strategies.text(max_size=40)
+        | strategies.text(max_size=20).map(lambda text: text + ".deb")
+        | strategies.integers()
+        | strategies.none()
+    )
+    def check(name):
+        chosen = release_name(name, fallback=fallback)
+        if chosen == fallback:
+            return
+        joined = os.path.join(str(tmp_path), chosen)
+        assert os.path.dirname(joined) == str(tmp_path)
+        assert not chosen.startswith(".") and ".." not in chosen
+        assert os.path.basename(joined) == chosen and chosen.endswith(".deb")
+
+    check()

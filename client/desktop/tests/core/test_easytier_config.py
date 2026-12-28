@@ -8,6 +8,7 @@ an IPv4 network of a /8 or longer, never a broader one.
 """
 
 import pytest
+from hypothesis import example, given, settings, strategies
 
 from neutrino_client.core.easytier_config import (
     easytier_route,
@@ -147,3 +148,46 @@ def test_a_hostname_is_cut_to_what_a_file_may_carry():
     assert safe_hostname("Alice's MacBook") == "Alice-s-MacBook"
     assert safe_hostname("") == "neutrino-client"
     assert is_hostname(safe_hostname("x" * 100))
+
+
+# The lines every network's file has: its own and the blank ones between its
+# tables.
+EASYTIER_FILE_LINES = 15
+
+
+@settings(database=None, deadline=None, max_examples=300)
+@given(
+    network_name=strategies.text(max_size=12) | strategies.just("home"),
+    network_secret=strategies.text(max_size=12) | strategies.just(SECRET),
+    hostname=strategies.text(max_size=12) | strategies.just("box"),
+    peer=strategies.text(max_size=12).map(lambda text: "tcp://" + text + ":11010")
+    | strategies.just("tcp://203.0.113.7:11010"),
+)
+@example(
+    network_name="home\n",
+    network_secret=SECRET,
+    hostname="box",
+    peer="tcp://203.0.113.7:11010",
+)
+@example(
+    network_name="home",
+    network_secret=SECRET,
+    hostname="box\n",
+    peer="tcp://203.0.113.7:11010",
+)
+def test_any_value_is_refused_or_stays_inside_its_line(
+    network_name, network_secret, hostname, peer
+):
+    try:
+        text = rendered(
+            network_name=network_name,
+            network_secret=network_secret,
+            hostname=hostname,
+            peer=peer,
+        )
+    except ValueError:
+        return
+    assert text.count("\n") == EASYTIER_FILE_LINES
+    assert "\r" not in text
+    assert is_network_name(network_name) and "/" not in network_name
+    assert network_name not in ("", ".", "..")
