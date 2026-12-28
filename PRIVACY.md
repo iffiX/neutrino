@@ -63,6 +63,13 @@ you give it. Neutrino keeps these and sends them nowhere else.
   browser to your hub. / 访客的浏览器从 `share.neutrinohub.net` 加载分享页的文件。
   链接里的地址和密钥写在 `#` 后面，浏览器不会把这部分发出去；应用的流量从访客的
   浏览器直接到你的中枢。
+- **Install script / 安装脚本**：`install.sh` and `install.ps1` download the
+  package from GitHub or CNB. Before a download from GitHub they read the
+  public hosts file at `raw.hellogithub.com` for GitHub's addresses, and they
+  ask `api.github.com` for the release's file list and each file's download
+  address. / `install.sh` 和 `install.ps1` 从 GitHub 或 CNB 下载安装包。从 GitHub
+  下载前，它们从 `raw.hellogithub.com` 读取公开的 hosts 文件，得到 GitHub 的地址，
+  并向 `api.github.com` 读取版本的文件列表和每个文件的下载地址。
 
 ## Limitations / 已知限制
 

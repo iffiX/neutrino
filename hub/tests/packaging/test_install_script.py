@@ -17,6 +17,8 @@ import json
 import sys
 import os
 import re
+import select
+import time
 import shutil
 import subprocess
 import threading
@@ -27,7 +29,7 @@ import pytest
 from shared import install_script_stamp
 from shared.constants import PACKAGING_RELEASE_SITES
 
-from tests.packaging.conftest import level_first_bytes
+from tests.packaging.conftest import SITE_TEST_RANGES, level_first_bytes
 
 SCRIPT = Path(__file__).resolve().parents[3] / "packaging" / "install" / "install.sh"
 RELATIVE = "packaging/install/install.sh"
@@ -142,7 +144,26 @@ fi
 case "$*" in *"${FAKE_DNF_REFUSED:-no refusal}"*) exit 1 ;; esac
 """,
     "subscription-manager": RECORDER,
+    "launchctl": RECORDER,
+    "dpkg-query": """#!/bin/sh
+for component in ${FAKE_INSTALLED:-}; do
+    [ "$3" != "neutrino-$component" ] || { printf 'install ok installed'; exit 0; }
+done
+exit 1
+""",
+    "rpm": """#!/bin/sh
+for component in ${FAKE_INSTALLED:-}; do
+    [ "$2" != "neutrino-$component" ] || exit 0
+done
+exit 1
+""",
     "pacman": """#!/bin/sh
+if [ "$1" = -Q ]; then
+    for component in ${FAKE_INSTALLED:-}; do
+        [ "$2" != "neutrino-$component" ] || exit 0
+    done
+    exit 1
+fi
 echo "$(basename "$0") $*" >> "$FAKE_LOG"
 if [ "$1" = -U ] && [ -n "${FAKE_PACMAN_FAILS:-}" ] && [ -s "$FAKE_PACMAN_FAILS" ]; then
     if [ "${LC_ALL:-}" = C ]; then head -n 1 "$FAKE_PACMAN_FAILS"; else echo "错误：无法满足依赖"; fi
@@ -212,6 +233,8 @@ def stand_ins(tmp_path, release_sites):
         lock_wait_s=300,
         proc_dir=None,
         parent=(),
+        settings=None,
+        terminal_answer=None,
     ):
         release_file = tmp_path / "os-release"
         release_file.write_text(OS_RELEASES[os_release])
@@ -239,36 +262,42 @@ def stand_ins(tmp_path, release_sites):
             "HOME": str(tmp_path),
             **(environment or {}),
         }
-        result = subprocess.run(
-            [
-                *parent,
-                "sh",
-                "-c",
-                f'. "{functions}"; RELEASE_SITES="{addresses}"; '
-                f'CLIENT_RELEASE_SITES="{client_addresses}"; '
-                "PROBE_WAIT_S=1; STALL_S=2; "
-                f'OS_RELEASE="{release_file}"; '
-                f'AGENT_BINDING_LINUX="{tmp_path}/agent.json"; '
-                f'AGENT_BINDING_MACOS="{tmp_path}/agent.json"; '
-                f'HUB_COMMAND_LINUX="{programs}/nhub"; '
-                f'HUB_COMMAND_MACOS="{programs}/nhub"; '
-                f'HUB_SETTINGS_LINUX="{tmp_path}/settings.json"; '
-                f'HUB_SETTINGS_MACOS="{tmp_path}/settings.json"; '
-                f'APT_LOCKS="{run.dpkg_lock} {run.lists_lock}"; '
-                f'DNF_LOCK_FILES="{run.dnf_lock}"; '
-                f'PACMAN_LOCK="{run.pacman_lock}"; '
-                f'PROC_LOCKS="{run.locks}"; PROC_DIR="{proc_dir or run.proc}"; '
-                f'LOCK_WAIT_S={lock_wait_s}; main "$@"',
-                "install.sh",
-                *arguments,
-            ],
-            capture_output=True,
-            text=True,
-            env=env,
-            stdin=subprocess.DEVNULL,
-            start_new_session=True,
-            timeout=60,
-        )
+        command = [
+            *parent,
+            "sh",
+            "-c",
+            f'. "{functions}"; RELEASE_SITES="{addresses}"; '
+            f'CLIENT_RELEASE_SITES="{client_addresses}"; '
+            "LATEST_WAIT_S=1; STALL_S=2; TEST_S=2; CONNECT_S=2; "
+            "LINK_TRY_S=1; LINK_WAIT_S=2; PARALLEL_BELOW=0; "
+            f"{settings or ''}"
+            f'OS_RELEASE="{release_file}"; '
+            f'AGENT_BINDING_LINUX="{tmp_path}/agent.json"; '
+            f'AGENT_BINDING_MACOS="{tmp_path}/agent.json"; '
+            f'HUB_COMMAND_LINUX="{programs}/nhub"; '
+            f'HUB_COMMAND_MACOS="{programs}/nhub"; '
+            f'HUB_SETTINGS_LINUX="{tmp_path}/settings.json"; '
+            f'HUB_SETTINGS_MACOS="{tmp_path}/settings.json"; '
+            f'APT_LOCKS="{run.dpkg_lock} {run.lists_lock}"; '
+            f'DNF_LOCK_FILES="{run.dnf_lock}"; '
+            f'PACMAN_LOCK="{run.pacman_lock}"; '
+            f'PROC_LOCKS="{run.locks}"; PROC_DIR="{proc_dir or run.proc}"; '
+            f'LOCK_WAIT_S={lock_wait_s}; main "$@"',
+            "install.sh",
+            *arguments,
+        ]
+        if terminal_answer is not None:
+            result = _run_on_terminal(command, env, terminal_answer)
+        else:
+            result = subprocess.run(
+                command,
+                capture_output=True,
+                text=True,
+                env=env,
+                stdin=subprocess.DEVNULL,
+                start_new_session=True,
+                timeout=60,
+            )
         asked = log.read_text().splitlines() if log.exists() else []
         log.unlink(missing_ok=True)
         (tmp_path / "ticket").unlink(missing_ok=True)
@@ -294,6 +323,46 @@ def stand_ins(tmp_path, release_sites):
     return run
 
 
+def _run_on_terminal(command, env, answer):
+    """Run with a terminal of its own as its controlling terminal, typing the
+    answer at the question."""
+    terminal, side = os.openpty()
+    process = subprocess.Popen(
+        ["setsid", "-c", *command],
+        stdin=side,
+        stdout=side,
+        stderr=side,
+        env=env,
+    )
+    os.close(side)
+    output = b""
+    is_answered = False
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline:
+        ready, _, _ = select.select([terminal], [], [], 0.5)
+        if not ready:
+            if process.poll() is not None:
+                break
+            continue
+        try:
+            chunk = os.read(terminal, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        output += chunk
+        if not is_answered and b"[y/N]" in output:
+            os.write(terminal, answer.encode() + b"\n")
+            is_answered = True
+    os.close(terminal)
+    return subprocess.CompletedProcess(
+        command,
+        process.wait(timeout=10),
+        output.decode().replace("\r\n", "\n"),
+        "",
+    )
+
+
 def _addresses(sites):
     """Sites as install.sh spells them: each site's two addresses, parted by
     spaces."""
@@ -310,6 +379,16 @@ def _installs(asked):
 def _said(result):
     """The one sentence a refusal ends on."""
     return result.stderr.strip().splitlines()[-1]
+
+
+def _downloaded_from(result):
+    """The sites the download step took the package from, in order."""
+    return re.findall(
+        r"^(?:\[\d+/\d+\] Downloading \S+ \([\d.]+ MB\) from|      Going on from) "
+        r"([^,\s]+)",
+        result.stdout,
+        flags=re.MULTILINE,
+    )
 
 
 def _publish(served, name, data):
@@ -568,20 +647,38 @@ def test_local_files_need_no_release_site(stand_ins):
     assert result.returncode == 0, result.stderr
 
 
-def test_a_download_names_its_site_its_checksum_and_the_install(stand_ins):
-    result, _asked = stand_ins()
+def test_a_download_prints_numbered_steps_and_what_the_test_measured(stand_ins):
+    result, _asked = stand_ins(sites=(stand_ins.first,))
 
     lines = result.stdout.splitlines()
     name = "neutrino-hub_9.9.9_amd64.deb"
-    assert re.fullmatch(r"Downloaded SHA256SUMS from 127\.0\.0\.1:\d+", lines[0])
-    assert re.fullmatch(
-        rf"Downloaded {re.escape(name)} from 127\.0\.0\.1:\d+", lines[1]
-    )
-    assert lines[2:5] == [
-        f"{name} matches its SHA256SUMS line",
-        f"Installing {name}",
-        f"Installed {name}",
+    host = re.escape(stand_ins.first.host)
+    expected = [
+        rf"\[1/6\] Finding the latest release \.+ v9\.9\.9 \({host}, \d+\.\d s\)",
+        rf"\[2/6\] Reading SHA256SUMS \.+ {host}",
+        r"\[3/6\] Testing the download sites \(2 s\)",
+        rf"      {host} +\d+ KB/s|      {host} +[\d.]+ MB/s",
+        rf"      Using {host}",
+        rf"\[4/6\] Downloading {re.escape(name)} \(0\.0 MB\) from {host}",
+        r"      \[#{24}\] 100%  0\.0/0\.0 MB  .+  \d+ s",
+        r"\[5/6\] Checking the file's SHA256 \.+ ok",
+        rf"\[6/6\] Installing {re.escape(name)}",
+        rf"Installed {re.escape(name)}",
     ]
+    assert len(lines) >= len(expected), lines
+    for pattern, line in zip(expected, lines):
+        assert re.fullmatch(pattern, line), (pattern, line)
+
+
+def test_the_dots_of_every_result_line_end_at_one_column(stand_ins):
+    result, _asked = stand_ins()
+
+    results = [
+        line for line in result.stdout.splitlines() if re.search(r" \.{3,} ", line)
+    ]
+    assert len(results) == 3
+    for line in results:
+        assert line[:45].endswith("...") and line[45] == " ", line
 
 
 def test_local_files_name_the_directory_they_came_from(stand_ins):
@@ -593,12 +690,14 @@ def test_local_files_name_the_directory_they_came_from(stand_ins):
     )
 
     name = "neutrino-client-9.9.9-macos-amd64.pkg"
-    assert result.stdout.splitlines()[:4] == [
-        f"Found {name} in {stand_ins.served}",
-        f"{name} matches its SHA256SUMS line",
-        f"Installing {name}",
-        f"Installed {name}",
-    ]
+    lines = result.stdout.splitlines()
+    assert re.fullmatch(
+        rf"\[1/3\] Finding the package in {re.escape(str(stand_ins.served))} \.+ "
+        f"{re.escape(name)}",
+        lines[0],
+    )
+    assert re.fullmatch(r"\[2/3\] Checking the file's SHA256 \.+ ok", lines[1])
+    assert lines[2:4] == [f"[3/3] Installing {name}", f"Installed {name}"]
 
 
 def test_a_local_package_that_does_not_match_its_checksum_is_never_installed(
@@ -712,24 +811,45 @@ def test_the_fastest_site_serves_the_package(stand_ins):
     assert result.returncode == 0, result.stderr
     assert stand_ins.first.downloads(name) == []
     assert stand_ins.second.downloads(name) == [""]
-    assert f"Downloaded {name} from {stand_ins.second.host}" in result.stdout
+    assert _downloaded_from(result) == [stand_ins.second.host]
 
 
-def test_a_site_quick_to_answer_outscores_a_faster_one_slow_to_answer(stand_ins):
-    """Half the speed score and half the latency score: the faster site's
-    first byte comes 0.5 s late, the slower one's at once."""
+def test_a_site_s_speed_counts_its_wait_for_the_first_byte(stand_ins):
+    """The test measures bytes over the whole time of each connection: the
+    faster site's first byte comes 1 s late, the slower one's at once."""
     name = "neutrino-hub_9.9.9_amd64.deb"
     _publish(stand_ins.served, name, os.urandom(1536 * 1024))
-    stand_ins.first.first_byte_delay_s = 0.5
-    stand_ins.first.chunk_delay_s = 0.01
-    stand_ins.second.chunk_delay_s = 0.03
+    stand_ins.first.first_byte_delay_s = 1.0
+    stand_ins.second.chunk_delay_s = 0.01
 
     result, _asked = stand_ins()
 
     assert result.returncode == 0, result.stderr
     assert stand_ins.first.downloads(name) == []
     assert stand_ins.second.downloads(name) == [""]
-    assert f"Downloaded {name} from {stand_ins.second.host}" in result.stdout
+    assert _downloaded_from(result) == [stand_ins.second.host]
+
+
+def test_the_test_takes_test_s_in_all_and_asks_no_probe(stand_ins):
+    """A site that sends nothing is held by the test for TEST_S, two
+    seconds here, and no 1 MiB probe is asked of any site."""
+    name = "neutrino-hub_9.9.9_amd64.deb"
+    stand_ins.first.is_hanging = True
+
+    result, _asked = stand_ins(environment={"NEUTRINO_VERSION": TAG})
+
+    assert result.returncode == 0, result.stderr
+    tested = [
+        asked for path, asked in stand_ins.first.requests if path.endswith("/" + name)
+    ]
+    assert sorted(tested) == ["bytes=0-4194303", "bytes=4194304-8388607"]
+    assert max(stand_ins.first.held) < 2 + 1.5
+    assert not any(
+        asked.startswith("bytes=0-1048575")
+        for site in (stand_ins.first, stand_ins.second)
+        for _path, asked in site.requests
+    )
+    assert f"      {stand_ins.first.host} no answer" in result.stdout
 
 
 def test_a_stalled_download_resumes_on_the_next_site_where_it_stopped(stand_ins):
@@ -747,7 +867,7 @@ def test_a_stalled_download_resumes_on_the_next_site_where_it_stopped(stand_ins)
     (resumed,) = stand_ins.second.downloads(name)
     offset = int(re.fullmatch(r"bytes=(\d+)-", resumed).group(1))
     assert offset >= 2 * 1024 * 1024
-    assert f"Downloaded {name} from {stand_ins.second.host}" in result.stdout
+    assert _downloaded_from(result) == [stand_ins.first.host, stand_ins.second.host]
     (install,) = _installs(asked)
     assert install.endswith("/" + name)
 
@@ -764,7 +884,7 @@ def test_a_site_serving_other_bytes_is_dropped_and_the_next_serves(stand_ins):
     assert result.returncode == 0, result.stderr
     assert stand_ins.first.downloads(name) == [""]
     assert stand_ins.second.downloads(name) == [""]
-    assert f"Downloaded {name} from {stand_ins.second.host}" in result.stdout
+    assert _downloaded_from(result) == [stand_ins.first.host, stand_ins.second.host]
     assert len(_installs(asked)) == 1
 
 
@@ -791,7 +911,7 @@ def test_a_site_that_does_not_answer_in_time_is_tried_after_the_others(stand_ins
     result, _asked = stand_ins(environment={"NEUTRINO_VERSION": TAG})
 
     assert result.returncode == 0, result.stderr
-    assert f"Downloaded {name} from {stand_ins.second.host}" in result.stdout
+    assert _downloaded_from(result) == [stand_ins.second.host]
 
 
 def test_a_site_that_answers_a_range_with_the_whole_file_is_never_moved_to(
@@ -1181,7 +1301,8 @@ def test_the_keeper_refreshes_the_ticket_the_way_both_kinds_of_account_may():
     """``sudo -v`` asks an account that is password-free through one entry
     alone; running a command refreshes a ticket and needs none."""
     script = SCRIPT.read_text()
-    keeper = script[script.index("hold_root() {") : script.index('echo "$!"')]
+    start = script.index("hold_root() {")
+    keeper = script[start : script.index('echo "$!"', start)]
 
     assert "sudo -n true 2>/dev/null || exit 0" in keeper
     assert "sudo -n -v" not in keeper
@@ -1652,7 +1773,7 @@ def test_an_install_waits_for_cloud_init_setting_the_machine_up(
     install in a gap takes dpkg's lock and fails cloud-init's own."""
     running = tmp_path / "cloud_init_running"
     running.write_text("")
-    finished = _later(1.5, running.unlink)
+    finished = _later(4, running.unlink)
 
     result, asked = stand_ins(
         "agent",
@@ -1665,9 +1786,9 @@ def test_an_install_waits_for_cloud_init_setting_the_machine_up(
     lines = result.stdout.splitlines()
     assert [line for line in lines if "Waiting" in line] == [CLOUD_INIT_WAIT]
     assert lines.index(CLOUD_INIT_WAIT) < lines.index(
-        "Installing neutrino-agent_9.9.9_amd64.deb"
+        "[6/6] Installing neutrino-agent_9.9.9_amd64.deb"
         if os_release == "ubuntu"
-        else "Installing neutrino-agent-9.9.9-1.x86_64.rpm"
+        else "[6/6] Installing neutrino-agent-9.9.9-1.x86_64.rpm"
     )
     assert _installs(asked)
     assert not any("(cloud-init running)" in line for line in asked)
@@ -1855,3 +1976,382 @@ def test_another_apt_failure_updates_no_lists(stand_ins, tmp_path):
         "apt-get install -y"
     ]
     assert LISTS_UPDATE not in result.stdout
+
+
+# --- GitHub: the hosts file, the API, the ranges ---
+
+DEB = "neutrino-hub_9.9.9_amd64.deb"
+# Every test of the sites measures under this, so the download takes ranges.
+EVERY_SPEED = "PARALLEL_BELOW=1000000000000; "
+
+
+def _github(github, addresses="127.0.0.1 127.0.0.2"):
+    """The script's GitHub settings pointed at a stand-in."""
+    return (
+        f'GITHUB_HOST="{github.host}"; GITHUB_API="{github.api}"; '
+        f'GITHUB_FILE_HOSTS="{github.file_name}"; '
+        f'HOSTS_FILE_NAME="{github.file_name}"; HOSTS_URL="{github.hosts_url}"; '
+        f'GITHUB_FILE_ADDRESSES="{addresses}"; '
+    )
+
+
+def _starts(ranges):
+    """The first byte of each range asked."""
+    return [int(re.fullmatch(r"bytes=(\d+)-\d*", asked).group(1)) for asked in ranges]
+
+
+def test_github_is_reached_through_the_hosts_file_s_addresses(stand_ins, github_site):
+    """Its names resolve nowhere, so every answer came by the addresses the
+    hosts file gave."""
+    github = github_site()
+
+    result, asked = stand_ins(sites=(github,), settings=_github(github))
+
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    assert re.fullmatch(
+        rf"\[1/7\] Reading GitHub's addresses \.+ 127\.0\.0\.1:{github.port} "
+        r"\(\d+\.\d s\)",
+        lines[0],
+    )
+    assert re.fullmatch(
+        r"\[2/7\] Finding the latest release \.+ v9\.9\.9 "
+        r"\((github|api)\.invalid, \d+\.\d s\)",
+        lines[1],
+    )
+    assert re.fullmatch(r"\[3/7\] Reading SHA256SUMS \.+ GitHub", lines[2])
+    assert re.fullmatch(
+        r"      GitHub   \S+ [KM]B/s  \(link from (github|api)\.invalid, "
+        r"1 of 3 addresses answered\)",
+        lines[4],
+    )
+    assert any(path == "/hosts" for _h, path, *_rest in github.requests)
+    assert {"github.invalid", "files.invalid"} <= {
+        host.split(":")[0] for host, *_rest in github.requests
+    }
+    (install,) = _installs(asked)
+    assert install.endswith("/" + DEB)
+
+
+def test_without_the_hosts_file_github_is_reached_through_dns(stand_ins, github_site):
+    github = github_site(is_resolvable=True)
+    github.is_hosts_missing = True
+
+    result, asked = stand_ins(sites=(github,), settings=_github(github))
+
+    assert result.returncode == 0, result.stderr
+    assert re.fullmatch(
+        r"\[1/7\] Reading GitHub's addresses \.+ not reached, DNS is used",
+        result.stdout.splitlines()[0],
+    )
+    (install,) = _installs(asked)
+    assert install.endswith("/" + DEB)
+
+
+def test_the_api_gives_the_signed_address_when_the_page_gives_none(
+    stand_ins, github_site
+):
+    github = github_site()
+    github.is_page_broken = True
+
+    result, asked = stand_ins(sites=(github,), settings=_github(github))
+
+    assert result.returncode == 0, result.stderr
+    assert "v9.9.9 (api.invalid, " in result.stdout
+    assert "(link from api.invalid, " in result.stdout
+    assert any(
+        path.startswith(f"/repos/{github.REPOSITORY}/releases/assets/")
+        and accept == "application/octet-stream"
+        for _host, path, _range, accept, _address in github.requests
+    )
+    (install,) = _installs(asked)
+    assert install.endswith("/" + DEB)
+
+
+def test_a_github_that_gives_no_signed_address_is_named_with_why(
+    stand_ins, github_site
+):
+    github = github_site()
+    github.is_page_broken = True
+    github.is_api_broken = True
+
+    result, asked = stand_ins(
+        sites=(github,),
+        settings=_github(github),
+        environment={"NEUTRINO_VERSION": TAG},
+    )
+
+    assert result.returncode == 1
+    assert _said(result) == (
+        f"No release site served SHA256SUMS: {github.host} (timeout)."
+    )
+    assert _installs(asked) == []
+
+
+def test_a_slow_test_takes_the_file_over_ranges_spread_over_the_addresses(
+    stand_ins, github_site
+):
+    github = github_site(extra_addresses=("127.0.0.2", "127.0.0.3"))
+    data = os.urandom(3 * 1024 * 1024)
+    _publish(stand_ins.served, DEB, data)
+
+    result, asked = stand_ins(
+        sites=(github,),
+        settings=_github(github, "127.0.0.2 127.0.0.3") + EVERY_SPEED,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "      Using GitHub, 16 connections" in result.stdout
+    assert f"Downloading {DEB} (3.1 MB) from GitHub, 16 connections" in result.stdout
+    ranges = [asked for asked in github.ranges(DEB) if asked not in SITE_TEST_RANGES]
+    assert sorted(set(_starts(ranges))) == [index * 262144 for index in range(12)]
+    used = {
+        address
+        for _host, path, asked, _accept, address in github.requests
+        if path.startswith(f"/signed/{TAG}/{DEB}") and asked not in SITE_TEST_RANGES
+    }
+    assert len(used) >= 2
+    (install,) = _installs(asked)
+    assert install.endswith("/" + DEB)
+
+
+def test_a_slow_connection_is_closed_and_its_range_goes_on_where_it_stopped(
+    stand_ins, github_site
+):
+    github = github_site()
+    _publish(stand_ins.served, DEB, os.urandom(3 * 1024 * 1024))
+    github.slow_starts = {2 * 262144}
+
+    result, asked = stand_ins(
+        sites=(github,), settings=_github(github) + EVERY_SPEED + "LOOK_S=1; "
+    )
+
+    assert result.returncode == 0, result.stderr
+    starts = _starts(
+        asked for asked in github.ranges(DEB) if asked not in SITE_TEST_RANGES
+    )
+    assert 2 * 262144 in starts
+    assert 2 * 262144 + 131072 in starts
+    (install,) = _installs(asked)
+    assert install.endswith("/" + DEB)
+
+
+def test_a_refused_signed_address_is_asked_for_again(stand_ins, github_site):
+    github = github_site()
+    _publish(stand_ins.served, DEB, os.urandom(3 * 1024 * 1024))
+    github.is_expiring = True
+
+    result, asked = stand_ins(sites=(github,), settings=_github(github) + EVERY_SPEED)
+
+    assert result.returncode == 0, result.stderr
+    assert github.expired_below > 0
+    assert github.signatures >= github.expired_below
+    (install,) = _installs(asked)
+    assert install.endswith("/" + DEB)
+
+
+def test_a_site_sending_other_bytes_over_ranges_hands_the_file_to_the_next(
+    stand_ins,
+):
+    _publish(stand_ins.served, DEB, os.urandom(1536 * 1024))
+    stand_ins.first.is_wrong = True
+    level_first_bytes(stand_ins.first, stand_ins.second)
+    stand_ins.second.chunk_delay_s = 0.05
+
+    result, asked = stand_ins(
+        environment={"NEUTRINO_VERSION": TAG}, settings=EVERY_SPEED
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert f"      {stand_ins.first.host} sent other bytes" in result.stdout
+    assert _downloaded_from(result) == [stand_ins.first.host, stand_ins.second.host]
+    assert len(_starts(stand_ins.second.downloads(DEB))) == 6
+    (install,) = _installs(asked)
+    assert install.endswith("/" + DEB)
+
+
+def test_a_site_answering_a_range_with_the_whole_file_stops_the_ranges(stand_ins):
+    _publish(stand_ins.served, DEB, os.urandom(1536 * 1024))
+    stand_ins.first.is_rangeless = True
+    level_first_bytes(stand_ins.first, stand_ins.second)
+    stand_ins.second.chunk_delay_s = 0.05
+
+    result, asked = stand_ins(
+        environment={"NEUTRINO_VERSION": TAG}, settings=EVERY_SPEED
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert f"      {stand_ins.first.host} stopped: http_200" in result.stdout
+    assert _downloaded_from(result) == [stand_ins.first.host, stand_ins.second.host]
+    (install,) = _installs(asked)
+    assert install.endswith("/" + DEB)
+
+
+# --- --uninstall ---
+
+UNINSTALL_ORDER = ("client", "agent", "hub")
+
+
+def _removals(asked):
+    return [
+        line
+        for line in _installs(asked)
+        if line.startswith(("apt-get remove", "dnf remove", "pacman -R"))
+    ]
+
+
+def test_uninstall_lists_every_package_and_removes_client_agent_hub_in_order(
+    stand_ins,
+):
+    result, asked = stand_ins(
+        "--uninstall", "--yes", environment={"FAKE_INSTALLED": "hub client agent"}
+    )
+
+    assert result.returncode == 0, result.stderr
+    lines = result.stdout.splitlines()
+    assert lines[0] == "Neutrino packages on this machine:"
+    assert [line.split()[0] for line in lines[1:4]] == [
+        f"neutrino-{component}" for component in UNINSTALL_ORDER
+    ]
+    assert "configuration and state stay" in lines[3]
+    assert _removals(asked) == [
+        f"apt-get remove -y -o DPkg::Lock::Timeout=300 neutrino-{component}"
+        for component in UNINSTALL_ORDER
+    ]
+    assert [line for line in lines if line.startswith("[")] == [
+        f"[{number}/3] Removing neutrino-{component}"
+        for number, component in enumerate(UNINSTALL_ORDER, start=1)
+    ]
+    assert lines[-1] == "Removed neutrino-hub"
+    assert asked[:2] == ["sudo -n true", "sudo -v"]
+    assert asked.count("sudo -v") == 1
+    assert stand_ins.first.requests == [] and stand_ins.second.requests == []
+
+
+@pytest.mark.parametrize(
+    "os_release, command",
+    [
+        ("ubuntu", "apt-get remove -y -o DPkg::Lock::Timeout=300"),
+        ("rocky", "dnf remove -y"),
+        ("arch", "pacman -R --noconfirm"),
+    ],
+)
+def test_a_named_component_is_the_one_removed(stand_ins, os_release, command):
+    result, asked = stand_ins(
+        "--uninstall",
+        "agent",
+        "--yes",
+        os_release=os_release,
+        environment={"FAKE_INSTALLED": "hub agent client"},
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert _removals(asked) == [f"{command} neutrino-agent"]
+    assert "neutrino-hub" not in result.stdout
+
+
+@pytest.mark.parametrize(
+    "arguments, installed, said",
+    [
+        (
+            ("--uninstall",),
+            "hub",
+            "There is no terminal to answer on; nothing was removed. "
+            "Run the script again with --yes.",
+        ),
+        (("--uninstall", "--yes"), "", "No Neutrino package is installed here."),
+        (
+            ("--uninstall", "agent", "--yes"),
+            "hub",
+            "The Neutrino agent is not installed here.",
+        ),
+        (
+            ("--uninstall", "router"),
+            "hub",
+            "Name hub, agent or client to remove, not router.",
+        ),
+        (("--yes",), "hub", "--yes is an option of --uninstall."),
+    ],
+)
+def test_an_uninstall_that_removes_nothing_says_why_in_one_sentence(
+    stand_ins, arguments, installed, said
+):
+    result, asked = stand_ins(*arguments, environment={"FAKE_INSTALLED": installed})
+
+    assert result.returncode == 1
+    assert _said(result) == said
+    assert asked == []
+
+
+@pytest.mark.parametrize("answer, is_removed", [("y", True), ("n", False), ("", False)])
+def test_the_question_is_answered_on_the_terminal(stand_ins, answer, is_removed):
+    result, asked = stand_ins(
+        "--uninstall",
+        environment={"FAKE_INSTALLED": "client"},
+        terminal_answer=answer,
+    )
+
+    assert "Remove them? [y/N]" in result.stdout
+    if is_removed:
+        assert result.returncode == 0, result.stdout
+        assert _removals(asked) == [
+            "apt-get remove -y -o DPkg::Lock::Timeout=300 neutrino-client"
+        ]
+    else:
+        assert result.returncode == 1
+        assert result.stdout.rstrip().endswith("Nothing was removed.")
+        assert asked == []
+
+
+def test_a_mac_removal_keeps_each_configuration(stand_ins, tmp_path):
+    """The hub hands the network back with nhub reset network, as a Linux
+    package's removal does, the agent removes itself, and the configuration
+    of each stays."""
+    root = tmp_path / "mac"
+    hub_app = root / "Applications" / "Neutrino Hub.app"
+    hub_tree = root / "hub" / "app"
+    hub_config = root / "hub" / "config"
+    hub_unit = root / "LaunchDaemons" / "com.neutrino.hub.plist"
+    client_app = root / "Applications" / "Neutrino Client.app"
+    client_unit = root / "LaunchDaemons" / "com.neutrino.client.daemon.plist"
+    agent_tree = root / "agent"
+    agent_command = root / "bin" / "nagent"
+    for directory in (hub_app, hub_tree, hub_config, client_app, agent_tree / "app"):
+        directory.mkdir(parents=True)
+    hub_unit.parent.mkdir(parents=True)
+    for path in (hub_unit, client_unit, hub_config / "settings.json"):
+        path.write_text("")
+    agent_command.parent.mkdir(parents=True)
+    agent_command.write_text(RECORDER)
+    agent_command.chmod(0o755)
+    settings = (
+        f'MACOS_HUB_APP="{hub_app}"; MACOS_HUB_TREE="{hub_tree}"; '
+        f'MACOS_HUB_UNIT="{hub_unit}"; MACOS_CLIENT_APP="{client_app}"; '
+        f'MACOS_CLIENT_UNITS="{root}/LaunchDaemons/com.neutrino.client.*.plist"; '
+        f'MACOS_CLIENT_COMMAND="{root}/bin/nclient"; '
+        f'MACOS_AGENT_TREE="{agent_tree}"; '
+        f'MACOS_AGENT_COMMAND="{agent_command}"; '
+    )
+
+    result, asked = stand_ins(
+        "--uninstall", "--yes", system="Darwin", machine="arm64", settings=settings
+    )
+
+    assert result.returncode == 0, result.stderr
+    removals = [
+        line
+        for line in asked
+        if not line.startswith("sudo")
+        and line.split()[0] in ("nhub", "nagent", "launchctl")
+    ]
+    assert removals == [
+        "launchctl bootout system/com.neutrino.client.daemon",
+        "nagent service uninstall --yes",
+        "nhub reset network --yes",
+        "launchctl bootout system/com.neutrino.hub",
+    ]
+    assert not any("reset all" in line for line in asked)
+    for gone in (hub_app, hub_tree, hub_unit, client_app, client_unit):
+        assert not gone.exists(), gone
+    assert (hub_config / "settings.json").exists()
+    assert agent_tree.exists()
