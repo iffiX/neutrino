@@ -264,8 +264,8 @@ Settings are not confirmed here. A group of them ends in an apply bar, and the
 bar's `warning` is where its cost is stated. Deleting data that cannot be
 re-derived asks for more than a press: the name typed back, in a red-bordered
 box inside the card rather than in this dialog ([visual.md](visual.md)). A
-module's uninstall asks in the dialog alone, the same dialog for every module
-but Ollama and ComfyUI, whose **Uninstall** arms ("The machine page").
+module's uninstall asks in a dialog of its own, the same for every module,
+which lists the module's data with a checkbox each ("The machine page").
 
 ## Modals, and where a record's detail lives
 
@@ -1367,32 +1367,22 @@ account and its machine").
 `ui.confirm.cancel` and `ui.modules.stop`, and **Stop** on any other module acts
 at once.
 
-**Uninstall** asks through `useConfirm`, one dialog for every module but
-Ollama and ComfyUI: the
-title `ui.modules.uninstall_title`, the body `ui.modules.uninstall_body`, and
-under it the module's own line, the row's `uninstall_data` text in the
-panel's language ([agent/module_install.md](../agent/module_install.md), "The
-manifest"):
+**Uninstall** opens one dialog for every module
+(`components/module_uninstall_modal.tsx`), the confirmation's frame with the
+module's data paths in it, the row's `data_paths`
+([protocol.md](../protocol.md), "`/api/agent/module`"):
 
-| The row's `uninstall_data` | The line | The confirming button |
-| --- | --- | --- |
-| `is_deleted` true | in the error tone | `button--danger`, `ui.modules.uninstall` |
-| `is_deleted` false | body text | `button--primary`, `ui.modules.uninstall` |
-
-The line is the manifest's words, never composed on the page, so the dialog
-says the same thing for a module on every machine of its system. A module
-the agent carries has no **Uninstall** and no line.
-
-Ollama's and ComfyUI's **Uninstall** deletes the module's data with it, the
-models and, of ComfyUI, the inputs, the outputs and the custom nodes
-([agent/modules/ollama.md](../agent/modules/ollama.md),
-[agent/modules/comfyui.md](../agent/modules/comfyui.md)). It opens no dialog
-and arms, as the panel's other armed buttons do ("Tables"):
-
-| Rule | Reason |
+| Part | Idiom |
 | --- | --- |
-| The first press arms the button: its label turns to what goes, `ui.modules.uninstall_armed_ollama` or `ui.modules.uninstall_armed_comfyui`, and it is filled in the error colour with its text in the background colour, as the clients' armed button is ([../client.md](../client.md), "The button rule"). The second press within 5 seconds sends `POST /api/agent/module/uninstall`. After 5 seconds, or on another tab, the button is unarmed again. | The label states what the press deletes, where a dialog's line would. |
-| An arm belongs to one machine, one module and one button. | A press on another tab after an arm is a first press. |
+| Title | `ui.modules.uninstall_title {module, device}` |
+| The first line | `ui.modules.uninstall_always`: the module's programs and services always go, and the boxes choose the data |
+| The paths | three groups in this order, each under its `.section_label` and only when it holds a path: `ui.modules.uninstall_group_data`, the module's own data, each path in mono with its size at the right when the row gives `size_bytes`; `ui.modules.uninstall_group_account_data`, each account's folder with the account's name at the right; `ui.modules.uninstall_group_service_account`, each account the module made, its name in mono with its home at the right. Each path has a checkbox, and every box is checked when the dialog opens |
+| No data | a row with no `data_paths` shows `ui.modules.uninstall_no_data` in place of the groups |
+| Buttons | `ui.confirm.cancel`, and the confirming `button--danger` whose label follows the boxes: `ui.modules.uninstall_delete {count}` while two or more are checked, `ui.modules.uninstall_delete_one` for one, `ui.modules.uninstall_keep` for none, and `ui.modules.uninstall` on a module with no data |
+| The press | `POST /api/agent/module/uninstall` with `delete`, the `id` of each checked path; an unchecked path stays on the machine |
+
+The manifest's `uninstall_data` line stays the **Cancel** dialog's line of a
+first install. A module the agent carries has no **Uninstall**.
 
 **A person's conflicting copy.** A module row whose `conflict` is not null
 reports a copy of the module's software the person installed that the module

@@ -91,7 +91,7 @@ root, and on Windows runs the app's uninstaller where the mark stands. The
 uninstaller runs from a copy of itself that may still hold its
 `uninstall.log` in that folder when it returns, so the removal is tried
 again once a second, up to 30 times. Its
-line in the uninstall dialog is "Each account's settings and extensions in
+line in a first install's Cancel dialog is "Each account's settings and extensions in
 ~/.cursor and its projects stay." `details` is `{version, has_module_copy}`, with `has_package_mark` on Windows while an install stands, and the module reads `running` once configured, as a command line program does ([../module_template.md](../module_template.md), "How a module runs"). Its journal is
 the agent's lines that name the module ([../../agent.md](../../agent.md),
 "Which modules each system runs").

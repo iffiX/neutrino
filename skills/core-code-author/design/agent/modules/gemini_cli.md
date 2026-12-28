@@ -76,7 +76,7 @@ is on ([../ai_tools.md](../ai_tools.md)), and the tab's rows read that row.
 **An uninstall keeps every account's own files.** It removes
 `gemini_cli/` under the state root, the record, and each enabled account's
 line, `env.sh` and Windows entry as [../module_install.md](../module_install.md),
-"What an uninstall removes", says. Its line in the uninstall dialog is
+"What an uninstall removes", says. Its line in a first install's Cancel dialog is
 "Each account's settings in ~/.gemini stay, and so does a copy of Gemini
 CLI installed outside this module."
 

@@ -695,17 +695,20 @@ as the module's title, and `{state}` as the state's word. In a step,
 ## The uninstall dialog's words
 
 Every module's **Uninstall** opens one dialog ([ui_behavior.md](ui_behavior.md),
-"The machine page"). Its title, body and button are catalog keys in
-`locales/<language>/modules.json`.
+"The machine page"). Its words are catalog keys in
+`locales/<language>/modules.json`; `ui.modules.uninstall_body` goes.
 
 | Key | English | Chinese |
 | --- | --- | --- |
 | `ui.modules.uninstall_title` | Uninstall {module} from {device} | 从 {device} 卸载 {module} |
-| `ui.modules.uninstall_body` | The module's programs, its services and the configuration the hub wrote are removed. | 模块的程序、服务和中枢写下的配置都会移除。 |
 | `ui.modules.uninstall` | Uninstall | 卸载 |
+| `ui.modules.uninstall_always`, the dialog's first line | The module's programs and services are always removed. Checked data is deleted with them, and unchecked data stays. | 模块的程序和服务总会移除。勾选的数据会一起删除，没勾选的保留。 |
+| `ui.modules.uninstall_no_data`, a module with no data | This module has no data. | 这个模块没有数据。 |
+| `ui.modules.uninstall_group_data`, `ui.modules.uninstall_group_account_data`, `ui.modules.uninstall_group_service_account`, the three groups | The module's data, Each account's folder, Accounts the module made | 模块的数据、各账户的文件夹、模块创建的账户 |
+| `ui.modules.uninstall_delete`, `ui.modules.uninstall_delete_one`, `ui.modules.uninstall_keep`, the confirming button | Uninstall and delete {count} items, Uninstall and delete 1 item, Uninstall and keep data | 卸载并删除 {count} 项、卸载并删除 1 项、卸载并保留数据 |
 
-The line under the body is the module's own, kept in `uninstall_data` of
-its manifest and not in the catalog
+The **Cancel** dialog of a first install shows the module's own line, kept
+in `uninstall_data` of its manifest and not in the catalog
 ([agent/module_install.md](../agent/module_install.md), "The manifest").
 `{data_dir}` is the per-account data directory the hub writes in for the
 machine's system.
@@ -740,15 +743,6 @@ machine's system.
 | `hermes_webui` | yes | The conversations, settings and workspace files are deleted and cannot be recovered. | 对话、设置和工作区里的文件都会删除，无法恢复。 |
 | `ayakaleaf` | yes | The papers and projects are deleted and cannot be recovered. | 论文和项目都会删除，无法恢复。 |
 | `astrbot` | yes | The bots, conversations, plugins and settings are deleted and cannot be recovered. | 机器人、对话、插件和设置都会删除，无法恢复。 |
-
-Ollama's and ComfyUI's **Uninstall** opens no dialog and arms
-([ui_behavior.md](ui_behavior.md), "The machine page"); the armed label says
-what goes:
-
-| Key | English | Chinese |
-| --- | --- | --- |
-| `ui.modules.uninstall_armed_ollama` | Uninstall and delete models | 卸载并删除模型 |
-| `ui.modules.uninstall_armed_comfyui` | Uninstall and delete models and outputs | 卸载并删除模型和输出 |
 
 ## A conflicting copy's words
 
