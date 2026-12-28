@@ -145,7 +145,11 @@ The panel shows it on the Credentials page, masked until **Reveal**, beside
 **Copy** and **Rotate** ([../../ui_behavior.md](../../ui/ui_behavior.md), "The
 Credentials page"); the machine page's Remote desktop tab offers **Reset
 seat password**, which generates a new one and disconnects every viewer, as
-**Rotate** does. A client that presses
+**Rotate** does. The hub also generates a new one for each machine whose
+desktop a client could open and no longer can: the client is removed or
+switched off, or its permission, its own or the default it follows, loses
+`rdp` or that machine. Such a client may have read the old password, and the
+new one reaches the machine with its next state. A client that presses
 **Connect** sends a `service` frame, the hub unseals the password for that
 one reply, and the viewer is spawned with it.
 

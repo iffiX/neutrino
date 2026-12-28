@@ -38,7 +38,11 @@ from neutrino_hub.modules.clients.rows import permission_rows
 from neutrino_hub.modules.services.constants import SERVICES_TYPE_AI
 from neutrino_hub.exceptions import AgentOfflineError, StreamRefusedError
 from neutrino_hub.web import channel_overlay, channel_state
-from neutrino_hub.web.client_access import close_lost_access
+from neutrino_hub.web.client_access import (
+    close_lost_access,
+    desktop_reach,
+    rotate_lost_seat_passwords,
+)
 from neutrino_hub.web.panel_sign_in import (
     SESSION_END_DISABLED,
     SESSION_END_PERMISSION,
@@ -253,11 +257,13 @@ def delete_client(
     """
     registry = ClientRegistry()
     client = _require(registry, request.client_id)
+    reach = desktop_reach()
     revoke_client_key(registry, client)
     runtime.enrollments.withdraw_client(client.id)
     registry.forget(client.id)
     runtime.forget_client(client.id)
     close_lost_access(runtime, why=SESSION_END_REMOVED)
+    rotate_lost_seat_passwords(runtime, reach)
     runtime.events.publish(WEB_EVENT_CLIENTS)
     return _list_view(runtime)
 
@@ -285,10 +291,12 @@ def set_default_permission(
     _require_kinds(request.kinds)
     _require_devices(request.devices)
     registry = ClientRegistry()
+    reach = desktop_reach()
     registry.set_default_permission(request.kinds, request.devices, request.entries)
     for client in registry.all():
         _settle_ai_key(registry, client)
     close_lost_access(runtime, why=SESSION_END_PERMISSION)
+    rotate_lost_seat_passwords(runtime, reach)
     channel_state.push_states(runtime, CHANNEL_ROLE_CLIENT)
     runtime.events.publish(WEB_EVENT_CLIENTS)
     return _list_view(runtime)
@@ -320,9 +328,11 @@ def set_permission(
         _require_devices(request.devices)
     registry = ClientRegistry()
     client = _require(registry, request.client_id)
+    reach = desktop_reach()
     registry.set_permission(client.id, request.kinds, request.devices, request.entries)
     _settle_ai_key(registry, registry.get(client.id))
     close_lost_access(runtime, why=SESSION_END_PERMISSION)
+    rotate_lost_seat_passwords(runtime, reach)
     _push_one(runtime, client.id)
     runtime.events.publish(WEB_EVENT_CLIENTS)
     return _list_view(runtime)
@@ -334,11 +344,13 @@ def _set_disabled(
     """Switch one client off or on and hand it its new state."""
     registry = ClientRegistry()
     client = _require(registry, client_id)
+    reach = desktop_reach()
     registry.set_disabled(client.id, is_disabled)
     client = registry.get(client.id)
     if is_disabled:
         revoke_client_key(registry, client)
         close_lost_access(runtime, why=SESSION_END_DISABLED)
+        rotate_lost_seat_passwords(runtime, reach)
     else:
         ensure_client_key(registry, client)
     _push_one(runtime, client.id)
