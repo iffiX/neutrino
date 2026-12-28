@@ -36,6 +36,7 @@ from neutrino_client.exceptions import LocalPortTakenError
 from neutrino_client.services.ssh import (
     SshConfigWriter,
     host_key_alias,
+    is_config_account,
     jump_block,
     jump_refusal,
     keep_forwards,
@@ -412,11 +413,14 @@ def test_each_account_key_is_kept_under_that_account_alias_alone(tmp_path):
         "lab@lab.nt ssh-ed25519 HOSTlab\n" "+iris@lab.nt ssh-ed25519 HOSTIris\n"
     )
     host_block, *match_blocks = text.strip().split("\n\n")
-    assert host_block.startswith("Host lab.nt\n    User lab\n")
-    assert "HostKeyAlias" not in host_block
+    assert host_block.startswith('Host lab.nt\n    User "lab"\n')
+    assert "HostKeyAlias" not in host_block and "ProxyCommand" not in host_block
     assert match_blocks == [
-        'Match originalhost lab.nt user "lab"\n    HostKeyAlias lab@lab.nt',
-        'Match originalhost lab.nt user "Iris"\n    HostKeyAlias +iris@lab.nt',
+        'Match originalhost lab.nt user "lab"\n    HostKeyAlias lab@lab.nt\n'
+        "    ProxyCommand nclient ssh proxy lab@lab.nt",
+        'Match originalhost lab.nt user "Iris"\n    HostKeyAlias +iris@lab.nt\n'
+        "    ProxyCommand nclient ssh proxy Iris@lab.nt",
+        'Match originalhost lab.nt\n    ProxyCommand nclient ssh proxy "%r@%h"',
     ]
 
 
@@ -451,8 +455,9 @@ HOSTILE_ACCOUNTS = [
     '"x"\n    ProxyCommand touch /tmp/neutrino_test\n#',
     "x$(uname&&id)",
     "x`id`",
-    "lab user",
     "x'y",
+    "lab\u00a0user",
+    "lab ",
     "x%r",
     "x\\y",
     "x\ty",
@@ -490,7 +495,7 @@ def test_an_account_no_config_word_takes_writes_no_line(tmp_path, account):
     text = writer.config_text()["text"]
     assert account not in text
     assert "touch" not in text and "$(" not in text
-    assert text.count("\nMatch ") == 1
+    assert text.count("\nMatch ") == 2
     assert sorted(os.listdir(writer.keys_dir)) == ["known_hosts", "lab_lab"]
 
 
@@ -575,7 +580,7 @@ def test_one_account_no_file_name_takes_leaves_the_other_machines_written(
     )
 
     text = writer.config_text()["text"]
-    assert text.startswith("Host lab.nt\n    User lab\n")
+    assert text.startswith('Host lab.nt\n    User "lab"\n')
     assert "gpu" not in text and account not in text
     assert sorted(os.listdir(writer.keys_dir)) == ["known_hosts", "lab_lab"]
 
@@ -745,19 +750,22 @@ WINDOWS_NCLIENTW = "C:\\Program Files\\Neutrino\\client\\nclientw.exe"
 
 
 def proxy_line(writer: SshConfigWriter) -> str:
-    """The ``ProxyCommand`` line of the one machine the writer wrote."""
+    """The ``ProxyCommand`` line of the one account of the one machine the writer wrote."""
     with open(writer.config_path, encoding="utf-8") as stream:
         lines = [line for line in stream if "ProxyCommand" in line]
-    assert len(lines) == 1
+    assert len(lines) == 2
     return lines[0].rstrip("\n")
 
 
-def written_with_program(tmp_path, proxy_program: str) -> SshConfigWriter:
+def written_with_program(
+    tmp_path, proxy_program: str, *, is_windows: bool = False
+) -> SshConfigWriter:
     writer = SshConfigWriter(
         home=str(tmp_path),
         open_service=instance_keys,
         log=str,
         proxy_program=proxy_program,
+        is_windows=is_windows,
         start_thread=run_inline,
     )
     writer.refresh(**lab_machine())
@@ -770,23 +778,27 @@ def written_with_program(tmp_path, proxy_program: str) -> SshConfigWriter:
         (
             [LINUX_NCLIENT],
             False,
-            '    ProxyCommand /opt/neutrino/client/nclient ssh proxy "%r@%h"',
+            "    ProxyCommand /opt/neutrino/client/nclient ssh proxy lab@lab.nt",
         ),
         (
             [DARWIN_NCLIENT],
             False,
             "    ProxyCommand '/Applications/Neutrino Client.app/Contents/MacOS/nclient'"
-            ' ssh proxy "%r@%h"',
+            " ssh proxy lab@lab.nt",
         ),
         (
             [WINDOWS_NCLIENT, WINDOWS_NCLIENTW],
             True,
             '    ProxyCommand "C:\\Program Files\\Neutrino\\client\\nclient.exe"'
-            ' ssh proxy "%r@%h"',
+            ' ssh proxy "lab@lab.nt"',
         ),
-        ([], False, '    ProxyCommand nclient ssh proxy "%r@%h"'),
-        ([], True, '    ProxyCommand nclient.exe ssh proxy "%r@%h"'),
-        ([WINDOWS_NCLIENTW], True, '    ProxyCommand nclient.exe ssh proxy "%r@%h"'),
+        ([], False, "    ProxyCommand nclient ssh proxy lab@lab.nt"),
+        ([], True, '    ProxyCommand nclient.exe ssh proxy "lab@lab.nt"'),
+        (
+            [WINDOWS_NCLIENTW],
+            True,
+            '    ProxyCommand nclient.exe ssh proxy "lab@lab.nt"',
+        ),
     ],
     ids=["linux", "macos", "windows", "checkout", "windows_checkout", "windowed_only"],
 )
@@ -795,7 +807,10 @@ def test_proxycommand_names_the_installed_nclient_by_its_absolute_path(
 ):
     program = proxy_command_program(programs, is_windows=is_windows)
 
-    assert proxy_line(written_with_program(tmp_path, program)) == line
+    assert (
+        proxy_line(written_with_program(tmp_path, program, is_windows=is_windows))
+        == line
+    )
 
 
 def test_a_percent_in_the_program_path_is_written_doubled():
@@ -839,3 +854,116 @@ def test_ssh_reads_a_program_in_a_folder_with_a_space_and_its_shell_runs_it(tmp_
     )
 
     assert called.read_text().splitlines() == ["ssh", "proxy", "lab@lab.nt"]
+
+
+# --- an account whose name holds a space ---
+
+
+def written_spaced(tmp_path, proxy_program: str = "nclient") -> SshConfigWriter:
+    """A refresh whose machine lab has the default account ``John Smith`` and ``lab``."""
+    arguments = with_account("John Smith", index=0)
+    arguments["entries"][0]["id"] = "ssh_server_d1_JohnSmith"
+    writer = SshConfigWriter(
+        home=str(tmp_path),
+        open_service=instance_keys,
+        log=str,
+        proxy_program=proxy_program,
+        start_thread=run_inline,
+    )
+    writer.refresh(**arguments)
+    return writer
+
+
+def test_a_spaced_account_is_quoted_in_every_line_and_its_alias_has_no_space(
+    tmp_path,
+):
+    writer = written_spaced(tmp_path)
+
+    text = writer.config_text()["text"]
+    assert '    User "John Smith"\n' in text
+    assert 'Match originalhost lab.nt user "John Smith"\n' in text
+    assert "    HostKeyAlias +john+-+smith@lab.nt\n" in text
+    assert "    ProxyCommand nclient ssh proxy 'John Smith@lab.nt'\n" in text
+    assert os.path.isfile(os.path.join(writer.keys_dir, "lab_John Smith"))
+    with open(os.path.join(writer.keys_dir, "known_hosts"), encoding="utf-8") as file:
+        assert (
+            "+john+-+smith@lab.nt ssh-ed25519 HOSTJohnSmith" in file.read().splitlines()
+        )
+
+
+def test_a_spaced_account_on_windows_is_one_double_quoted_argument(tmp_path):
+    arguments = with_account("John Smith", index=0)
+    writer = SshConfigWriter(
+        home=str(tmp_path),
+        open_service=instance_keys,
+        log=str,
+        proxy_program='"C:\\Program Files\\Neutrino\\client\\nclient.exe"',
+        is_windows=True,
+        start_thread=run_inline,
+    )
+    writer.refresh(**arguments)
+
+    assert (
+        '    ProxyCommand "C:\\Program Files\\Neutrino\\client\\nclient.exe"'
+        ' ssh proxy "John Smith@lab.nt"\n' in writer.config_text()["text"]
+    )
+
+
+def test_only_a_space_inside_an_account_is_taken():
+    assert is_config_account("John Smith")
+    assert not is_config_account(" John")
+    assert not is_config_account("John ")
+    assert not is_config_account("John\tSmith")
+    assert not is_config_account("John\u3000Smith")
+
+
+def test_an_alias_keeps_a_space_and_a_mark_apart():
+    assert host_key_alias("lab", "John Smith") == "+john+-+smith@lab.nt"
+    assert host_key_alias("lab", "a+b") == "a++b@lab.nt"
+    assert host_key_alias("lab", "a b") != host_key_alias("lab", "a+-b")
+
+
+@pytest.mark.skipif(shutil.which("ssh") is None, reason="no ssh on this machine")
+@pytest.mark.parametrize("target", ["lab.nt", "John Smith@lab.nt"])
+def test_ssh_reads_a_spaced_account_as_written(tmp_path, target):
+    writer = written_spaced(tmp_path)
+
+    options = resolved(writer.config_path, target)
+
+    assert options["user"] == "John Smith"
+    assert options["hostkeyalias"] == "+john+-+smith@lab.nt"
+    assert options["proxycommand"] == "nclient ssh proxy 'John Smith@lab.nt'"
+
+
+@pytest.mark.skipif(shutil.which("ssh") is None, reason="no ssh on this machine")
+@pytest.mark.skipif(os.name == "nt", reason="the line runs through a POSIX shell")
+def test_the_shell_hands_a_spaced_account_to_nclient_as_one_argument(tmp_path):
+    called = tmp_path / "called"
+    program = tmp_path / "bin" / "nclient"
+    program.parent.mkdir()
+    program.write_text(f'#!/bin/sh\nprintf "%s\\n" "$@" > "{called}"\n')
+    program.chmod(0o755)
+    writer = written_spaced(
+        tmp_path / "home", proxy_command_program([str(program)], is_windows=False)
+    )
+
+    command = resolved(writer.config_path, "lab.nt")["proxycommand"]
+    subprocess.run(
+        ["/bin/sh", "-c", "exec " + expanded(command, "John Smith", "lab.nt")],
+        stdin=subprocess.DEVNULL,
+        timeout=30,
+        check=True,
+        env={"PATH": "/bin:/usr/bin"},
+    )
+
+    assert called.read_text().splitlines() == ["ssh", "proxy", "John Smith@lab.nt"]
+
+
+@pytest.mark.skipif(shutil.which("ssh") is None, reason="no ssh on this machine")
+def test_an_account_the_machine_has_no_entry_for_falls_to_the_last_block(tmp_path):
+    writer = written_spaced(tmp_path)
+
+    options = resolved(writer.config_path, "carol@lab.nt")
+
+    assert options["proxycommand"] == 'nclient ssh proxy "%r@%h"'
+    assert "hostkeyalias" not in options

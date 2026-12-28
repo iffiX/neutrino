@@ -59,6 +59,10 @@ SSH_KNOWN_HOSTS_NAME = "known_hosts"
 SSH_HOST_SUFFIX = ".nt"
 # The mark before each capital letter of an account in its host key alias.
 SSH_ALIAS_CAPITAL_MARK = "+"
+# How a space and the mark itself are written in a host key alias, which a
+# known_hosts line ends at its first space.
+SSH_ALIAS_SPACE = "+-"
+SSH_ALIAS_MARK = "++"
 SSH_INCLUDE_LINE = "Include ~/.ssh/neutrino_config"
 # The command a block's ProxyCommand runs, by system.
 SSH_PROXY_PROGRAM = "nclient"
@@ -77,12 +81,16 @@ SSH_JUMP_NAME_SHAPE = re.compile(r"^[A-Za-z0-9._-]+$")
 SSH_JUMP_HOST_SHAPE = re.compile(r'^[^\s@"]+$')
 SSH_JUMP_ACCOUNT_SHAPE = re.compile(r'^[^\s"@]*$')
 SSH_JUMP_KEY_FILE_SHAPE = re.compile(r'^[^"\r\n]*$')
-# What a machine's host or account may not hold, in a configuration line, in
-# the ``ProxyCommand`` a shell runs with ``%r`` or in a key file's name: white
-# space, a control character, a comment mark, a quote, a shell expansion, an
-# ssh token, a path separator, a character no Windows file name holds, or a
-# last ``.``.
+# What a machine's host may not hold, in a configuration line, in a
+# ``ProxyCommand`` or in a key file's name: white space, a control character,
+# a comment mark, a quote, a shell expansion, an ssh token, a path separator,
+# a character no Windows file name holds, or a last ``.``.
 SSH_CONFIG_WORD_REFUSED = re.compile(r"[\s\x00-\x1f\x7f-\x9f#\"'`$\\%/:*?<>|]|\.\Z")
+# What an account may not hold: the same, a space inside it apart, which a
+# Windows account's name can hold and every line quotes.
+SSH_ACCOUNT_REFUSED = re.compile(
+    r"[^\S ]|[\x00-\x1f\x7f-\x9f#\"'`$\\%/:*?<>|]|[. ]\Z|\A "
+)
 # A machine's host key as Neutrino's known_hosts takes it: one line of its
 # type, one space and its base64.
 SSH_HOST_KEY_SHAPE = re.compile(
@@ -119,16 +127,29 @@ def slug(text: str, fallback: str = "machine") -> str:
 
 
 def is_config_word(value: str) -> bool:
-    """Whether a value from a hub can be written as one word of a configuration line.
+    """Whether a machine's host from a hub can be written as one word of a configuration line.
 
     Args:
-        value: A machine's host or an account.
+        value: A machine's host.
 
     Returns:
         True when it is not empty and holds nothing
         ``SSH_CONFIG_WORD_REFUSED`` names.
     """
     return bool(value) and SSH_CONFIG_WORD_REFUSED.search(value) is None
+
+
+def is_config_account(value: str) -> bool:
+    """Whether an account from a hub can be written, quoted, into a configuration line and a key file's name.
+
+    Args:
+        value: An account.
+
+    Returns:
+        True when it is not empty and holds nothing ``SSH_ACCOUNT_REFUSED``
+        names.
+    """
+    return bool(value) and SSH_ACCOUNT_REFUSED.search(value) is None
 
 
 def app_machine(app: dict) -> str:
@@ -160,9 +181,9 @@ def ssh_machines(entries: list, apps: list, hub_names: dict) -> list:
         ``[{host, hub_id, device_id, name, accounts, entries}]`` in the
         entries' order: ``host`` without ``.nt``, ``accounts`` the enabled
         accounts in the hub's order, the first the default, and
-        ``entries`` the ``ssh`` entry of each. An entry whose account, or a
-        machine whose host, is no word :func:`is_config_word` takes is left
-        out.
+        ``entries`` the ``ssh`` entry of each. An entry whose account
+        :func:`is_config_account` refuses, and a machine whose host
+        :func:`is_config_word` refuses, are left out.
     """
     by_app = {(app.get("hub_id"), app.get("id")): app for app in apps}
     machines: list = []
@@ -170,7 +191,7 @@ def ssh_machines(entries: list, apps: list, hub_names: dict) -> list:
         if entry.get("type") != SSH_ENTRY_KIND:
             continue
         account = str((entry.get("payload") or {}).get("account", "") or "")
-        if not is_config_word(account):
+        if not is_config_account(account):
             continue
         key = (entry.get("hub_id"), entry.get("device_id") or entry.get("app_id"))
         found = next((row for row in machines if row["key"] == key), None)
@@ -244,7 +265,9 @@ def host_key_alias(host: str, account: str) -> str:
     """The name one account's instance key is kept under in Neutrino's known_hosts.
 
     ``ssh`` lowercases a ``HostKeyAlias``, so each capital letter of the
-    account is written as ``+`` and the letter in lower case.
+    account is written as ``+`` and the letter in lower case; a known_hosts
+    line ends its alias at a space, so a space is written ``+-``, and ``+``
+    itself ``++``.
 
     Args:
         host: The machine's host, without ``.nt``.
@@ -253,11 +276,19 @@ def host_key_alias(host: str, account: str) -> str:
     Returns:
         ``<account>@<host>.nt``.
     """
-    spelled = "".join(
-        SSH_ALIAS_CAPITAL_MARK + letter.lower() if letter.isupper() else letter
-        for letter in account
-    )
+    spelled = "".join(_alias_letter(letter) for letter in account)
     return f"{spelled}@{host}{SSH_HOST_SUFFIX}"
+
+
+def _alias_letter(letter: str) -> str:
+    """One letter of an account as its host key alias writes it. Pure."""
+    if letter == " ":
+        return SSH_ALIAS_SPACE
+    if letter == SSH_ALIAS_CAPITAL_MARK:
+        return SSH_ALIAS_MARK
+    if letter.isupper():
+        return SSH_ALIAS_CAPITAL_MARK + letter.lower()
+    return letter
 
 
 def key_path(home: str, host: str, account: str) -> str:
@@ -299,40 +330,67 @@ def proxy_command_program(programs: list, *, is_windows: bool) -> str:
     return quoted.replace(SSH_TOKEN_MARK, SSH_TOKEN_MARK_LITERAL)
 
 
-def config_block(host: str, accounts: list, proxy_program: str) -> str:
+def config_block(
+    host: str, accounts: list, proxy_program: str, *, is_windows: bool = False
+) -> str:
     """One machine's blocks of ``~/.ssh/neutrino_config``.
 
     The ``Host`` block comes first, so ``ssh`` has taken its ``User`` when
-    it reads the ``Match`` blocks after it.
+    it reads the ``Match`` blocks after it. Each account's own ``Match``
+    block names its ``HostKeyAlias`` and a ``ProxyCommand`` that carries the
+    account written out; the last ``Match`` block gives an account the
+    machine has no entry for a ``ProxyCommand`` of ``%r``, which ``nclient``
+    refuses.
 
     Args:
         host: The machine's host, without ``.nt``.
         accounts: The machine's accounts, the first the one ``ssh`` logs in
             as when it names none.
         proxy_program: The program as :func:`proxy_command_program` writes it.
+        is_windows: Whether Windows' OpenSSH reads the file, which starts
+            ``ProxyCommand`` with no shell.
 
     Returns:
-        The ``Host`` block, then one ``Match`` block per account naming that
-        account's ``HostKeyAlias``, each ending with an empty line.
+        The ``Host`` block, then one ``Match`` block per account, then the
+        machine's last ``Match`` block, each ending with an empty line.
     """
     alias = host + SSH_HOST_SUFFIX
     user = accounts[0] if accounts else ""
     block = (
         f"Host {alias}\n"
-        f"    User {user}\n"
-        f'    ProxyCommand {proxy_program} ssh proxy "%r@%h"\n'
+        f'    User "{user}"\n'
         f'    IdentityFile "~/.ssh/{SSH_KEYS_DIR_NAME}/{host}_%r"\n'
         "    IdentitiesOnly yes\n"
         f"    UserKnownHostsFile ~/.ssh/{SSH_KEYS_DIR_NAME}/{SSH_KNOWN_HOSTS_NAME}\n"
         "\n"
     )
     for account in accounts:
+        target = proxy_argument(f"{account}@{alias}", is_windows=is_windows)
         block += (
             f'Match originalhost {alias} user "{account}"\n'
             f"    HostKeyAlias {host_key_alias(host, account)}\n"
+            f"    ProxyCommand {proxy_program} ssh proxy {target}\n"
             "\n"
         )
+    block += (
+        f"Match originalhost {alias}\n"
+        f'    ProxyCommand {proxy_program} ssh proxy "%r@%h"\n'
+        "\n"
+    )
     return block
+
+
+def proxy_argument(value: str, *, is_windows: bool) -> str:
+    """One argument of a ``ProxyCommand``, quoted for the system that starts it. Pure.
+
+    Args:
+        value: The argument, holding no quote and no ``%``.
+        is_windows: Whether Windows' OpenSSH starts it, with no shell.
+
+    Returns:
+        The argument in double quotes on Windows, else quoted for ``sh``.
+    """
+    return f'"{value}"' if is_windows else shlex.quote(value)
 
 
 def jump_refusal(jump: dict, taken: list) -> dict:
@@ -453,6 +511,7 @@ class SshConfigWriter:
         open_service=None,
         restrict_file=None,
         proxy_program: str = SSH_PROXY_PROGRAM,
+        is_windows: bool = False,
         log=print,
         on_change=None,
         start_thread=None,
@@ -467,6 +526,7 @@ class SshConfigWriter:
                 person alone where the mode bits do not; None does nothing.
             proxy_program: The program ``ProxyCommand`` runs, as
                 :func:`proxy_command_program` writes it.
+            is_windows: Whether Windows' OpenSSH reads the configuration.
             log: Callable used for progress messages.
             on_change: Called after the configuration or the Include line
                 changed; None for nobody listening.
@@ -477,6 +537,7 @@ class SshConfigWriter:
         self._open_service = open_service if open_service is not None else _no_material
         self._restrict_file = restrict_file if restrict_file is not None else _nobody
         self._proxy_program = proxy_program
+        self._is_windows = is_windows
         self._log = log
         self._on_change = on_change if on_change is not None else _nobody
         self._start_thread = start_thread if start_thread is not None else _in_thread
@@ -637,7 +698,14 @@ class SshConfigWriter:
         kept_keys = set()
         for row in machines:
             host = row["host"]
-            blocks.append(config_block(host, row["accounts"], self._proxy_program))
+            blocks.append(
+                config_block(
+                    host,
+                    row["accounts"],
+                    self._proxy_program,
+                    is_windows=self._is_windows,
+                )
+            )
             for entry in row["entries"]:
                 account = str((entry.get("payload") or {}).get("account", "") or "")
                 key_name = f"{host}_{account}"

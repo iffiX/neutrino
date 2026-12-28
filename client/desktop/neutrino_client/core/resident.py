@@ -347,6 +347,7 @@ class ClientResident:
                 self.platform.client_programs(),
                 is_windows=self.platform.os_name == "windows",
             ),
+            is_windows=self.platform.os_name == "windows",
             log=log,
             on_change=self.notify,
         )
