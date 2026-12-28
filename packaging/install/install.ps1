@@ -183,7 +183,7 @@ function Wait-NeutrinoInstaller {
             throw "Another Windows Installer install still runs after $($script:NeutrinoLockWaitSeconds) seconds; nothing was installed. Run this script again once it has finished."
         }
         if ($waited -eq 0) {
-            Write-Host "Waiting up to $($script:NeutrinoLockWaitSeconds) seconds for another Windows Installer install to finish"
+            Write-NeutrinoLine "Waiting up to $($script:NeutrinoLockWaitSeconds) seconds for another Windows Installer install to finish"
         }
         Start-Sleep -Seconds 1
         $waited += 1
@@ -231,11 +231,18 @@ function Get-NeutrinoSha256 {
 
 # ---- output ----------------------------------------------------------------
 
+# One line for the person running the script, on the console and in the
+# information stream.
+function Write-NeutrinoLine {
+    param([string]$Text)
+    Write-Information -MessageData $Text -InformationAction Continue
+}
+
 # "[2/6] text ........ value", the dots reaching the result column.
 function Write-NeutrinoResult {
     param([string]$Label, [string]$Value)
     $dots = [math]::Max(3, $script:NeutrinoResultColumn - $Label.Length)
-    Write-Host ('{0} {1} {2}' -f $Label, ('.' * $dots), $Value)
+    Write-NeutrinoLine ('{0} {1} {2}' -f $Label, ('.' * $dots), $Value)
 }
 
 function Format-NeutrinoNumber {
@@ -269,15 +276,15 @@ function Get-NeutrinoBarLine {
 function Show-NeutrinoBar {
     param([double]$Done, [double]$Total, [double]$Rate)
     if ($script:IsConsole) {
-        Write-Host -NoNewline ("`r" + (Get-NeutrinoBarLine $Done $Total $Rate '') + '   ')
+        $Host.UI.Write("`r" + (Get-NeutrinoBarLine -Done $Done -Total $Total -Rate $Rate -Tail '') + '   ')
     } elseif ($Total -gt 0 -and [math]::Floor($Done * 10 / $Total) -gt $script:Tenth -and $Done -lt $Total) {
         $script:Tenth = [math]::Floor($Done * 10 / $Total)
-        Write-Host (Get-NeutrinoBarLine $Done $Total $Rate '')
+        Write-NeutrinoLine (Get-NeutrinoBarLine -Done $Done -Total $Total -Rate $Rate -Tail '')
     }
 }
 
 function Clear-NeutrinoBar {
-    if ($script:IsConsole) { Write-Host -NoNewline ("`r" + (' ' * 78) + "`r") }
+    if ($script:IsConsole) { $Host.UI.Write("`r" + (' ' * 78) + "`r") }
 }
 
 # ---- curl ------------------------------------------------------------------
@@ -294,7 +301,7 @@ function Get-NeutrinoCurl {
 
 # Start curl with these arguments; its -w text comes back on standard
 # output.
-function Start-NeutrinoCurl {
+function Open-NeutrinoCurl {
     param([string[]]$Arguments)
     $quoted = foreach ($argument in (@($script:NeutrinoCurl.Always) + $Arguments)) {
         if ($argument -eq '' -or $argument -match '[\s"]') { '"' + $argument.Replace('"', '\"') + '"' } else { $argument }
@@ -313,7 +320,7 @@ function Start-NeutrinoCurl {
 # Run curl to its end. Returns its exit code and its -w text.
 function Invoke-NeutrinoCurl {
     param([string[]]$Arguments)
-    $process = Start-NeutrinoCurl $Arguments
+    $process = Open-NeutrinoCurl $Arguments
     $out = $process.StandardOutput.ReadToEnd()
     $process.WaitForExit()
     return @{ Code = $process.ExitCode; Out = $out.Trim() }
@@ -326,10 +333,10 @@ function Read-NeutrinoCurlOut {
     return $out.Trim()
 }
 
-function Stop-NeutrinoCurl {
+function Close-NeutrinoCurl {
     param($Process)
     if ($Process -and -not $Process.HasExited) {
-        try { $Process.Kill() } catch { }
+        try { $Process.Kill() } catch { return }
     }
 }
 
@@ -367,7 +374,7 @@ function Get-NeutrinoHeadSize {
 
 # ---- addresses and sites ---------------------------------------------------
 
-function Get-NeutrinoSiteFiles {
+function Get-NeutrinoFilesAddress {
     param([int]$Index)
     return ([string]$script:NeutrinoReleaseSites[$Index].Files).Replace('{tag}', $script:Tag)
 }
@@ -434,7 +441,7 @@ function Get-NeutrinoHostsAddress {
 # Read the hosts file, and keep curl's arguments to GitHub and to the API by
 # its addresses, and the file servers' addresses: DNS, the hosts file's,
 # then the list.
-function Read-NeutrinoHosts {
+function Read-NeutrinoHostsFile {
     $path = Join-Path $script:Work 'hosts'
     $result = Invoke-NeutrinoCurl @('-s', '--max-time', (Format-NeutrinoNumber $script:NeutrinoHostsWaitSeconds),
         '-o', $path, '-w', '%{http_code} %{time_total}', $script:NeutrinoHostsUrl)
@@ -461,22 +468,22 @@ function Read-NeutrinoHosts {
 
 # ---- the latest release ----------------------------------------------------
 
-function Start-NeutrinoReader {
+function Open-NeutrinoReader {
     param([string]$Way, [string]$Kind, [string]$Address, [string[]]$Extra = @())
     $path = Join-Path $script:Work "latest.$Way.json"
-    $process = Start-NeutrinoCurl (@('-fsL', '--max-time', "$($script:NeutrinoLatestWaitSeconds)") + $Extra +
+    $process = Open-NeutrinoCurl (@('-fsL', '--max-time', "$($script:NeutrinoLatestWaitSeconds)") + $Extra +
         @('-o', $path, '-w', '%{http_code} %{time_total}', $Address))
     return @{ Way = $Way; Kind = $Kind; Path = $path; Process = $process; Done = $false; Out = ''; Address = $Address }
 }
 
 # GitHub's API listing of the release, read through DNS and through the
 # hosts file's address.
-function Start-NeutrinoListing {
+function Open-NeutrinoListing {
     param([string]$Path)
     $address = "$($script:NeutrinoGitHubApi)/$($script:GitHubRepository)/releases/$Path"
-    $script:ListingReaders = @(Start-NeutrinoReader -Way 'api' -Kind 'listing' -Address $address)
+    $script:ListingReaders = @(Open-NeutrinoReader -Way 'api' -Kind 'listing' -Address $address)
     if ($script:ApiResolve) {
-        $script:ListingReaders += Start-NeutrinoReader -Way 'api-hosts' -Kind 'listing' -Address $address -Extra $script:ApiResolve
+        $script:ListingReaders += Open-NeutrinoReader -Way 'api-hosts' -Kind 'listing' -Address $address -Extra $script:ApiResolve
     }
     return $script:ListingReaders
 }
@@ -498,15 +505,15 @@ function Get-NeutrinoReaderTag {
 function Get-NeutrinoLatestTag {
     $readers = @()
     for ($index = 0; $index -lt @($script:NeutrinoReleaseSites).Count; $index++) {
-        $readers += Start-NeutrinoReader -Way "site$index" -Kind 'latest' -Address ([string]$script:NeutrinoReleaseSites[$index].Latest)
+        $readers += Open-NeutrinoReader -Way "site$index" -Kind 'latest' -Address ([string]$script:NeutrinoReleaseSites[$index].Latest)
     }
     if ($script:GitHubSite -ge 0) {
         $latest = [string]$script:NeutrinoReleaseSites[$script:GitHubSite].Latest
         if ($script:PageResolve) {
-            $readers += Start-NeutrinoReader -Way 'page-hosts' -Kind 'latest' -Address $latest `
+            $readers += Open-NeutrinoReader -Way 'page-hosts' -Kind 'latest' -Address $latest `
                 -Extra ($script:PageResolve + (Get-NeutrinoFileResolve $script:HostsFileAddress $latest))
         }
-        $readers += Start-NeutrinoListing 'latest'
+        $readers += Open-NeutrinoListing 'latest'
     }
     $clock = [Diagnostics.Stopwatch]::StartNew()
     while ($true) {
@@ -538,7 +545,7 @@ function Get-NeutrinoLatestTag {
             if ($reader.Process.ExitCode -eq 0) {
                 $reason = 'no_tag'
             } else {
-                $reason = Get-NeutrinoFailureReason $reader.Process.ExitCode (@($reader.Out -split ' '))[0] 'timeout'
+                $reason = Get-NeutrinoFailureReason -Code $reader.Process.ExitCode -Status (@($reader.Out -split ' '))[0] -Late 'timeout'
             }
         }
         $reasons += "$(Get-NeutrinoHostOf $reader.Address) ($reason)"
@@ -550,7 +557,7 @@ function Get-NeutrinoLatestTag {
 function Get-NeutrinoWayText {
     param([string]$Way)
     if ($Way -like 'api*') { return ([Uri]$script:NeutrinoGitHubApi).Host }
-    if ($Way -eq 'page-hosts') { return ([Uri](Get-NeutrinoSiteFiles $script:GitHubSite)).Host }
+    if ($Way -eq 'page-hosts') { return ([Uri](Get-NeutrinoFilesAddress $script:GitHubSite)).Host }
     return Get-NeutrinoSiteName ([int]$Way.Substring(4))
 }
 
@@ -589,7 +596,7 @@ function Get-NeutrinoGitHubLink {
         $id = Get-NeutrinoAssetId $Name
         $asked = @()
         foreach ($way in @('page', 'page-hosts', 'api', 'api-hosts')) {
-            $address = (Get-NeutrinoSiteFiles $script:GitHubSite) + $Name
+            $address = (Get-NeutrinoFilesAddress $script:GitHubSite) + $Name
             $extra = @()
             if ($way -eq 'page-hosts') {
                 if (-not $script:PageResolve) { continue }
@@ -603,7 +610,7 @@ function Get-NeutrinoGitHubLink {
                     $extra += $script:ApiResolve
                 }
             }
-            $process = Start-NeutrinoCurl (@('-s', '-o', $sink, '--connect-timeout', "$($script:NeutrinoConnectSeconds)",
+            $process = Open-NeutrinoCurl (@('-s', '-o', $sink, '--connect-timeout', "$($script:NeutrinoConnectSeconds)",
                     '--max-time', "$($script:NeutrinoLinkTrySeconds)") + $extra + @('-w', '%{http_code} %{redirect_url}', $address))
             $asked += @{ Way = $way; Process = $process; Answer = $null }
         }
@@ -617,7 +624,7 @@ function Get-NeutrinoGitHubLink {
                 $done += 1
                 $fields = @($ask.Answer -split ' ', 2)
                 if ($fields.Count -eq 2 -and $fields[1]) {
-                    foreach ($other in $asked) { Stop-NeutrinoCurl $other.Process }
+                    foreach ($other in $asked) { Close-NeutrinoCurl $other.Process }
                     return @{ Url = $fields[1]; Way = $ask.Way; Seconds = $clock.Elapsed.TotalSeconds }
                 }
                 if ($fields[0] -eq '404') { $missing += 1 }
@@ -629,7 +636,7 @@ function Get-NeutrinoGitHubLink {
             if ($done -eq $asked.Count) { break }
             Start-Sleep -Milliseconds 100
         }
-        foreach ($ask in $asked) { Stop-NeutrinoCurl $ask.Process }
+        foreach ($ask in $asked) { Close-NeutrinoCurl $ask.Process }
     }
     return $null
 }
@@ -637,7 +644,7 @@ function Get-NeutrinoGitHubLink {
 function Get-NeutrinoLinkText {
     param([string]$Way)
     if ($Way -like 'api*') { return ([Uri]$script:NeutrinoGitHubApi).Host }
-    return ([Uri](Get-NeutrinoSiteFiles $script:GitHubSite)).Host
+    return ([Uri](Get-NeutrinoFilesAddress $script:GitHubSite)).Host
 }
 
 # ---- small files -----------------------------------------------------------
@@ -656,17 +663,17 @@ function Save-NeutrinoSmall {
                 (Get-NeutrinoFileResolve $address $link.Url) + @('-o', $Target, '-w', '%{http_code}', $link.Url))
             if ($result.Code -eq 0) { return '' }
         }
-        return Get-NeutrinoFailureReason $result.Code $result.Out 'stalled'
+        return Get-NeutrinoFailureReason -Code $result.Code -Status $result.Out -Late 'stalled'
     }
     $result = Invoke-NeutrinoCurl @('-fsL', '--connect-timeout', "$($script:NeutrinoConnectSeconds)", '--speed-limit', '1',
-        '--speed-time', "$($script:NeutrinoStallSeconds)", '-o', $Target, '-w', '%{http_code}', ((Get-NeutrinoSiteFiles $Index) + $Name))
+        '--speed-time', "$($script:NeutrinoStallSeconds)", '-o', $Target, '-w', '%{http_code}', ((Get-NeutrinoFilesAddress $Index) + $Name))
     if ($result.Code -eq 0) { return '' }
-    return Get-NeutrinoFailureReason $result.Code $result.Out 'stalled'
+    return Get-NeutrinoFailureReason -Code $result.Code -Status $result.Out -Late 'stalled'
 }
 
 # SHA256SUMS from the site whose answer named the tag, then from the others
 # in order. Returns the site's index.
-function Save-NeutrinoSums {
+function Save-NeutrinoSumsFile {
     param([string]$Way, [string]$Target)
     $order = @()
     if ($Way -like 'api*' -or $Way -eq 'page-hosts') { $order += $script:GitHubSite }
@@ -678,9 +685,9 @@ function Save-NeutrinoSums {
     for ($at = 0; $at -lt $order.Count; $at++) {
         $wait = $script:NeutrinoLinkTrySeconds * 2
         if ($at -eq $order.Count - 1) { $wait = $script:NeutrinoLinkWaitSeconds }
-        $failure = Save-NeutrinoSmall $order[$at] 'SHA256SUMS' $Target $wait
+        $failure = Save-NeutrinoSmall -Index $order[$at] -Name 'SHA256SUMS' -Target $Target -WaitSeconds $wait
         if (-not $failure) { return $order[$at] }
-        $reasons += "$(Get-NeutrinoHostOf (Get-NeutrinoSiteFiles $order[$at])) ($failure)"
+        $reasons += "$(Get-NeutrinoHostOf (Get-NeutrinoFilesAddress $order[$at])) ($failure)"
     }
     throw "No release site served SHA256SUMS: $($reasons -join ', ')."
 }
@@ -719,14 +726,14 @@ function Get-NeutrinoVerdict {
     if ($isLate) { return @{ State = 'late'; Speed = 0.0; Best = 0.0; Reason = '' } }
     $first = @($Samples)[0]
     if ($first.Status -ne '000') { return @{ State = 'failed'; Speed = 0.0; Best = 0.0; Reason = "http_$($first.Status)" } }
-    return @{ State = 'failed'; Speed = 0.0; Best = 0.0; Reason = (Get-NeutrinoFailureReason $first.Code '000' 'timeout') }
+    return @{ State = 'failed'; Speed = 0.0; Best = 0.0; Reason = (Get-NeutrinoFailureReason -Code $first.Code -Status '000' -Late 'timeout') }
 }
 
 # Test every site with the file for the test's seconds in all: two ranged
 # connections to a site, and for the GitHub site its signed address, then
 # one ranged connection to each file-server address. Returns one result per
 # site, in the sites' order.
-function Test-NeutrinoSites {
+function Test-NeutrinoEverySite {
     param([string]$Name)
     $sampleBytes = $script:NeutrinoSampleBytes
     $plain = @{}
@@ -736,9 +743,9 @@ function Test-NeutrinoSites {
         foreach ($connection in 0, 1) {
             $first = $connection * $sampleBytes
             $head = Join-Path $script:Work "test.$index.$connection.head"
-            $plain[$index] += @{ Head = $head; Process = (Start-NeutrinoCurl @('-s', '-L', '-o', $script:NeutrinoCurl.Nothing,
+            $plain[$index] += @{ Head = $head; Process = (Open-NeutrinoCurl @('-s', '-L', '-o', $script:NeutrinoCurl.Nothing,
                         '-D', $head, '-r', "$first-$($first + $sampleBytes - 1)", '--max-time', "$($script:NeutrinoTestSeconds)",
-                        '-w', '%{http_code} %{size_download} %{time_total}', ((Get-NeutrinoSiteFiles $index) + $Name))) }
+                        '-w', '%{http_code} %{size_download} %{time_total}', ((Get-NeutrinoFilesAddress $index) + $Name))) }
         }
     }
     $script:GitHubLink = $null
@@ -751,7 +758,7 @@ function Test-NeutrinoSites {
             foreach ($address in $script:FileAddresses) {
                 $number++
                 $head = Join-Path $script:Work "test.github.$number.head"
-                $githubSamples += @{ Address = $address; Head = $head; Process = (Start-NeutrinoCurl (@('-s', '-o', $script:NeutrinoCurl.Nothing,
+                $githubSamples += @{ Address = $address; Head = $head; Process = (Open-NeutrinoCurl (@('-s', '-o', $script:NeutrinoCurl.Nothing,
                             '-D', $head, '-r', "0-$($sampleBytes - 1)", '--max-time', $left) +
                         (Get-NeutrinoFileResolve $address $script:GitHubLink.Url) +
                         @('-w', '%{http_code} %{size_download} %{time_total}', $script:GitHubLink.Url))) }
@@ -806,7 +813,7 @@ function Show-NeutrinoTest {
                 $text = "no data yet  (link from $from)"
             }
         }
-        Write-Host ('      {0,-8} {1}' -f (Get-NeutrinoSiteName $result.Index), $text)
+        Write-NeutrinoLine ('      {0,-8} {1}' -f (Get-NeutrinoSiteName $result.Index), $text)
     }
 }
 
@@ -822,7 +829,7 @@ function Get-NeutrinoFileLength {
 # nothing when the file is whole, else why it stopped.
 function Receive-NeutrinoWhole {
     param([string]$Address, [string[]]$Extra, [string]$Target, [long]$Size)
-    $process = Start-NeutrinoCurl (@('-fsL', '-C', '-', '--connect-timeout', "$($script:NeutrinoConnectSeconds)", '--speed-limit', '1',
+    $process = Open-NeutrinoCurl (@('-fsL', '-C', '-', '--connect-timeout', "$($script:NeutrinoConnectSeconds)", '--speed-limit', '1',
             '--speed-time', "$($script:NeutrinoStallSeconds)") + $Extra + @('-o', $Target, '-w', '%{http_code}', $Address))
     $history = New-Object System.Collections.Generic.Queue[double]
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -834,17 +841,17 @@ function Receive-NeutrinoWhole {
         $received = Get-NeutrinoFileLength $Target
         $history.Enqueue($received)
         if ($history.Count -gt 4) { [void]$history.Dequeue() }
-        if ($history.Count -gt 1) { Show-NeutrinoBar $received $Size (($received - $history.Peek()) / ($history.Count - 1)) }
+        if ($history.Count -gt 1) { Show-NeutrinoBar -Done $received -Total $Size -Rate (($received - $history.Peek()) / ($history.Count - 1)) }
     }
     $status = Read-NeutrinoCurlOut $process
     if ($process.ExitCode -eq 0) { return '' }
-    return Get-NeutrinoFailureReason $process.ExitCode $status 'stalled'
+    return Get-NeutrinoFailureReason -Code $process.ExitCode -Status $status -Late 'stalled'
 }
 
 # Download over the connections given, the ranges spread over the addresses
 # given. Keeps the ranges already whole from an earlier site. Returns
 # nothing when the file is whole, else why it stopped.
-function Receive-NeutrinoRanges {
+function Receive-NeutrinoRanged {
     param([string]$Address, [string[]]$Addresses, [string]$Target, [long]$Size, [string]$Name, [int]$Connections)
     $parts = Join-Path $script:Work 'parts'
     if (-not (Test-Path -LiteralPath $parts)) { New-Item -ItemType Directory -Path $parts | Out-Null }
@@ -867,14 +874,14 @@ function Receive-NeutrinoRanges {
     $failure = ''
 
     $startRange = {
-        param($Range)
-        $ip = $Addresses[($Range.Index + $Range.Asked) % $Addresses.Count]
+        param($Range, $Spread)
+        $ip = $Spread[($Range.Index + $Range.Asked) % $Spread.Count]
         $Range.Asked++
         $Range.Looked = -1
         $arguments = @('-s', '-L', '-o', $Range.Next, '-D', $Range.Head, '-r', "$($Range.First + $Range.Have)-$($Range.Last)",
             '--connect-timeout', "$($script:NeutrinoConnectSeconds)", '--speed-limit', "$($script:NeutrinoSlowFloorBytes)",
             '--speed-time', "$($script:NeutrinoLookSeconds)") + (Get-NeutrinoFileResolve $ip $url) + @($url)
-        $Range.Process = Start-NeutrinoCurl $arguments
+        $Range.Process = Open-NeutrinoCurl $arguments
     }
 
     try {
@@ -916,7 +923,7 @@ function Receive-NeutrinoRanges {
                     $failure = 'stalled'
                     break
                 }
-                & $startRange $range
+                & $startRange $range $Addresses
             }
             while (-not $failure -and $active.Count -lt $Connections -and $queue.Count -gt 0) {
                 $index = $queue.Dequeue()
@@ -928,7 +935,7 @@ function Receive-NeutrinoRanges {
                     Head = (Join-Path $parts "$partName.head"); Process = $null }
                 [IO.File]::WriteAllBytes($range.Temp, [byte[]]@())
                 [void]$active.Add($range)
-                & $startRange $range
+                & $startRange $range $Addresses
             }
             $elapsed = $clock.Elapsed.TotalSeconds
             if ($elapsed - $lastDraw -ge 1) {
@@ -937,13 +944,13 @@ function Receive-NeutrinoRanges {
                 foreach ($range in $active) { $received += $range.Have + (Get-NeutrinoFileLength $range.Next) }
                 $history.Enqueue($received)
                 if ($history.Count -gt 4) { [void]$history.Dequeue() }
-                if ($history.Count -gt 1) { Show-NeutrinoBar $received $Size (($received - $history.Peek()) / ($history.Count - 1)) }
+                if ($history.Count -gt 1) { Show-NeutrinoBar -Done $received -Total $Size -Rate (($received - $history.Peek()) / ($history.Count - 1)) }
                 if ($elapsed - $lastLook -ge $script:NeutrinoLookSeconds) {
                     $floor = [math]::Max($script:NeutrinoSlowFloorBytes, $received / $elapsed / $Connections * $script:NeutrinoSlowPercent / 100)
                     foreach ($range in $active) {
                         $has = Get-NeutrinoFileLength $range.Next
                         if ($range.Looked -ge 0 -and $has -ge $range.Looked -and ($has - $range.Looked) / ($elapsed - $lastLook) -lt $floor) {
-                            Stop-NeutrinoCurl $range.Process
+                            Close-NeutrinoCurl $range.Process
                         }
                         $range.Looked = $has
                     }
@@ -953,7 +960,7 @@ function Receive-NeutrinoRanges {
             Start-Sleep -Milliseconds 100
         }
     } finally {
-        foreach ($range in $active) { Stop-NeutrinoCurl $range.Process }
+        foreach ($range in $active) { Close-NeutrinoCurl $range.Process }
     }
     if ($failure) { return $failure }
     $out = [IO.File]::Create($Target)
@@ -976,7 +983,7 @@ function Save-NeutrinoPackage {
     $parts = Join-Path $script:Work 'parts'
     $reasons = @()
     foreach ($result in $Results) {
-        if ($result.State -eq 'failed') { $reasons += "$(Get-NeutrinoHostOf (Get-NeutrinoSiteFiles $result.Index)) ($($result.Reason))" }
+        if ($result.State -eq 'failed') { $reasons += "$(Get-NeutrinoHostOf (Get-NeutrinoFilesAddress $result.Index)) ($($result.Reason))" }
     }
     $order = @($Results | Where-Object { $_.State -eq 'answered' } | Sort-Object -Property Speed -Descending) +
         @($Results | Where-Object { $_.State -eq 'late' })
@@ -985,14 +992,14 @@ function Save-NeutrinoPackage {
     foreach ($result in $order) {
         $script:Site = $result.Index
         $siteText = Get-NeutrinoSiteName $result.Index
-        $siteAddress = Get-NeutrinoHostOf (Get-NeutrinoSiteFiles $result.Index)
+        $siteAddress = Get-NeutrinoHostOf (Get-NeutrinoFilesAddress $result.Index)
         $connections = 1
         if ($result.Best -lt $script:NeutrinoParallelBelow) { $connections = $script:NeutrinoConnections }
         $addresses = @('dns')
         $bestAddress = 'dns'
         if ($result.Index -eq $script:GitHubSite) {
             if (-not $script:GitHubLink) {
-                Write-Host "      GitHub is asked again for up to $($script:NeutrinoLinkWaitSeconds) s"
+                Write-NeutrinoLine "      GitHub is asked again for up to $($script:NeutrinoLinkWaitSeconds) s"
                 $script:GitHubLink = Get-NeutrinoGitHubLink $Name $script:NeutrinoLinkWaitSeconds
                 if (-not $script:GitHubLink) {
                     $reasons += "$siteAddress ($($script:LinkReason))"
@@ -1005,7 +1012,7 @@ function Save-NeutrinoPackage {
             if ($named.Count -ge 2) { $addresses = $named }
             if (@($script:GitHubAnswered).Count -gt 0) { $bestAddress = @($script:GitHubAnswered)[0] }
         } else {
-            $address = (Get-NeutrinoSiteFiles $result.Index) + $Name
+            $address = (Get-NeutrinoFilesAddress $result.Index) + $Name
         }
         $size = [long]$result.Size
         if ($size -le 0) {
@@ -1016,17 +1023,17 @@ function Save-NeutrinoPackage {
                 (Get-NeutrinoFileResolve $bestAddress $address) + @('-w', '%{http_code}', $address))
             $size = Get-NeutrinoHeadSize $head
             if ($size -le 0) {
-                $reasons += "$siteAddress ($(Get-NeutrinoFailureReason $sized.Code $sized.Out 'timeout'))"
+                $reasons += "$siteAddress ($(Get-NeutrinoFailureReason -Code $sized.Code -Status $sized.Out -Late 'timeout'))"
                 continue
             }
         }
         $using = ''
         if ($connections -gt 1) { $using = ", $connections connections" }
         if ($isFirst) {
-            Write-Host "[$Step/$Steps] Downloading $Name ($(Format-NeutrinoNumber ($size / 1000000)) MB) from $siteText$using"
+            Write-NeutrinoLine "[$Step/$Steps] Downloading $Name ($(Format-NeutrinoNumber ($size / 1000000)) MB) from $siteText$using"
             $isFirst = $false
         } else {
-            Write-Host "      Going on from $siteText$using"
+            Write-NeutrinoLine "      Going on from $siteText$using"
         }
         $wanted = 'whole'
         if ($connections -gt 1) { $wanted = 'ranges' }
@@ -1037,19 +1044,19 @@ function Save-NeutrinoPackage {
         $script:Tenth = 0
         $clock = [Diagnostics.Stopwatch]::StartNew()
         if ($connections -gt 1) {
-            $failure = Receive-NeutrinoRanges -Address $address -Addresses $addresses -Target $target -Size $size -Name $Name -Connections $connections
+            $failure = Receive-NeutrinoRanged -Address $address -Addresses $addresses -Target $target -Size $size -Name $Name -Connections $connections
         } else {
             $failure = Receive-NeutrinoWhole -Address $address -Extra (Get-NeutrinoFileResolve $bestAddress $address) -Target $target -Size $size
         }
         if ($failure) {
             Clear-NeutrinoBar
-            Write-Host "      $siteText stopped: $failure"
+            Write-NeutrinoLine "      $siteText stopped: $failure"
             $reasons += "$siteAddress ($failure)"
             continue
         }
         if ($Sha256 -and (Get-NeutrinoSha256 $target) -ne $Sha256) {
             Clear-NeutrinoBar
-            Write-Host "      $siteText sent other bytes"
+            Write-NeutrinoLine "      $siteText sent other bytes"
             $reasons += "$siteAddress (digest_mismatch)"
             Remove-Item -Recurse -Force -LiteralPath $target, $parts -ErrorAction SilentlyContinue
             $mode = ''
@@ -1058,8 +1065,8 @@ function Save-NeutrinoPackage {
         $took = [math]::Max(1, [int]$clock.Elapsed.TotalSeconds)
         $tookText = "$took s"
         if ($took -ge 90) { $tookText = '{0} min {1} s' -f [int][math]::Floor($took / 60), ($took % 60) }
-        $final = Get-NeutrinoBarLine $size $size ($size / $took) $tookText
-        if ($script:IsConsole) { Write-Host ("`r" + $final + '      ') } else { Write-Host $final }
+        $final = Get-NeutrinoBarLine -Done $size -Total $size -Rate ($size / $took) -Tail $tookText
+        if ($script:IsConsole) { Write-NeutrinoLine ("`r" + $final + '      ') } else { Write-NeutrinoLine $final }
         return
     }
     throw "No release site served ${Name}: $($reasons -join ', ')."
@@ -1094,7 +1101,7 @@ function Invoke-NeutrinoElevated {
     if ($Uninstall) { $given = "$Component -Uninstall -Yes".Trim() }
     $command = "$settings& '$($copy.Replace("'", "''"))' $given"
     $shell = (Get-Process -Id $PID).Path
-    Write-Host 'Neutrino asks Windows for administrator rights once, and goes on in the window it opens.'
+    Write-NeutrinoLine 'Neutrino asks Windows for administrator rights once, and goes on in the window it opens.'
     try {
         Start-Process -FilePath $shell -Verb RunAs -ArgumentList @(
             '-NoProfile', '-NoExit', '-ExecutionPolicy', 'Bypass', '-Command', $command
@@ -1118,7 +1125,7 @@ function Import-NeutrinoPath {
 
 # The Neutrino programs Windows Installer holds, in the order they are
 # removed, each with its product code.
-function Get-NeutrinoInstalledProducts {
+function Get-NeutrinoInstalledProduct {
     $entries = @(Get-ItemProperty -Path $NeutrinoUninstallKeys -ErrorAction SilentlyContinue)
     $found = @()
     foreach ($product in $NeutrinoProducts) {
@@ -1137,13 +1144,13 @@ function Uninstall-Neutrino {
     if ($Component -and $Component -notin @('hub', 'agent', 'client')) {
         throw "Name hub, agent or client to remove, not $Component."
     }
-    $found = @(Get-NeutrinoInstalledProducts | Where-Object { -not $Component -or $_.Component -eq $Component })
+    $found = @(Get-NeutrinoInstalledProduct | Where-Object { -not $Component -or $_.Component -eq $Component })
     if ($found.Count -eq 0) {
         if ($Component) { throw "The Neutrino $Component is not installed here." }
         throw 'No Neutrino program is installed here.'
     }
-    Write-Host 'Neutrino programs on this machine:'
-    foreach ($product in $found) { Write-Host ('  {0,-16} {1}' -f $product.Name, $product.Text) }
+    Write-NeutrinoLine 'Neutrino programs on this machine:'
+    foreach ($product in $found) { Write-NeutrinoLine ('  {0,-16} {1}' -f $product.Name, $product.Text) }
     if (-not $Yes) {
         if ([Console]::IsInputRedirected) {
             throw 'There is no console to answer on; nothing was removed. Run the script again with -Yes.'
@@ -1158,15 +1165,15 @@ function Uninstall-Neutrino {
     $step = 0
     foreach ($product in $found) {
         $step++
-        Write-Host "[$step/$($found.Count)] Removing $($product.Name)"
+        Write-NeutrinoLine "[$step/$($found.Count)] Removing $($product.Name)"
         $arguments = @('/x', $product.Code, '/qn', '/norestart')
         if ($product.Component -eq 'client') { $arguments += $NeutrinoClientKeptProperty }
         $code = Invoke-NeutrinoMsiexec $arguments
         if ($code -notin $NeutrinoInstalledCodes) {
             throw "msiexec exited $code removing $($product.Name); the programs after it were left."
         }
-        Write-Host "Removed $($product.Name)"
-        if ($code -eq 3010) { Write-Host "Windows needs a restart to finish removing $($product.Name)." }
+        Write-NeutrinoLine "Removed $($product.Name)"
+        if ($code -eq 3010) { Write-NeutrinoLine "Windows needs a restart to finish removing $($product.Name)." }
     }
 }
 
@@ -1226,7 +1233,7 @@ function Install-Neutrino {
             $step = 0
             if ($script:GitHubSite -ge 0) {
                 $step++
-                Read-NeutrinoHosts
+                Read-NeutrinoHostsFile
                 if ($script:PageResolve -or $script:ApiResolve -or $script:HostsFileAddress) {
                     Write-NeutrinoResult "[$step/$steps] Reading GitHub's addresses" "$(([Uri]$script:NeutrinoHostsUrl).Host) ($(Format-NeutrinoNumber $script:HostsSeconds) s)"
                 } else {
@@ -1236,7 +1243,7 @@ function Install-Neutrino {
             $step++
             $way = ''
             if ($script:Tag) {
-                if ($script:GitHubSite -ge 0) { [void](Start-NeutrinoListing "tags/$($script:Tag)") }
+                if ($script:GitHubSite -ge 0) { [void](Open-NeutrinoListing "tags/$($script:Tag)") }
                 Write-NeutrinoResult "[$step/$steps] Finding the latest release" "$($script:Tag) (given)"
             } else {
                 $latest = Get-NeutrinoLatestTag
@@ -1245,7 +1252,7 @@ function Install-Neutrino {
                 Write-NeutrinoResult "[$step/$steps] Finding the latest release" "$($script:Tag) ($(Get-NeutrinoWayText $way), $(Format-NeutrinoNumber $latest.Seconds) s)"
             }
             $step++
-            $sumsSite = Save-NeutrinoSums -Way $way -Target (Join-Path $script:Work 'SHA256SUMS')
+            $sumsSite = Save-NeutrinoSumsFile -Way $way -Target (Join-Path $script:Work 'SHA256SUMS')
             Write-NeutrinoResult "[$step/$steps] Reading SHA256SUMS" (Get-NeutrinoSiteName $sumsSite)
             $source = $script:Work
         }
@@ -1258,19 +1265,19 @@ function Install-Neutrino {
         $package = Join-Path $source $asset.Name
         if (-not $env:NEUTRINO_ASSET_DIR) {
             $step++
-            Write-Host "[$step/$steps] Testing the download sites ($($script:NeutrinoTestSeconds) s)"
-            $results = Test-NeutrinoSites $asset.Name
+            Write-NeutrinoLine "[$step/$steps] Testing the download sites ($($script:NeutrinoTestSeconds) s)"
+            $results = Test-NeutrinoEverySite $asset.Name
             Show-NeutrinoTest $results
             $best = @($results | Where-Object { $_.State -eq 'answered' } | Sort-Object -Property Speed -Descending) +
                 @($results | Where-Object { $_.State -eq 'late' })
             if ($best.Count -eq 0) {
-                $reasons = @($results | ForEach-Object { "$(Get-NeutrinoHostOf (Get-NeutrinoSiteFiles $_.Index)) ($($_.Reason))" })
+                $reasons = @($results | ForEach-Object { "$(Get-NeutrinoHostOf (Get-NeutrinoFilesAddress $_.Index)) ($($_.Reason))" })
                 throw "No release site served $($asset.Name): $($reasons -join ', ')."
             }
             $using = ''
             if ($best[0].Best -lt $script:NeutrinoParallelBelow) { $using = ", $($script:NeutrinoConnections) connections" }
             if ($best[0].Best -gt 0) { $using = "$using (fastest connection $(Format-NeutrinoSpeed $best[0].Best))" }
-            Write-Host "      Using $(Get-NeutrinoSiteName $best[0].Index)$using"
+            Write-NeutrinoLine "      Using $(Get-NeutrinoSiteName $best[0].Index)$using"
             $step++
             Save-NeutrinoPackage -Name $asset.Name -Sha256 $asset.Sha256 -Results $results -Step $step -Steps $steps
         }
@@ -1287,30 +1294,30 @@ function Install-Neutrino {
         Write-NeutrinoResult "[$step/$steps] Checking the file's SHA256" 'ok'
 
         $step++
-        Write-Host "[$step/$steps] Installing $($asset.Name)"
+        Write-NeutrinoLine "[$step/$steps] Installing $($asset.Name)"
         $code = Invoke-NeutrinoMsiexec @('/i', "`"$package`"", '/qn', '/norestart')
         if ($code -notin $NeutrinoInstalledCodes) {
             throw "msiexec exited $code installing $($asset.Name)."
         }
-        Write-Host "Installed $($asset.Name)"
+        Write-NeutrinoLine "Installed $($asset.Name)"
         if ($code -eq 3010) {
-            Write-Host "Windows needs a restart to finish installing $($asset.Name)."
+            Write-NeutrinoLine "Windows needs a restart to finish installing $($asset.Name)."
         }
     } finally {
-        foreach ($process in $script:NeutrinoProcesses) { Stop-NeutrinoCurl $process }
+        foreach ($process in $script:NeutrinoProcesses) { Close-NeutrinoCurl $process }
         Remove-Item -Recurse -Force -LiteralPath $script:Work -ErrorAction SilentlyContinue
     }
     Import-NeutrinoPath
 
     if ($Component -eq 'agent') {
         if (-not (Test-NeutrinoAgentBound)) {
-            Write-Host "Next, in this window: nagent join '<enrollment link from the hub's Agents page>'"
+            Write-NeutrinoLine "Next, in this window: nagent join '<enrollment link from the hub's Agents page>'"
         }
         return
     }
     if ($Component -eq 'client') {
         if (-not (Test-NeutrinoClientBound)) {
-            Write-Host "Next, in a PowerShell of your own: nclient hub join '<client link from the hub's Clients page>'"
+            Write-NeutrinoLine "Next, in a PowerShell of your own: nclient hub join '<client link from the hub's Clients page>'"
         }
         return
     }
@@ -1322,9 +1329,9 @@ function Install-Neutrino {
             $address = $null
         }
         if ($address) {
-            Write-Host "The hub was upgraded; its panel is at: $address"
+            Write-NeutrinoLine "The hub was upgraded; its panel is at: $address"
         } else {
-            Write-Host "The hub was upgraded; in this window, & '$nhub' open opens its panel."
+            Write-NeutrinoLine "The hub was upgraded; in this window, & '$nhub' open opens its panel."
         }
         return
     }
@@ -1338,9 +1345,9 @@ function Install-Neutrino {
         $address = $null
     }
     if ($address) {
-        Write-Host "Next, set the hub up in a browser at: $address"
+        Write-NeutrinoLine "Next, set the hub up in a browser at: $address"
     } else {
-        Write-Host "Next, in this window: & '$nhub' open"
+        Write-NeutrinoLine "Next, in this window: & '$nhub' open"
     }
 }
 

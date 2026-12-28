@@ -59,7 +59,7 @@ function Test-NeutrinoInstallerBusy {
     $global:Busy -= 1
     return $true
 }
-function Get-NeutrinoInstalledProducts {
+function Get-NeutrinoInstalledProduct {
     $found = @()
     foreach ($product in $NeutrinoProducts) {
         if (($env:FAKE_PRODUCTS -split ',') -contains $product.Component) {
