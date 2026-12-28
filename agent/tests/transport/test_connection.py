@@ -80,6 +80,19 @@ class FakeWinapi:
         self.closed = True
 
 
+TRANSPORT_PID = 4242
+
+
+def pipe_of(api, served_by=TRANSPORT_PID):
+    """A pipe connection whose server the test names."""
+    return WindowsPipeConnection(
+        "\\\\.\\pipe\\x",
+        server_pid=TRANSPORT_PID,
+        api=api,
+        server_pid_of=lambda handle: served_by,
+    )
+
+
 def broken() -> OSError:
     error = OSError("broken")
     error.winerror = ERROR_BROKEN_PIPE
@@ -88,7 +101,7 @@ def broken() -> OSError:
 
 def test_a_pipe_reads_what_comes_and_ends_empty_when_it_breaks():
     api = FakeWinapi(reads=[b"line\n", broken()])
-    pipe = WindowsPipeConnection("\\\\.\\pipe\\x", api=api)
+    pipe = pipe_of(api)
 
     assert pipe.recv(1024) == b"line\n"
     assert pipe.recv(1024) == b""
@@ -96,7 +109,7 @@ def test_a_pipe_reads_what_comes_and_ends_empty_when_it_breaks():
 
 def test_a_pipe_writes_every_byte_across_short_writes():
     api = FakeWinapi(write_sizes=[3, 2])
-    pipe = WindowsPipeConnection("\\\\.\\pipe\\x", api=api)
+    pipe = pipe_of(api)
 
     pipe.sendall(b"hello")
 
@@ -106,14 +119,14 @@ def test_a_pipe_writes_every_byte_across_short_writes():
 def test_a_busy_pipe_is_waited_for():
     api = FakeWinapi(busy=2)
 
-    WindowsPipeConnection("\\\\.\\pipe\\x", api=api)
+    pipe_of(api)
 
     assert api.waited_for_pipe == 2
 
 
 def test_a_closed_pipe_writes_nothing_more():
     api = FakeWinapi()
-    pipe = WindowsPipeConnection("\\\\.\\pipe\\x", api=api)
+    pipe = pipe_of(api)
 
     pipe.close()
 
@@ -126,11 +139,11 @@ def test_a_pipe_name_opens_a_pipe_and_a_path_a_socket(monkeypatch, tmp_path):
     opened: list = []
     monkeypatch.setattr(
         "neutrino_agent.transport.connection.WindowsPipeConnection",
-        lambda name, timeout_s: opened.append(name) or "pipe",
+        lambda name, server_pid, timeout_s: opened.append((name, server_pid)) or "pipe",
     )
 
-    assert open_local("\\\\.\\pipe\\neutrino_agent_transport") == "pipe"
-    assert opened == ["\\\\.\\pipe\\neutrino_agent_transport"]
+    assert open_local("\\\\.\\pipe\\neutrino_agent_transport", server_pid=7) == "pipe"
+    assert opened == [("\\\\.\\pipe\\neutrino_agent_transport", 7)]
     with pytest.raises(OSError):
         open_local(str(tmp_path / "nothing.sock"))
 
@@ -142,3 +155,45 @@ def test_closing_a_socket_wakes_a_reader():
     connection.close()
 
     assert far.recv(1) == b""
+
+
+def test_a_pipe_served_by_another_process_is_closed_with_nothing_written():
+    """Any account may make a pipe of a free name and wait for the secret."""
+    api = FakeWinapi()
+
+    with pytest.raises(PermissionError):
+        pipe_of(api, served_by=999)
+
+    assert api.closed
+    assert api.written == []
+
+
+def test_a_pipe_with_no_transport_named_is_refused():
+    api = FakeWinapi()
+
+    with pytest.raises(PermissionError):
+        WindowsPipeConnection(
+            "\\\\.\\pipe\\x",
+            server_pid=0,
+            api=api,
+            server_pid_of=lambda handle: 0,
+        )
+
+    assert api.closed
+
+
+def test_a_pipe_whose_server_cannot_be_read_is_closed():
+    api = FakeWinapi()
+
+    def unreadable(handle):
+        raise OSError("no answer")
+
+    with pytest.raises(OSError):
+        WindowsPipeConnection(
+            "\\\\.\\pipe\\x",
+            server_pid=TRANSPORT_PID,
+            api=api,
+            server_pid_of=unreadable,
+        )
+
+    assert api.closed

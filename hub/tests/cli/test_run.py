@@ -339,9 +339,10 @@ def test_the_service_hands_the_transports_secret_to_the_local_channel(
     )
     run._supervise(argparse.Namespace())
 
-    controller.on_secret("transport", "ab" * 32)
+    controller.on_secret("transport", "ab" * 32, 4242)
 
     assert transport_ops.transport_secret() == "ab" * 32
+    assert transport_ops.transport_process_id() == 4242
 
 
 def test_a_firewall_anchor_that_does_not_load_leaves_the_service_running(

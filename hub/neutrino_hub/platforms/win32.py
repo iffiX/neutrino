@@ -1,8 +1,9 @@
 """The hub's one Win32 binding: the libraries, their prototypes, the names.
 
 Copied from the agent's and cut to what the hub calls: the service
-dispatcher, the job its children run in, the elevation check, starting
-``nhub`` elevated through the UAC prompt, iphlpapi's network tables, and
+dispatcher, the job its children run in, the process serving a pipe, the
+elevation check, starting ``nhub`` elevated through the UAC prompt,
+iphlpapi's network tables, and
 the machine's local accounts, their profiles, the console's account and one
 network logon, which setup reads and tests the default account with.
 Nothing binds a library at import time, so this module imports on Linux as
@@ -140,6 +141,26 @@ def returned_error(code: int) -> OSError:
     if maker is None:
         return OSError(code, f"error {code}")
     return maker(code)
+
+
+def pipe_server_pid(handle: int) -> int:
+    """The process serving a named pipe, by a client's handle.
+
+    Args:
+        handle: The client's open handle.
+
+    Returns:
+        The process id.
+
+    Raises:
+        OSError: When the library cannot be loaded or Windows does not say.
+    """
+    pid = DWORD(0)
+    if not libraries().kernel32.GetNamedPipeServerProcessId(
+        ctypes.c_void_p(handle), ctypes.byref(pid)
+    ):
+        raise last_error()
+    return int(pid.value)
 
 
 def utf16_at(data: bytes, base: int, address: int) -> str:
@@ -456,8 +477,12 @@ class Win32Libraries:
         self._describe_accounts()
 
     def _describe_kernel32(self) -> None:
-        """Prototype the job calls."""
+        """Prototype the job and pipe calls."""
         self.kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
+        self.kernel32.GetNamedPipeServerProcessId.argtypes = [
+            ctypes.c_void_p,
+            ctypes.POINTER(DWORD),
+        ]
         self.kernel32.CreateJobObjectW.restype = ctypes.c_void_p
         self.kernel32.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
         self.kernel32.SetInformationJobObject.argtypes = [

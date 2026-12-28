@@ -173,10 +173,14 @@ from neutrino_hub.web.web_share_access import (
 from neutrino_hub.modules.channel.hub_forwards import HubForwardTable
 from neutrino_hub.web.app_forwards import AppForwardTable
 from neutrino_hub.web.panel_tls import served_context
-from neutrino_hub.modules.channel.local_channel import LocalChannelClient
+from neutrino_hub.modules.channel.local_channel import (
+    LocalChannelClient,
+    open_local_connection,
+)
 from neutrino_hub.modules.transport.ops import (
     TransportApplier,
     control_socket_address,
+    transport_process_id,
     transport_secret,
 )
 from neutrino_hub.web.shell_bridge import device_name
@@ -272,6 +276,9 @@ class PanelRuntime:
         self.channel = LocalChannelClient(
             address=control_socket_address,
             secret_of=transport_secret,
+            connect=functools.partial(
+                open_local_connection, server_pid_of=transport_process_id
+            ),
             handler=ChannelControlHandler(self),
         )
         # The forwards of the hub's transport on its loopback, each to a
