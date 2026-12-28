@@ -82,7 +82,7 @@ post_install() {
     install -d -m 755 /var/lib/neutrino /var/log/neutrino
     install -d -m 755 /var/lib/neutrino/hub
     install -d -m 755 /var/lib/neutrino/hub/generated
-    install -d -m 755 /var/log/neutrino/hub
+    install -d -m 755 -o root -g root /var/log/neutrino/hub
 @FIRST_INSTALL@}
 
 post_upgrade() {
@@ -95,7 +95,7 @@ post_upgrade() {
     install -d -m 755 /var/lib/neutrino /var/log/neutrino
     install -d -m 755 /var/lib/neutrino/hub
     install -d -m 755 /var/lib/neutrino/hub/generated
-    install -d -m 755 /var/log/neutrino/hub
+    install -d -m 755 -o root -g root /var/log/neutrino/hub
     if ! hub_is_set_up; then
 @FIRST_INSTALL@        return 0
     fi

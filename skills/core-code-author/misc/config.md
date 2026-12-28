@@ -168,7 +168,8 @@ and your edit will be lost.
   stands: the vault's data key travels only wrapped under the master
   passphrase, and the hub's static key and the DTLS certificate's key only
   as `config/transport/static_key.sealed` and
-  `config/transport/dtls_key.pem.sealed`, sealed under that data key; the
+  `config/transport/dtls_key.pem.sealed`, sealed under that data key, and
+  each Wi-Fi passphrase only sealed in `config/router/connections.json`; the
   export is refused `vault_locked` while the vault is locked.
 - Restore uploads it on the Settings tab and always asks for the vault
   passphrase: everything is verified in memory — manifest, every digest, the
@@ -204,11 +205,13 @@ Each `*.example.json` is annotated field-by-field. The load-bearing ones:
   network's resolvers ([../design/hub_components/proxy.md](../design/hub_components/proxy.md),
   "Where names resolve").
 - **`connections.json`** — `connections[]`, one per wireless network the box
-  knows: `ssid`, `key_mgmt` (`WPA-PSK` | `SAE` | `NONE`), `psk` (the
-  passphrase or the 64-character key derived from it), `priority` (higher wins
-  between two in range), `is_hidden`, and `source`. An empty `psk` on a known
-  network means its key was held somewhere that could not be read; the panel
-  asks for it once.
+  knows: `ssid`, `key_mgmt` (`WPA-PSK` | `SAE` | `NONE`), `psk_sealed` (the
+  passphrase or the 64-character key derived from it, sealed under the vault's
+  data key and bound to the network's SSID), `priority` (higher wins between
+  two in range), `is_hidden`, and `source`. An empty `psk_sealed` on a known
+  network that is not open means its key was held somewhere that could not be
+  read; the panel asks for it once. A `psk` an earlier version kept in the
+  clear is read as it is, and the panel seals it at its next start.
 - **`network.json`** — `mode` first, one of `router`, `one_arm_router`,
   `side_gateway` or `server`: it says what the whole machine is, and whether
   the hub addresses its interfaces at all. Then one entry per interface with a

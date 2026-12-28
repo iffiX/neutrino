@@ -5,6 +5,7 @@ directory, writes the proxy screen's answers into ``config/xray/``, and asks
 the proxy screen with the defaults and the link reader below.
 """
 
+import os
 import shutil
 import tempfile
 import zipfile
@@ -39,8 +40,8 @@ from neutrino_hub.utils.subprocess_run import run
 def ensure_service_user() -> bool:
     """Make the proxy core's directory, and on Linux its account.
 
-    The log directory is the account's, and so is every xray log left in it:
-    anything root left behind there would be unopenable to the service.
+    The log directory is root's; xray logs to the journal. A log directory
+    an earlier version gave to the account is given back to root.
 
     Returns:
         True when the account or the directory was made.
@@ -68,9 +69,7 @@ def ensure_service_user() -> bool:
         )
         is_changed = True
     UTILS_LOG_DIR.mkdir(parents=True, exist_ok=True)
-    shutil.chown(UTILS_LOG_DIR, user=XRAY_SERVICE_USER)
-    for log_path in UTILS_LOG_DIR.glob("xray_*.log"):
-        shutil.chown(log_path, user=XRAY_SERVICE_USER)
+    os.chown(UTILS_LOG_DIR, 0, 0, follow_symlinks=False)
     return is_changed
 
 

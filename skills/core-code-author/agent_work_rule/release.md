@@ -134,7 +134,8 @@ is <version>.` that changes its four lines: `version` in
 `client/android/gradle.properties`; the iOS build reads the hub's. The tag
 goes on that commit or a later one. The release workflow's first job,
 `version`, stops every other job when the four lines differ, and on a tag
-when the tag is not `v` and that version.
+when the tag is not `v` and that version, or when `ci.yml` has no passing run
+on the tagged commit; it waits up to two hours for a run still going.
 
 The protocol number binds the tag one way. A change to `PROTOCOL` requires a
 new minor before 1.0 and a new major after it; a new minor or major can keep
@@ -231,7 +232,12 @@ carries upstream cloudflared (cloudflare/cloudflared, Apache-2.0) at
 `CLOUDFLARED_VERSION` the same way, pinned in `modules/cloudflare/constants.py`,
 its Linux and Windows assets the program itself; its licence is
 `licenses/cloudflared.txt`, its source archive is in the release's source
-archive, and the **About** card credits it.
+archive, and the **About** card credits it. Its Linux and macOS builds
+arrive with their debug symbols, and the staging strips them after the
+digest check: `strip` inside the Linux family's container of the package's
+own machine, `strip -x` on the Mac before the tree is signed again. The
+Windows executable keeps them, since stripping breaks Cloudflare's
+Authenticode signature on it.
 
 There is no 32-bit ARM package. The boards that would need one have no
 prebuilt wheels for the hub's dependencies, so the environment would have to

@@ -10,8 +10,11 @@ Type=simple
 # and the resolver.
 User=root
 # The client the package carries, under the hub's own prefix rather than the
-# vendor's /usr/bin. Logs go to the journal with the rest of the box's.
-ExecStart=/opt/neutrino/hub/bin/netbird service run --log-file console
+# vendor's /usr/bin. Logs go to the journal with the rest of the box's. The
+# daemon opens its socket to every account, so the socket sits in a folder of
+# root's alone.
+ExecStartPre=/usr/bin/install -d -m 0700 /run/neutrino/hub/netbird
+ExecStart=/opt/neutrino/hub/bin/netbird service run --daemon-addr unix:///run/neutrino/hub/netbird/netbird.sock --log-file console
 Restart=always
 RestartSec=5
 

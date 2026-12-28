@@ -177,7 +177,9 @@ overrides both, which is what makes a second instance testable. Details of the f
         generated/          rendered nftables, dnsmasq, hostapd, wpa_supplicant,
                             dhcpcd, smb.conf, xray and gateway configs, and
                             easytier_console.env, root-only, the EasyTier
-                            console address with its token
+                            console address with its token; each file that
+                            holds a secret is root-only, and
+                            xray_config.json is 0640 with group xray
         geodata/            geoip.dat and geosite.dat
         cliproxyapi/        the AI gateway's accounts and tokens, and what the
                             hub read from it: its usage, its catalog, and
@@ -546,7 +548,9 @@ start line names and the one `journal("netbird")` reads. The agent writes
                             0644, written at setup, at a change on the
                             Settings page and at each start of the panel
         wpa_supplicant/     one control socket per radio the hub drives
-        netbird.sock        the hub's NetBird daemon, macOS only
+        netbird/            0700, root's own: netbird.sock, the hub's
+                            NetBird daemon, which opens its own socket to
+                            every account
         tailscaled.sock     the hub's tailscaled, Linux and macOS
         transport/          the transport's run directory, 0700, its own:
                             transport.sock, the local channel

@@ -74,7 +74,10 @@ PLATFORM_SERVICE_STOP_PENDING = "stop_pending"
 PLATFORM_WINDOWS_SERVICE_STOP_WAIT_S = 25
 
 # Where the hub's own NetBird daemon answers, apart from the vendor's default
-# a client's NetBird on the same machine keeps.
+# a client's NetBird on the same machine keeps. NetBird opens its socket to
+# every account, so it sits in a folder of root's alone.
+PLATFORM_NETBIRD_SOCKET_DIR_NAME = "netbird"
+PLATFORM_NETBIRD_SOCKET_DIR_MODE = 0o700
 PLATFORM_NETBIRD_SOCKET_NAME = "netbird.sock"
 PLATFORM_NETBIRD_DAEMON_PORT_WINDOWS = 41732
 

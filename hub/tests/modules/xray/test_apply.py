@@ -7,10 +7,14 @@ something else holds passes both, and the panel used to report the apply a
 success with no proxy running at all.
 """
 
+import os
+import stat
+
 import pytest
 
 from neutrino_hub.modules.xray import apply as apply_module
 from neutrino_hub.modules.xray.apply import XrayConfigApplier
+from neutrino_hub.utils import json_file
 from neutrino_hub.utils.subprocess_run import CommandResult
 
 JOURNAL = "failed to listen on 0.0.0.0:1080: address already in use"
@@ -93,3 +97,56 @@ def test_elsewhere_a_child_that_runs_is_believed(
     fake_controller.active.add("xray")
 
     XrayConfigApplier().confirm_running()
+
+
+# --- the written configuration ------------------------------------------------
+
+
+class _Group:
+    gr_gid = os.getgid()
+
+
+def _writing(monkeypatch, tmp_path, *, is_on_linux: bool):
+    path = tmp_path / "xray_config.json"
+    monkeypatch.setattr(apply_module, "XRAY_CONFIG_PATH", path)
+    monkeypatch.setattr(apply_module, "is_linux", lambda: is_on_linux)
+    monkeypatch.setattr(XrayConfigApplier, "validate", lambda self, config: None)
+    looked_up = []
+
+    def group_named(name):
+        looked_up.append(name)
+        return _Group()
+
+    monkeypatch.setattr(json_file.grp, "getgrnam", group_named)
+    XrayConfigApplier().write({"outbounds": []})
+    return path, looked_up
+
+
+def test_on_linux_the_configuration_is_read_by_xrays_group_alone(monkeypatch, tmp_path):
+    path, looked_up = _writing(monkeypatch, tmp_path, is_on_linux=True)
+
+    assert stat.S_IMODE(path.stat().st_mode) == 0o640
+    assert looked_up == ["xray"]
+
+
+def test_elsewhere_the_configuration_is_roots_alone(monkeypatch, tmp_path):
+    path, looked_up = _writing(monkeypatch, tmp_path, is_on_linux=False)
+
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600
+    assert looked_up == []
+
+
+def test_the_copy_xray_tests_is_roots_alone(monkeypatch, tmp_path):
+    path = tmp_path / "xray_config.json"
+    monkeypatch.setattr(apply_module, "XRAY_CONFIG_PATH", path)
+    modes = []
+
+    def fake_run(command, **kwargs):
+        modes.append(stat.S_IMODE(os.stat(command[-1]).st_mode))
+        return CommandResult(command=command, exit_code=0, stdout="", stderr="")
+
+    monkeypatch.setattr(apply_module, "run", fake_run)
+    XrayConfigApplier().validate({"outbounds": []})
+    XrayConfigApplier().warnings({"outbounds": []})
+
+    assert modes == [0o600, 0o600]

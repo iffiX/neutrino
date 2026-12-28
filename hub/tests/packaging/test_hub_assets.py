@@ -8,6 +8,9 @@ of each archive for each system.
 
 import io
 import re
+import shutil
+import struct
+import subprocess
 import tarfile
 import zipfile
 
@@ -90,6 +93,21 @@ def go_programs(monkeypatch, tmp_path):
                 (target / f"{name}{suffix}").write_bytes(name.encode())
     monkeypatch.setattr(hub_assets, "HUB_ASSET_GO_DIR", directory)
     return directory
+
+
+STRIP_SYMBOLS = hub_assets.strip_symbols
+
+
+@pytest.fixture(autouse=True)
+def stripped(monkeypatch):
+    """The programs the staging strips, recorded instead of stripped."""
+    calls = []
+
+    def strip_symbols(path, os_name):
+        calls.append((path.name, os_name))
+
+    monkeypatch.setattr(hub_assets, "strip_symbols", strip_symbols)
+    return calls
 
 
 @pytest.fixture
@@ -490,3 +508,71 @@ def test_a_target_the_release_did_not_build_the_transport_for_stops_the_build(
         hub_assets.stage_programs(tmp_path, "linux", "arm64")
 
     assert "neutrino_transport is not there" in str(refused.value)
+
+
+# --- cloudflared's debug symbols ---
+
+
+@pytest.mark.parametrize(
+    "os_name, machine, staged",
+    [
+        ("linux", "amd64", [("cloudflared", "linux")]),
+        ("linux", "arm64", [("cloudflared", "linux")]),
+        ("darwin", "arm64", [("cloudflared", "darwin")]),
+        ("windows", "amd64", []),
+    ],
+)
+def test_cloudflared_alone_is_stripped_and_never_on_windows(
+    tmp_path, fetched, stripped, os_name, machine, staged
+):
+    """Every other program arrives stripped; Windows keeps Cloudflare's
+    Authenticode signature."""
+    hub_assets.stage_programs(tmp_path, os_name, machine)
+
+    assert stripped == staged
+
+
+def _elf_section_names(path) -> list:
+    """The section names of a 64-bit little-endian ELF file."""
+    data = path.read_bytes()
+    (section_offset,) = struct.unpack_from("<Q", data, 0x28)
+    entry_size, count, names_index = struct.unpack_from("<HHH", data, 0x3A)
+    names_header = section_offset + names_index * entry_size
+    (names_offset,) = struct.unpack_from("<Q", data, names_header + 0x18)
+    names = []
+    for index in range(count):
+        (name,) = struct.unpack_from("<I", data, section_offset + index * entry_size)
+        end = data.index(b"\0", names_offset + name)
+        names.append(data[names_offset + name : end].decode())
+    return names
+
+
+@pytest.mark.skipif(
+    shutil.which("cc") is None or shutil.which("strip") is None,
+    reason="no C compiler or strip here",
+)
+def test_the_staged_linux_cloudflared_has_no_debug_sections(tmp_path, monkeypatch):
+    """The staging strips the program after the download's hash is checked."""
+    source = tmp_path / "main.c"
+    source.write_text("int main(void) { return 0; }\n")
+    built = tmp_path / "cloudflared-built"
+    subprocess.run(["cc", "-g", "-o", str(built), str(source)], check=True)
+    assert any(name.startswith(".debug") for name in _elf_section_names(built))
+    checked = []
+
+    def fetch(url, digest, what):
+        checked.append(digest)
+        return built.read_bytes()
+
+    monkeypatch.setattr(hub_assets, "fetch", fetch)
+    monkeypatch.setattr(hub_assets, "strip_symbols", STRIP_SYMBOLS)
+    staged_dir = tmp_path / "bin"
+
+    (staged,) = hub_assets.stage_program(staged_dir, "cloudflared", "linux", "amd64")
+
+    assert checked == [hub_assets.pinned("cloudflared", "linux", "amd64")[1]]
+    assert not any(
+        name.startswith((".debug", ".zdebug")) for name in _elf_section_names(staged)
+    )
+    assert staged.stat().st_size < built.stat().st_size
+    assert staged.stat().st_mode & 0o777 == 0o755

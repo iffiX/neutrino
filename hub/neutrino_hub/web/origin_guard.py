@@ -1,10 +1,10 @@
-"""Refusing state-changing requests that carry a foreign Origin.
+"""Refusing state-changing requests and websockets that carry a foreign Origin.
 
 The session cookie is already ``SameSite=Lax``; this is the belt behind it: a
 POST, PUT, PATCH or DELETE whose ``Origin`` header names anything but the
-panel's own origin is refused before its route runs. A request without the
-header — same-origin fetches in older browsers, curl, the agents — passes,
-and reads are left alone.
+panel's own origin is refused before its route runs, and so is a websocket
+handshake. A request without the header — same-origin fetches in older
+browsers, curl, the agents — passes, and reads are left alone.
 """
 
 import json
@@ -12,12 +12,13 @@ from urllib.parse import urlsplit
 
 ORIGIN_GUARD_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 ORIGIN_REFUSED_CODE = "origin_refused"
+ORIGIN_REFUSED_CLOSE_CODE = 1008
 
-_DEFAULT_PORTS = {"http": 80, "https": 443}
+_DEFAULT_PORTS = {"http": 80, "https": 443, "ws": 80, "wss": 443}
 
 
 class OriginGuardMiddleware:
-    """Rejects writes whose Origin is present and not the panel's own."""
+    """Rejects writes and websockets whose Origin is present and not the panel's own."""
 
     def __init__(self, app):
         """
@@ -27,7 +28,7 @@ class OriginGuardMiddleware:
         self._app = app
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] != "http" or scope["method"] not in ORIGIN_GUARD_METHODS:
+        if not _is_guarded(scope):
             await self._app(scope, receive, send)
             return
         headers = {
@@ -39,6 +40,9 @@ class OriginGuardMiddleware:
             origin, headers.get("host", ""), scope.get("scheme", "http")
         ):
             await self._app(scope, receive, send)
+            return
+        if scope["type"] == "websocket":
+            await send({"type": "websocket.close", "code": ORIGIN_REFUSED_CLOSE_CODE})
             return
         body = json.dumps(
             {"detail": {"code": ORIGIN_REFUSED_CODE, "params": {}}}
@@ -54,6 +58,20 @@ class OriginGuardMiddleware:
             }
         )
         await send({"type": "http.response.body", "body": body})
+
+
+def _is_guarded(scope) -> bool:
+    """Whether a request is a write or a websocket handshake.
+
+    Args:
+        scope: The ASGI scope.
+
+    Returns:
+        True for a websocket, and for an HTTP request with a writing method.
+    """
+    if scope["type"] == "websocket":
+        return True
+    return scope["type"] == "http" and scope["method"] in ORIGIN_GUARD_METHODS
 
 
 def _is_own_origin(origin: str, host: str, scheme: str) -> bool:

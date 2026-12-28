@@ -25,7 +25,6 @@ from neutrino_hub.platforms.constants import (
     PLATFORM_DARWIN_SERVICE_PLIST,
     PLATFORM_DARWIN_SERVICE_TARGET,
     PLATFORM_DARWIN_STATE_PATTERN,
-    PLATFORM_NETBIRD_SOCKET_NAME,
     PLATFORM_OS_DARWIN,
     PLATFORM_SERVICE_STOPPED,
     PLATFORM_SERVICE_UNKNOWN,
@@ -253,16 +252,6 @@ class DarwinHubPlatform(HubPlatform):
             return pwd.getpwuid(uid).pw_name
         except KeyError:
             return ""
-
-    def netbird_daemon_address(self) -> str:
-        """The socket the hub's own NetBird daemon answers on.
-
-        Returns:
-            ``unix://`` and the socket under the runtime root.
-        """
-        from neutrino_hub.utils.constants import UTILS_RUNTIME_ROOT
-
-        return f"unix://{UTILS_RUNTIME_ROOT / PLATFORM_NETBIRD_SOCKET_NAME}"
 
 
 def console_uid() -> int:

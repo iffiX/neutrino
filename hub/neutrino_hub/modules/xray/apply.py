@@ -26,10 +26,13 @@ from neutrino_hub.modules.xray.constants import (
     XRAY_ASSET_DIR,
     XRAY_ASSET_ENV,
     XRAY_BINARY,
+    XRAY_CONFIG_MODE,
     XRAY_CONFIG_PATH,
+    XRAY_CONFIG_ROOT_ONLY_MODE,
     XRAY_RESTART_LOG_LINES,
     XRAY_RESTART_SETTLE_S,
     XRAY_SERVICE_NAME,
+    XRAY_SERVICE_USER,
     XRAY_SUPERVISED_NAME,
 )
 
@@ -92,7 +95,17 @@ class XrayConfigApplier:
                 The previous config file is left in place in that case.
         """
         self.validate(config)
-        write_generated(XRAY_CONFIG_PATH, _serialized(config))
+        if is_linux():
+            write_generated(
+                XRAY_CONFIG_PATH,
+                _serialized(config),
+                mode=XRAY_CONFIG_MODE,
+                group=XRAY_SERVICE_USER,
+            )
+        else:
+            write_generated(
+                XRAY_CONFIG_PATH, _serialized(config), mode=XRAY_CONFIG_ROOT_ONLY_MODE
+            )
 
     def validate(self, config: dict) -> None:
         """Check a configuration with ``xray run -test``.
@@ -120,7 +133,11 @@ class XrayConfigApplier:
             "loglevel": config.get("log", {}).get("loglevel", "warning")
         }
         candidate_path = XRAY_CONFIG_PATH.with_suffix(".candidate.json")
-        write_generated(candidate_path, json.dumps(candidate, indent=2) + "\n")
+        write_generated(
+            candidate_path,
+            json.dumps(candidate, indent=2) + "\n",
+            mode=XRAY_CONFIG_ROOT_ONLY_MODE,
+        )
         try:
             run(
                 [XRAY_BINARY, "run", "-test", "-config", str(candidate_path)],
@@ -159,7 +176,11 @@ class XrayConfigApplier:
         }
         candidate_path = XRAY_CONFIG_PATH.with_suffix(".warnings.json")
         try:
-            write_generated(candidate_path, json.dumps(candidate, indent=2) + "\n")
+            write_generated(
+                candidate_path,
+                json.dumps(candidate, indent=2) + "\n",
+                mode=XRAY_CONFIG_ROOT_ONLY_MODE,
+            )
             result = run(
                 [XRAY_BINARY, "run", "-test", "-config", str(candidate_path)],
                 environment={XRAY_ASSET_ENV: XRAY_ASSET_DIR},

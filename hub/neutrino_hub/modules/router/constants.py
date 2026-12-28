@@ -20,6 +20,8 @@ ROUTER_NFT_FAMILY = "inet"
 # The priority of the hub's input chain, a nat chain: the kernel's own for
 # source NAT, which nft names no keyword for on the input hook.
 ROUTER_NFT_INPUT_PRIORITY = 100
+# The DHCP client ports an uplink's lease answers on, IPv4's and IPv6's.
+ROUTER_UPLINK_DHCP_CLIENT_PORTS = (68, 546)
 # Every Podman bridge, as the chains name it: netavark's ``podmanN`` and
 # CNI's ``cni-podmanN``.
 ROUTER_PODMAN_BRIDGE_PATTERNS = ("podman*", "cni-podman*")
@@ -296,6 +298,8 @@ ROUTER_KEY_MGMTS = (ROUTER_KEY_MGMT_PSK, ROUTER_KEY_MGMT_SAE, ROUTER_KEY_MGMT_NO
 # which is what lets the panel say where a passphrase it never asked for came
 # from.
 ROUTER_SOURCE_PANEL = "panel"
+# What binds a network's sealed passphrase to that network, before its SSID.
+ROUTER_PSK_AAD_PREFIX = b"router:psk:"
 ROUTER_SOURCE_INHERITED = "inherited:{manager}"
 
 # A derived key is 64 hexadecimal characters. wpa_supplicant takes either that

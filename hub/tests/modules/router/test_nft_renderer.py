@@ -161,6 +161,7 @@ ROUTER_INPUT = [
     "type nat hook input priority 100; policy accept;",
     'iifname "lo" accept',
     *PODMAN_DNS,
+    'iifname { "enp2s0" } jump input_uplinks',
     "ip saddr { 192.168.100.0/24, 100.92.0.0/16 } accept",
     "ip6 saddr { fd00:100::/64 } accept",
     'iifname "enp1s0" ip6 saddr fe80::/64 accept',
@@ -222,8 +223,9 @@ def test_no_engine_edits_the_chain_that_drops_the_hub_ports():
         if "dport" in body and " drop" in body
     ]
 
-    assert dropping == ["input"]
+    assert dropping == ["input", "input_uplinks"]
     assert "input" not in chains_an_engine_edits(ruleset)
+    assert "input_uplinks" not in chains_an_engine_edits(ruleset)
     assert "forward" in chains_an_engine_edits(ruleset)
 
 
@@ -271,7 +273,7 @@ def test_an_exposed_uplink_segment_answers_the_senders_in_its_network_alone():
     assert "ip saddr { 203.0.113.0/24 } accept" in chain
     assert "ip6 saddr { 2001:db8:2::/64 } accept" in chain
     assert 'iifname "enp2s0" ip6 saddr fe80::/64 accept' in chain
-    assert not any("iifname {" in line for line in chain)
+    assert not any("iifname {" in line and "jump" not in line for line in chain)
 
 
 def test_each_family_has_its_own_switch():
@@ -341,7 +343,8 @@ def test_dns_is_a_hub_port_where_the_hub_answers_names(mode, is_dns):
 
 
 def test_nothing_drops_the_peer_ports_or_dhcp():
-    """They open with no switch: the chain's accept policy passes them."""
+    """They open with no switch: the input chain's accept policy passes them,
+    and an uplink's chain returns them to it."""
     ruleset = without_comments(
         render(
             wan_entry("enp2s0"),
@@ -351,7 +354,9 @@ def test_nothing_drops_the_peer_ports_or_dhcp():
     )
 
     for port in ("51820", "11010", "67", "68"):
-        assert not re.search(rf"\b{port}\b", ruleset)
+        for line in ruleset.splitlines():
+            if re.search(rf"\b{port}\b", line):
+                assert line.strip().endswith(" return"), line
 
 
 def test_the_overlay_answers_on_a_box_that_exposes_nothing():
@@ -446,7 +451,10 @@ def test_a_console_overlay_with_no_device_found_is_named_nowhere():
     assert "easytier" not in ruleset
     assert "tun0" not in ruleset
     assert "ip saddr { 192.168.100.0/24 } accept" in ruleset
-    assert "11010" not in ruleset
+    assert [line.strip() for line in ruleset.splitlines() if "11010" in line] == [
+        "tcp dport { 8080, 8444, 8443, 53, 11010 } return",
+        "udp dport { 53, 11010, 68, 546 } return",
+    ]
 
 
 def test_a_manual_overlay_keeps_the_device_its_engine_names():
@@ -878,7 +886,7 @@ def test_what_tproxy_diverted_is_accepted_from_a_closed_lan():
         routing={"is_proxy_enabled": True},
     )
 
-    prerouting, input_chain = ruleset.split("chain input")
+    prerouting, input_chain = ruleset.split("chain input {")
     assert "tproxy ip to" in prerouting
     assert f"meta mark {hex(ROUTER_FWMARK_TPROXY)} accept" in input_chain
 
@@ -1182,3 +1190,100 @@ def test_a_closed_tailscale_chip_masquerades_nothing_of_it():
     )
 
     assert "tailscale0" not in ruleset.split("chain postrouting", 1)[1]
+
+
+# --- What answers on an uplink in router ---
+
+
+def uplink_chain(ruleset: str) -> list:
+    """The uplinks' chain's lines, comments left out."""
+    chain = without_comments(ruleset).split("chain input_uplinks {", 1)[1]
+    chain = chain.split("\n    }", 1)[0]
+    return [line.strip() for line in chain.splitlines() if line.strip()]
+
+
+def test_a_router_drops_whatever_arrives_on_an_uplink_but_its_own_ports():
+    """SSH, a file share and every other service on the box answer no
+    sender on an uplink; the hub's ports, the overlay engines' peer ports
+    and the uplink's lease still do."""
+    ruleset = render(
+        wan_entry("enp2s0"),
+        lan_entry("enp1s0", address="192.168.100.1"),
+        overlays=[
+            {"provider": "netbird"},
+            {"provider": "easytier"},
+            {"provider": "tailscale"},
+        ],
+        app_forward_ports=(19000, 19099),
+    )
+
+    assert 'iifname { "enp2s0" } jump input_uplinks' in input_chain(ruleset)
+    assert uplink_chain(ruleset) == [
+        "tcp dport { 8080, 8444, 8443, 19000-19099, 53, 11010 } return",
+        "udp dport { 53, 51820, 11010, 41641, 68, 546 } return",
+        "ct state new drop",
+    ]
+
+
+def test_the_uplink_jump_comes_before_any_accept_of_a_sender():
+    """An exposed uplink's network opens the hub's ports, never the rest."""
+    chain = input_chain(
+        render(wan_entry("enp2s0", is_exposed=True), overlays=[], routing={})
+    )
+
+    jump = chain.index('iifname { "enp2s0" } jump input_uplinks')
+    assert jump < chain.index("ip saddr { 203.0.113.0/24 } accept")
+
+
+@pytest.mark.parametrize("mode", ["side_gateway", "server"])
+def test_only_a_router_drops_on_an_uplink(mode):
+    """A side gateway and a server own no uplink; the system firewall
+    answers for every port but the hub's."""
+    ruleset = render(
+        {"name": "enp1s0", "role": "disabled", "is_ipv4_exposed": True},
+        mode=mode,
+        overlays=[],
+    )
+
+    assert "input_uplinks" not in ruleset
+
+
+@pytest.mark.skipif(not _has_namespaces(), reason="no user network namespace here")
+def test_an_uplink_answers_the_hubs_ports_alone(tmp_path):
+    """The rendered table loaded in a namespace of the test's own, hub0 the
+    router's exposed uplink. A hub port answers the senders inside its
+    segments over IPv6 neighbor discovery too; port 2222, which is no hub
+    port, answers no sender on the uplink."""
+    ruleset = render(
+        wan_entry("hub0", is_exposed=True),
+        held={"hub0": ["10.9.0.1/24", "fd00:9::1/64"]},
+        overlays=[],
+    )
+    (tmp_path / "table.nft").write_text(ruleset)
+    (tmp_path / "run.sh").write_text(NAMESPACE_SCRIPT)
+    (tmp_path / "peer.py").write_text(NAMESPACE_PEER)
+
+    result = subprocess.run(
+        [
+            "unshare",
+            "-rn",
+            "bash",
+            str(tmp_path / "run.sh"),
+            "--",
+            str(tmp_path / "table.nft"),
+            sys.executable,
+            str(tmp_path / "peer.py"),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert result.stdout.splitlines() == [
+        "10.9.0.2 8080 open",
+        "10.9.0.2 2222 dropped",
+        "10.8.0.2 8080 dropped",
+        "10.8.0.2 2222 dropped",
+        "fd00:9::2 8080 open",
+        "fd00:9::2 2222 dropped",
+    ], result.stderr

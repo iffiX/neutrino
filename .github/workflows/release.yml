@@ -38,12 +38,39 @@ env:
 jobs:
   # The tag and every package name one version: `version` in the three
   # pyproject.toml and neutrinoVersion in the Android app's gradle.properties,
-  # which the iOS build reads off the hub's. Every job waits for it.
+  # which the iOS build reads off the hub's. On a tag, ci.yml has passed on
+  # the tagged commit. Every job waits for it.
   version:
     name: one version in the tag and every package
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7
+      # A run still going is waited for, at most two hours; a tag on a commit
+      # with no passing run of ci.yml builds nothing.
+      - name: Wait for ci.yml to pass on the tagged commit
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          runs_path="repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&per_page=100"  # scan: allow
+          for attempt in $(seq 1 120); do
+            runs=$(gh api "$runs_path" --jq '[.workflow_runs[] | {status, conclusion}]') || exit 1
+            [ -n "$runs" ] || exit 1
+            if echo "$runs" | jq -e 'any(.[]; .status == "completed" and .conclusion == "success")' >/dev/null; then
+              echo "ci.yml passed on $GITHUB_SHA"
+              exit 0
+            fi
+            if ! echo "$runs" | jq -e 'any(.[]; .status != "completed")' >/dev/null; then
+              echo "ci.yml has no passing run on $GITHUB_SHA"
+              exit 1
+            fi
+            sleep 60
+          done
+          echo "ci.yml did not finish on $GITHUB_SHA within two hours"
+          exit 1
       - name: Compare the tag with the four version lines
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' hub/pyproject.toml)
