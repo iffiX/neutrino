@@ -240,7 +240,7 @@ API 金鑰或者訂閱帳號在中樞上新增一次，每台電腦上的 AI 工
 <details>
 <summary><b>在中國大陸下載慢怎麼辦</b></summary>
 
-用[中國大陸版](https://cnb.cool/iffi-X/neutrino/-/releases)。每個應用程式有多個下載來源，中樞自動選最快的。
+一鍵安裝腳本會先測試 GitHub 和它的多個直連位址，再從最快的位址分段並行下載，在中國大陸直連也能裝。也可以用[中國大陸版](https://cnb.cool/iffi-X/neutrino/-/releases)，從中國大陸的鏡像下載。裝好以後，每個應用程式也有多個下載來源，中樞自動選最快的。
 
 </details>
 

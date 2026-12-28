@@ -221,7 +221,7 @@ API 密钥或者订阅账号在中枢上添加一次，每台电脑上的 AI 工
 <details>
 <summary><b>国内下载慢怎么办</b></summary>
 
-用[国内版](https://cnb.cool/iffi-X/neutrino/-/releases)。每个应用有多个下载源，中枢自动选最快的。
+一键安装脚本会先测试 GitHub 和它的多个直连地址，再从最快的地址分段并行下载，国内直连也能装。也可以用[国内版](https://cnb.cool/iffi-X/neutrino/-/releases)，从国内镜像下载。装好以后，每个应用也有多个下载源，中枢自动选最快的。
 
 </details>
 

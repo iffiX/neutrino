@@ -240,7 +240,7 @@ Bir API anahtarını ya da abonelik hesabını hub'a bir kez ekleyin; her bilgis
 <details>
 <summary><b>Çin anakarasında indirmeler yavaş</b></summary>
 
-[Çin anakarası sürümünü](https://cnb.cool/iffi-X/neutrino/-/releases) kullanın. Her uygulamanın birden çok indirme kaynağı vardır ve hub en hızlısını seçer.
+Tek komutluk kurulum betiği önce GitHub'ı ve onun doğrudan adreslerini dener, sonra en hızlı adresten parçalara bölerek paralel indirir; böylece Çin anakarasından doğrudan bağlantıyla da kurulur. İsterseniz Çin anakarasındaki bir yansıdan indiren [Çin anakarası sürümünü](https://cnb.cool/iffi-X/neutrino/-/releases) de kullanabilirsiniz. Kurulumdan sonra da her uygulamanın birden çok indirme kaynağı vardır ve hub en hızlısını seçer.
 
 </details>
 

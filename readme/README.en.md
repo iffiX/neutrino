@@ -240,7 +240,7 @@ Open a [GitHub issue](https://github.com/iffiX/neutrino/issues) to ask for it. A
 <details>
 <summary><b>Downloads are slow in mainland China</b></summary>
 
-Use the [China edition](https://cnb.cool/iffi-X/neutrino/-/releases). Each app has several download sources, and the hub picks the fastest.
+The one-command install script first tests GitHub and its direct addresses, then downloads from the fastest in parallel ranges, so a direct connection from mainland China works. You can also use the [China edition](https://cnb.cool/iffi-X/neutrino/-/releases), which downloads from a mirror in mainland China. Once installed, each app has several download sources too, and the hub picks the fastest.
 
 </details>
 

@@ -240,7 +240,7 @@ Wünschen Sie es sich in einem [GitHub-Issue](https://github.com/iffiX/neutrino/
 <details>
 <summary><b>In Festlandchina sind Downloads langsam</b></summary>
 
-Verwenden Sie die [Festlandchina-Version](https://cnb.cool/iffi-X/neutrino/-/releases). Jede App hat mehrere Downloadquellen, und der Hub wählt die schnellste.
+Das Installationsskript in einem Befehl testet zuerst GitHub und seine direkten Adressen und lädt dann von der schnellsten Adresse in parallelen Teilen, sodass auch eine direkte Verbindung aus Festlandchina funktioniert. Sie können auch die [Festlandchina-Version](https://cnb.cool/iffi-X/neutrino/-/releases) verwenden, die von einem Spiegel in Festlandchina lädt. Nach der Installation hat auch jede App mehrere Downloadquellen, und der Hub wählt die schnellste.
 
 </details>
 
