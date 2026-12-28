@@ -204,8 +204,8 @@ role and no exposure. The chains know a bridge by its name:
 
 | Rule | Reason |
 | --- | --- |
-| The forward chain accepts every packet that arrives on or leaves by a Podman bridge, `podman*` and `cni-podman*` (`modules/router/nft_renderer.py:221-228`). | Each Podman network is a bridge of its own: netavark names them `podman0`, `podman1` and on, and CNI `cni-podman0` and on. Where the chain's policy is drop, a container on a module's network otherwise reaches nothing beyond the box. |
-| The input chain accepts a packet that arrives on a Podman bridge for port 53, over UDP and TCP, ahead of its drops (`modules/router/nft_renderer.py:263-322`). | A container's resolver is its own network's, aardvark-dns or CNI's dnsname on the bridge's gateway. Port 53 is a hub port in `router` and `side_gateway`, and its drop for a sender outside every exposed segment takes the container's queries. |
+| The forward chain accepts every packet that arrives on or leaves by a Podman bridge, `podman*` and `cni-podman*` (`ROUTER_PODMAN_BRIDGE_PATTERNS`, `modules/router/nft_renderer.py`). | Each Podman network is a bridge of its own: netavark names them `podman0`, `podman1` and on, and CNI `cni-podman0` and on. Where the chain's policy is drop, a container on a module's network otherwise reaches nothing beyond the box. |
+| The input chain accepts a packet that arrives on a Podman bridge for port 53, over UDP and TCP, ahead of its drops (`modules/router/nft_renderer.py`). | A container's resolver is its own network's, aardvark-dns or CNI's dnsname on the bridge's gateway. Port 53 is a hub port in `router` and `side_gateway`, and its drop for a sender outside every exposed segment takes the container's queries. |
 
 An overlay's chip starts exposed: joining one is joining your own network,
 which is the whole reason somebody set it up. It answers the same single
@@ -390,8 +390,8 @@ state writes every rule at its first check.
 An overlay's peer port is open there while its engine runs, whatever its
 chip, as on Linux. A routing pass there looks up no `xray` account, sets no sysctl, adds no
 `ip rule` and loads no nftables table. It still writes
-`generated/router_overlay_devices.json`, and `OverlayRouteGuard` reports no
-conflict.
+`generated/router_overlay_devices.json`, and `OverlayRoutesKeeper` looks for
+no default route.
 
 The network facts come from psutil: `device_addresses()` from
 `net_if_addrs()` and `net_if_stats()`, traffic counters from
@@ -460,7 +460,7 @@ agent port. The hub offers NetBird, EasyTier, Tailscale, the SSH relay,
 Direct, DDNS, the own frp server, SakuraFrp, OpenFrp, ChmlFrp and Cloudflare Tunnel, the
 keys of `OVERLAY_ACCESS_KINDS`. The panel draws
 the ones the person added on one page, **Access** (外部访问 in Chinese), as
-one card each in the order added ([../ui_behavior.md](../ui/ui_behavior.md),
+one card each in the order added ([../ui/ui_behavior.md](../ui/ui_behavior.md),
 "The cards on the Access page"); the configuration, the routes and the
 protocol keep the word `overlay` ([ui_text.md](../ui/ui_text.md), "Names that
 are fixed"). Where each way reaches the port is
@@ -772,7 +772,7 @@ from the askpass program, which prints the password file, and never from a
 terminal: the password is on no command line and in no environment.
 `SSH_ASKPASS_REQUIRE` is OpenSSH 8.4's; an older client takes `SSH_ASKPASS`
 when it has no terminal and `DISPLAY` is set, which is why the line sets
-`DISPLAY` ([../min_support.md](../general/min_support.md)). The program is the system's OpenSSH client: `ssh` on
+`DISPLAY` ([../general/min_support.md](../general/min_support.md)). The program is the system's OpenSSH client: `ssh` on
 Linux and macOS, `%SystemRoot%\System32\OpenSSH\ssh.exe` on Windows. A process
 that exits is started again: by the unit's `RestartSec=10` on Linux, and on
 macOS and Windows by the supervisor's backoff, `SYSTEM_CHILD_RESTART_MIN_S` 1
@@ -875,7 +875,7 @@ in, with no vendor ("The own frp server" below).
 Every frp way in runs upstream frpc (fatedier/frp, Apache-2.0) at one pinned
 version, `FRP_VERSION` in `modules/frp/constants.py`, with its sha256 for
 each system and architecture. Every hub package of both editions holds it
-([../files.md](../general/files.md), "/opt/neutrino: what the packages put here"),
+([../general/files.md](../general/files.md), "/opt/neutrino: what the packages put here"),
 and the hub fetches no program later. Neither OpenFrp's own client nor
 ChmlFrp's is used. ChmlFrp's nodes run ChmlFrp's own build of frps 0.51.2;
 upstream frpc 0.71.1 logs in to upstream frps 0.51.2 with `user` and
@@ -1513,7 +1513,7 @@ second for the live chart, and adds each reading's difference to totals it
 keeps in memory for every interface but loopback, by hour, by day and by
 month. Every 5 minutes it writes the totals, the last counters it read and
 the machine's boot time to `traffic_history.json` under the state root
-([../files.md](../general/files.md)). `GET /api/hub/dashboard/history` serves the
+([../general/files.md](../general/files.md)). `GET /api/hub/dashboard/history` serves the
 totals of the interface the history card draws.
 
 | Rule | Reason |
@@ -1821,9 +1821,7 @@ which is the only reason inheriting is safe here.
 
 ## What was measured
 
-On pristine cloud images, 2026-09-01. The lab's `nm_takeover.sh` converted VMs
-to NetworkManager before the hub ran, which is why none of this was visible
-until a package was installed onto an untouched image.
+On pristine cloud images, 2026-09-01.
 
 | Image | Configures interfaces | Resolves | Writes config |
 | --- | --- | --- | --- |
@@ -1866,20 +1864,21 @@ is taken as `dnsmasq-base`, the same binary with no unit to start.
 ## The probe table
 
 What the machine is running now, so router mode knows what to stop and the
-other modes know to leave it alone. Probed one fact at a time and never keyed
-off the distribution: a Raspberry Pi trips `dhcpcd` on one release and nothing
-on the next, and that is the same code path.
+other modes know to leave it alone. Each manager is probed by its units,
+`systemctl is-active` on each, and never keyed off the distribution: a
+Raspberry Pi trips `dhcpcd` on one release and nothing on the next, and that
+is the same code path. The table is `STACK_MANAGERS` in
+`modules/router/stack.py`.
 
-| Code | Probed by |
+| Manager | Probed by, any one active |
 | --- | --- |
-| `networkd` | active, and `networkctl` reports a link `configured` |
-| `ifupdown` | `networking` active, or a stanza other than `lo` in `/etc/network/interfaces` |
-| `dhcpcd` | active |
-| `connman`, `netctl` | active |
-| `nm_restricted` | a device reports `unmanaged`, or a `*globally-managed-devices*` file exists |
-| `cloud_init_network` | cloud-init installed and its network config not already off |
-| `iwd` | active, since it and `wpa_supplicant` cannot share a radio |
-| `desktop_session` | a graphical session is logged in |
+| `NetworkManager` | `NetworkManager.service` |
+| `systemd-networkd` | `systemd-networkd.service` or `systemd-networkd.socket`, which starts the service again |
+| `ifupdown` | `networking.service` |
+| `dhcpcd` | `dhcpcd.service` |
+| `connman`, `netctl` | `connman.service`, `netctl.service` |
+| `iwd` | `iwd.service`, since it and `wpa_supplicant` cannot share a radio |
+| `systemd-resolved` | `systemd-resolved.service`, which holds port 53, the one port the hub's dnsmasq has to have |
 
 Adding a distribution means adding the rows it trips, if any. A release that
 moves its default manager shows up as a row being wrong, not as a branch to

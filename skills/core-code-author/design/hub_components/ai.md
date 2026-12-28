@@ -114,7 +114,7 @@ The renderer writes the tiers:
 
 The Providers panel's list is this order, and its hint says so: accounts
 first, then the providers top to bottom while the accounts are limited
-([../ui_text.md](../ui/ui_text.md), "The AI page's words").
+([../ui/ui_text.md](../ui/ui_text.md), "The AI page's words").
 
 ### The lab proof
 
@@ -339,7 +339,7 @@ is signed in and no other provider is turned on empties the list once.
 
 The **Providers** panel of the AI page draws each generated provider as a
 read-only row, read with `GET /api/hub/ai/ollama`
-([../ui_behavior.md](../ui/ui_behavior.md), "The Ollama rows of the Providers
+([../ui/ui_behavior.md](../ui/ui_behavior.md), "The Ollama rows of the Providers
 panel"). Its models are pulled and removed on the machine's Models panel,
 which the row links to. No frame, stream kind or agent command is added for
 this, and the agent changes nothing: its report and the forward of
@@ -349,7 +349,7 @@ ollama.md carry it.
 
 The default model is the model every tool and app of the hub uses where
 nobody chose one. A person picks it in the **Default model** picker of the
-Access panel ([../ui_behavior.md](../ui/ui_behavior.md), "The Access panel of
+Access panel ([../ui/ui_behavior.md](../ui/ui_behavior.md), "The Access panel of
 the AI page"), and the hub keeps the pick as `default_model` in
 `config/cliproxyapi/cliproxyapi.json`, empty until a person picks one. Its
 readers are the unchosen models of the AI tools, on a managed machine and on
@@ -383,7 +383,7 @@ stored providers.
 ### A cloud name's length
 
 A cloud name's length is the one a person set on the **Models** panel of
-the AI page ([../ui_behavior.md](../ui/ui_behavior.md), "The Models panel of
+the AI page ([../ui/ui_behavior.md](../ui/ui_behavior.md), "The Models panel of
 the AI page"), and otherwise its default. The default comes
 from the name's sources: each signed-in account and each stored provider
 turned on with a key that serves the name.
@@ -543,7 +543,7 @@ the new one.
 | --- | --- |
 | Activity | Status dots, today's counters with today's actual and equivalent cost, the probe line (`/v1/models` as served), journal, and the usage tables of upstreams, keys and models over the range its chips pick, each with its actual and equivalent cost ("Cost") |
 | Providers | API-key provider records, their aliases, their serving order, enable/disable — staged behind the panel's apply, with the gateway-behind signal; and a read-only row for each provider generated from a machine's Ollama ("Every machine's Ollama") |
-| Accounts | Subscription sign-in (redirect flows finish by pasting the dead callback page's address; device flows show a pairing code; a timeout keeps the dialog open, [../ui_behavior.md](../ui/ui_behavior.md), "Account sign-in on the AI page"), status, each window's quota and the time an account is limited until ("Quota on an account row"), **Refresh**, **Pause** and **Resume**, revocation; each immediate, never staged |
+| Accounts | Subscription sign-in (redirect flows finish by pasting the dead callback page's address; device flows show a pairing code; a timeout keeps the dialog open, [../ui/ui_behavior.md](../ui/ui_behavior.md), "Account sign-in on the AI page"), status, each window's quota and the time an account is limited until ("Quota on an account row"), **Refresh**, **Pause** and **Resume**, revocation; each immediate, never staged |
 | Models | The length every served name gives the AI tools ("Each model's context length") and the price each cloud name costs ("A price a person sets"): a cloud name's set length and its set input and output price, written by the **Save** of the dialog its row's **Configure** opens; an Ollama name's computed length, read-only, with each machine's setting and the model's trained length, and no price; each name's requests, tokens, actual cost and equivalent cost over the Activity panel's range; and each name's **Details**, its use over that range and each source's use and price, read-only |
 | Access | Keys for a tool on the hub's machine or one using an SSH tunnel to it, plus the endpoint line, which names the gateway on the hub's loopback, and the default model, staged behind the panel's apply while a key's generate and revoke write at once; a managed device is keyed when the first row of an AI tool turns on among its accounts, on the machine page, and its key reaches it over the agent channel. The hub holds a key of its own beside them, minted on the first apply and shown nowhere: it is what the hub probes `/v1/models` with, and it keeps the gateway's key list from ever being empty, since CLIProxyAPI with no key configured asks nobody for one |
 | Gateway port | `listen_port`, staged behind its own apply |
@@ -798,7 +798,7 @@ A record's price is found from its upstream:
 
 The **Models** panel shows each cloud name's input and output price beside
 its length, and a person can set both, in USD or in CNY
-([../ui_behavior.md](../ui/ui_behavior.md), "The Models panel of the AI page").
+([../ui/ui_behavior.md](../ui/ui_behavior.md), "The Models panel of the AI page").
 
 | Rule | Reason |
 | --- | --- |

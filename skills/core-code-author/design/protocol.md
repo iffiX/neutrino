@@ -233,7 +233,7 @@ segment of a write, which is a verb.
 | Every segment is a singular `under_score` noun, with an adjective in front where one is needed: `wifi_network`, `ssh_key`, `seat_password`. The panel shows plurals; a path has none. | One spelling per thing across paths, models and config keys. |
 | An identifier names the member in the body or the query, never in the path: `?device_id=...` on a GET, `{device_id}` in a POST body. A path has no `{id}` in it. | A path is a fixed string a reader can grep, and an id is data. |
 | A read is a GET on a path of nouns and returns a view. A write is a POST whose last segment is one verb, with every argument in the body, and it returns what the matching read returns. The methods are GET and POST. | The page replaces its state with the response and merges nothing, so it cannot hold a version of the box that the box does not. |
-| A verb comes from the verb table, an opposite is added with its pair, and paths of paired verbs have the same depth: `channel/join` and `channel/leave`, `module/install` and `module/uninstall`, `module/start` and `module/stop`. A new verb enters the table before it enters a path. | The table is closed, so the route test checks every path against it. |
+| A verb comes from the verb table, an opposite is added with its pair, and paths of paired verbs have the same depth: `netbird/join` and `netbird/leave`, `module/install` and `module/uninstall`, `module/start` and `module/stop`. A new verb enters the table before it enters a path. | The table is closed, so the route test checks every path against it. |
 | A word with a fixed meaning inside a domain (`login`, `import`, `backup`) can be a noun in the middle of a path: `openfrp/login/start`. | The domain's own word is the one a reader searches for. |
 | `/api/hub/setup`, `/api/hub/auth`, `/api/hub/display`, `GET /api/hub/setting/https/authority` and `GET /api/hub/setting/https/probe` take no session dependency. `GET /api/hub/display` returns `{language, theme, update}` in one response; the language and the theme change through `POST /api/hub/setting/set`, and `update` is the hub's own update while it runs and for 30 minutes after it ends. | The login page reads them before there is a session, a page follows the hub's update across the restart that ends its session, a browser installs the authority before it trusts the panel, and a page on HTTP probes the HTTPS port before it offers HTTPS. |
 | The router file is named after its page; the library package under `modules/` keeps its own name, so `modules/router` serves `/api/hub/network` and `modules/xray` serves `/api/hub/proxy`. | A page is what a person sees; a package is what the code does. |
@@ -363,8 +363,8 @@ The HTTP status names the class of the refusal:
 
 Every surface words a code itself: the hub's catalogs are
 `hub/frontend/src/locales/<language>/codes.json` under `code.<code>`, the
-client's are `client/desktop/frontend/locales/<language>.json`, and each
-command line has its `cli/wording.py`. A code with no sentence fails the
+client's are `client/desktop/frontend/locales/<language>.json`, and the
+agent's and the client's command lines each have their `cli/wording.py`. A code with no sentence fails the
 completeness test of its surface. `hub/tests/web/test_code_wording.py` walks
 every raise site in the hub, and the agent's and the client's wording tests
 walk theirs. A new code and its wording are one change.
@@ -1013,20 +1013,7 @@ method draws its tab's state, its log and its buttons from `GET
 /api/agent/module`; Ayakaleaf's model field reads and writes its own pair
 of routes.
 
-The panel's routes of 0.5 that served the pages this version removed are
-gone: the Files page's `file/download`, `file/directory/download`,
-`file/upload`, `file/directory/create`, `file/rename` and `file/remove`; the
-Terminals page's `GET /api/agent/terminal/session`,
-`POST /api/agent/terminal/session/stop` and the machine shell on
-`/ws/agent/terminal`; the Modules page's **Global configuration**,
-`ai_tool`, `ai_tool/enable`, `ai_tool/disable` and `ai_tool/set`, now each
-account's switch; the file share's `samba/import`, `samba/share/set`,
-`samba/user/set` and `samba/user/password/set`, now its enabled accounts,
-and `GET /api/agent/module/samba` answering the enabled accounts in place of
-the shares and the users; `terminal/set {account, shell_path}`; the instance lists
-of `vscode/set`, `code_server/set`, `cloudcli/set` and `codeg/set`; and
-`hermes_webui/set`, its port now the agent's. A person ends a client's kept
-session from a client.
+A person ends a client's kept session from a client.
 
 ### The live sockets
 
@@ -1046,7 +1033,7 @@ None of them is keyed by the peer's address.
 
 | Directory | Files |
 | --- | --- |
-| `web/routers/hub/` | `setup.py`, `auth.py`, `display.py`, `dashboard.py`, `network.py`, `overlay.py` with `overlay_direct.py`, `overlay_netbird.py`, `overlay_easytier.py`, `overlay_relay.py`, `overlay_frps.py`, `overlay_sakurafrp.py`, `overlay_openfrp.py` and `overlay_chmlfrp.py`, `proxy.py` with `proxy_node.py`, `ai.py` with `ai_gateway.py`, `device.py`, `client.py`, `service.py`, `credential.py`, `setting.py` |
+| `web/routers/hub/` | `setup.py`, `auth.py`, `display.py`, `dashboard.py`, `network.py`, `overlay.py` with `overlay_direct.py`, `overlay_netbird.py`, `overlay_easytier.py`, `overlay_tailscale.py`, `overlay_ddns.py`, `overlay_relay.py`, `overlay_frps.py`, `overlay_sakurafrp.py`, `overlay_openfrp.py`, `overlay_chmlfrp.py` and `overlay_cloudflare.py`, `proxy.py` with `proxy_node.py`, `ai.py` with `ai_gateway.py`, `device.py`, `client.py` with `web_share.py`, `service.py`, `credential.py`, `setting.py` |
 | `web/routers/agent/` | `file.py`, `module.py` with `module_account.py`, `module_instances.py` (Terminal, the file share, the SSH server, VS Code, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, SiYuan and the command line programs) with `module_vscode_terms.py`, `module_samba.py` (its status), `module_remote_desktop.py`, `module_gitea.py`, `module_ollama.py`, `module_comfyui.py`, `module_podman.py`, `module_hermes_webui.py`, `module_ayakaleaf.py` and `module_astrbot.py` |
 | `web/` | `ws.py`, both socket groups |
 
