@@ -16,6 +16,8 @@ type ControlStream struct {
 
 	// pending holds the bytes of a line not yet complete.
 	pending []byte
+	// scanned is how many bytes at the start of pending hold no newline.
+	scanned int
 	// isClosed is set by the first close record read.
 	isClosed bool
 
@@ -33,14 +35,17 @@ func NewControlStream(stream io.ReadWriteCloser) *ControlStream {
 // ControlFrameBytesMax is ErrFrameTooLarge.
 func (c *ControlStream) ReadFrame() ([]byte, error) {
 	for {
-		if i := bytes.IndexByte(c.pending, '\n'); i >= 0 {
-			frame := append([]byte(nil), c.pending[:i]...)
-			c.pending = c.pending[i+1:]
+		if i := bytes.IndexByte(c.pending[c.scanned:], '\n'); i >= 0 {
+			end := c.scanned + i
+			frame := append([]byte(nil), c.pending[:end]...)
+			c.pending = c.pending[end+1:]
+			c.scanned = 0
 			if len(frame) > 0 {
 				return frame, nil
 			}
 			continue
 		}
+		c.scanned = len(c.pending)
 		if c.isClosed {
 			return nil, io.EOF
 		}

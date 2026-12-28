@@ -89,7 +89,7 @@ type Hub struct {
 
 	// mu guards sessions, byBinding, readyWaiters, unadmitted, nextSession,
 	// nextStream, listeners, keepAliveLogged, memoryRefused, memoryLogged,
-	// unavailableRefused, unavailableLogged and isUnavailableRun.
+	// unavailableRefused, unavailableLogged, isUnavailableRun and held.
 	mu        sync.Mutex
 	sessions  map[string]*RelaySession
 	byBinding map[string]*RelaySession
@@ -113,7 +113,9 @@ type Hub struct {
 	unavailableRefused int
 	unavailableLogged  time.Time
 	isUnavailableRun   bool
-	config             HubConfig
+	// held counts the streams held for their sessions' admission.
+	held   int
+	config HubConfig
 
 	// bench lets one bench stream run on the hub at a time.
 	bench benchGate
@@ -591,6 +593,25 @@ func (h *Hub) register(rs *RelaySession) bool {
 	}
 	h.sessions[rs.ID] = rs
 	return true
+}
+
+// takeHeld counts one stream held for its session's admission. It returns
+// false when SessionStreamsHeldMax are held.
+func (h *Hub) takeHeld() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.held >= session.SessionStreamsHeldMax {
+		return false
+	}
+	h.held++
+	return true
+}
+
+// releaseHeld counts count held streams served or reset.
+func (h *Hub) releaseHeld(count int) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.held -= count
 }
 
 // unregister forgets an ended session and closes the streams other sessions

@@ -36,14 +36,17 @@ func newUsageCounter() *usageCounter {
 	return &usageCounter{counts: make(map[usageKey]*usageCount)}
 }
 
-// usageKeyOf reads the key of a stream from its open record.
+// usageKeyOf reads the key of a stream from its open record; an open that
+// is not a JSON object of these fields counts under the path alone.
 func usageKeyOf(path string, open json.RawMessage) usageKey {
 	var fields struct {
 		Kind    string `json:"kind"`
 		ID      string `json:"id"`
 		IsPanel bool   `json:"is_panel"`
 	}
-	_ = json.Unmarshal(open, &fields)
+	if err := json.Unmarshal(open, &fields); err != nil {
+		return usageKey{Path: path}
+	}
 	return usageKey{Path: path, Kind: fields.Kind, ID: fields.ID, IsPanel: fields.IsPanel}
 }
 

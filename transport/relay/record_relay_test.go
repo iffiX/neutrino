@@ -61,7 +61,7 @@ func TestRelayRecordsEndsOnClose(t *testing.T) {
 	}()
 	go func() {
 		_, _ = aNear.Write(session.EncodeRecord(session.RecordData, []byte("one")))
-		_, _ = aNear.Write(session.CloseRecord("", map[string]any{"exit_code": 0}))
+		_, _ = aNear.Write(must(session.CloseRecord("", map[string]any{"exit_code": 0})))
 	}()
 	reader := NewRecordStream(bFar)
 	first, err := session.ReadRecord(reader.Reader)

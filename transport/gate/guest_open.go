@@ -17,13 +17,14 @@ type GuestOpen struct {
 }
 
 // GuestOpenRecord is a guest's first message: one open record carrying the
-// guest open.
-func GuestOpenRecord(open GuestOpen) []byte {
+// guest open. It returns the encoder's error, which a guest open's fields
+// never meet.
+func GuestOpenRecord(open GuestOpen) ([]byte, error) {
 	payload, err := json.Marshal(open)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("guest open: %w", err)
 	}
-	return session.EncodeRecord(session.RecordOpen, payload)
+	return session.EncodeRecord(session.RecordOpen, payload), nil
 }
 
 // ParseGuestOpen reads a guest's first message as an open record and
@@ -46,18 +47,19 @@ func ParseGuestOpen(message []byte) (GuestOpen, error) {
 
 // GuestAcceptRecord is the hub's answer that admits a guest: an accept
 // record whose payload names the share's id, which the guest's hello then
-// carries.
-func GuestAcceptRecord(id string) []byte {
+// carries. It returns the encoder's error, which a string id never meets.
+func GuestAcceptRecord(id string) ([]byte, error) {
 	payload, err := json.Marshal(map[string]string{"id": id})
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("guest accept: %w", err)
 	}
-	return session.EncodeRecord(session.RecordAccept, payload)
+	return session.EncodeRecord(session.RecordAccept, payload), nil
 }
 
 // GuestRefuseRecord is the hub's answer that refuses a guest: a close
-// record with the refusal.
-func GuestRefuseRecord(refusal *session.Refusal) []byte {
+// record with the refusal. It returns the encoder's error for params JSON
+// cannot hold.
+func GuestRefuseRecord(refusal *session.Refusal) ([]byte, error) {
 	return session.CloseRecord(refusal.Code, refusal.Params)
 }
 

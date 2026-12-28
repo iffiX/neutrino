@@ -66,7 +66,7 @@ func untrustedAddress(t *testing.T, hubPublic []byte) string {
 		}
 		message2 := make([]byte, 96)
 		_, _ = rand.Read(message2)
-		_, _ = conn.Write(knock.EncodeHeader(hubPublic, knock.KnockTypeAnswer))
+		_, _ = conn.Write(must(knock.EncodeHeader(hubPublic, knock.KnockTypeAnswer)))
 		_ = session.WriteLengthPrefixed(conn, message2)
 	})
 }

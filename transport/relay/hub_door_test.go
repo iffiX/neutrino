@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
 	"io"
@@ -108,7 +109,7 @@ func refusalOf(t *testing.T, address string, data []byte) (int, time.Duration, e
 func TestRefusedConnectionsAreHeldThenReset(t *testing.T) {
 	hub := newTestHub(t)
 	hostPort, _ := session.ParseAddress(hub.listen(t))
-	magic := knock.Magic(hub.key.Public)
+	magic := must(knock.Magic(hub.key.Public))
 	stunFrame, _ := stunProbe(t, guestUfrag)
 	cases := []struct {
 		name  string
@@ -173,7 +174,7 @@ func TestDoorReadsToTheDrawnLength(t *testing.T) {
 		t.Fatal(err)
 	}
 	key, _ := handshake.GenerateKey()
-	magic := knock.Magic(key.Public)
+	magic := must(knock.Magic(key.Public))
 	longKnock := wrongMacKnock(t, key.Public, 120)
 	shortKnock := wrongMacKnock(t, key.Public, 20)
 	probe, usernameEnd := stunProbe(t, "nobody0123456789abcdef01")
@@ -266,7 +267,7 @@ func TestAnswerIsPadded(t *testing.T) {
 	for i := 0; i < 40; i++ {
 		peer, _ := handshake.GenerateKey()
 		payload.Time = time.Now().UnixNano()
-		initiator, err := handshake.NewInitiator(peer, hub.key.Public, handshake.ZeroPsk, payload.Marshal())
+		initiator, err := handshake.NewInitiator(peer, hub.key.Public, handshake.ZeroPsk, must(payload.Marshal()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -297,5 +298,84 @@ func TestAnswerIsPadded(t *testing.T) {
 	}
 	if len(sizes) < 5 {
 		t.Fatalf("%d sizes of message 2 in 40 answers", len(sizes))
+	}
+}
+
+// openEmptyStreams opens up to count streams on c with no record on them,
+// each open waiting at most a moment for the hub's acknowledgement.
+func openEmptyStreams(c *connected, count int) {
+	for range count {
+		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+		_, err := c.session.OpenStream(ctx)
+		cancel()
+		if err != nil {
+			return
+		}
+	}
+}
+
+// TestJoinersBeforeTheirFirstFrameLeaveAdmittedStreams checks that sessions
+// opening empty streams while they wait to send their first frame never take
+// the memory cap from an admitted client's next stream.
+func TestJoinersBeforeTheirFirstFrameLeaveAdmittedStreams(t *testing.T) {
+	memory := session.NewTransportMemory(session.TransportMemoryMaxBytes)
+	hub := newTestHubWith(t, fixedDraws(knock.DoorReadBytesMax, testHold), memory)
+	address := hub.listen(t)
+	client := newPeer(t, hub, "cli", "client")
+	clientConn, _ := client.admit(t, hub, address, "cli")
+
+	for range 4 {
+		joiner := &peer{role: "agent"}
+		joiner.key, _ = handshake.GenerateKey()
+		c := joiner.connect(t, address, hub.key.Public, handshake.ZeroPsk, true)
+		openEmptyStreams(c, session.SessionAcceptBacklog+1)
+	}
+	bound := int64(2+4+session.SessionStreamsHeldMax) * session.StreamWindowInitialBytes
+	deadline := time.Now().Add(3 * time.Second)
+	for memory.Used() > bound {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d bytes held for sessions not yet admitted, past %d", memory.Used(), bound)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, refusal := openStream(t, clientConn, session.KindConnect, map[string]any{"id": "nothing"}); refusal == nil || refusal.Code != "service_unknown" {
+		t.Fatalf("the admitted client's stream: %v", refusal)
+	}
+}
+
+// TestAPanicServingAConnectionEndsItAlone checks that a panic while the door
+// serves one connection closes that connection, writes one line, and leaves
+// an admitted session working.
+func TestAPanicServingAConnectionEndsItAlone(t *testing.T) {
+	hub := newTestHub(t)
+	address := hub.listen(t)
+	agent := newPeer(t, hub, "dev", "agent")
+	c, sessionID := agent.admit(t, hub, address, "dev")
+
+	hub.python.mu.Lock()
+	hub.python.panicOn = "peer"
+	hub.python.mu.Unlock()
+	other := newPeer(t, hub, "other", "agent")
+	_, err := session.Dial(context.Background(), address, session.DialOptions{
+		Static: other.key, HubPublic: hub.key.Public, Psk: other.psk(), Protocol: knock.PROTOCOL, Role: other.role,
+	})
+	if err == nil {
+		t.Fatal("a connection whose serving panicked was answered")
+	}
+	// The door's own close runs before the recover writes its line.
+	deadline := time.Now().Add(2 * time.Second)
+	for len(hub.lines.named("panic")) == 0 && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := hub.lines.named("panic"); len(got) != 1 {
+		t.Fatalf("panic lines %q after the dial's %v", got, err)
+	}
+
+	_ = c.control.WriteFrame(must(session.MakeFrame(session.FramePing, map[string]any{"nonce": "after"})))
+	if kind, _ := c.readFrame(t); kind != session.FramePong {
+		t.Fatalf("frame %s after the panic, want pong", kind)
+	}
+	if _, err := hub.hub.Session(sessionID); err != nil {
+		t.Fatalf("the admitted session after the panic: %v", err)
 	}
 }

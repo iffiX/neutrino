@@ -41,7 +41,11 @@ func TestVectors(t *testing.T) {
 	if got := hex.EncodeToString(Mac1Key(hubPublic)); got != v.Mac1Key {
 		t.Fatalf("mac1 key %s, want %s", got, v.Mac1Key)
 	}
-	if got := hex.EncodeToString(Magic(hubPublic)); got != v.Magic {
+	magic, err := Magic(hubPublic)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := hex.EncodeToString(magic); got != v.Magic {
 		t.Fatalf("magic %s, want %s", got, v.Magic)
 	}
 	raw, err := Encode(message1, hubPublic, cookie)
@@ -140,7 +144,11 @@ func TestWrongKnocks(t *testing.T) {
 		t.Fatalf("header %+v: %v", header, err)
 	}
 	for _, key := range [][]byte{unhex(t, v.HubPublic), otherKey, make([]byte, 32)} {
-		if magic := Magic(key); magic[0] == KnockMagicForbiddenStun || magic[0] == KnockMagicForbiddenTLS {
+		magic, err := Magic(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if magic[0] == KnockMagicForbiddenStun || magic[0] == KnockMagicForbiddenTLS {
 			t.Fatalf("magic %x starts with a forbidden byte", magic)
 		}
 	}
@@ -167,7 +175,10 @@ func TestPaddedKnockVector(t *testing.T) {
 }
 
 func TestPayload(t *testing.T) {
-	data := Payload{Protocol: PROTOCOL, Role: KnockRoleClient, IsJoin: true, Time: 1234}.Marshal()
+	data, err := Payload{Protocol: PROTOCOL, Role: KnockRoleClient, IsJoin: true, Time: 1234}.Marshal()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if string(data) != `{"protocol":5,"role":"client","is_join":true,"time":1234}` {
 		t.Fatalf("payload %s", data)
 	}
@@ -272,5 +283,25 @@ func TestReplayWindowAtTheEndsOfTime(t *testing.T) {
 	}
 	if window.Accept(key, math.MinInt64+2) {
 		t.Fatal("a time far before the latest was accepted")
+	}
+}
+
+// TestMacOfALongCookie checks that a cookie past BLAKE2s's key size is an
+// error and verifies no mac2.
+func TestMacOfALongCookie(t *testing.T) {
+	cookie := make([]byte, 33)
+	if _, err := Mac2(cookie, []byte("before")); err == nil {
+		t.Fatal("a mac2 under a 33-byte cookie")
+	}
+	raw, err := Encode([]byte("message one"), make([]byte, 32), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	parsed, err := Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if parsed.VerifyMac2(cookie) {
+		t.Fatal("a mac2 verified under a 33-byte cookie")
 	}
 }

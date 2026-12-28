@@ -140,7 +140,10 @@ func (c *ClientControl) handleLine(line *LineConnection, parsed peerLine) {
 		c.answer(line, parsed.ID, refusal, map[string]any{"listen": listen})
 	case CommandForwardStop:
 		var command forwardCommand
-		_ = json.Unmarshal(parsed.raw, &command)
+		if err := json.Unmarshal(parsed.raw, &command); err != nil {
+			c.answer(line, parsed.ID, session.NewRefusal(CodeBodyInvalid, nil), nil)
+			return
+		}
 		c.answer(line, parsed.ID, c.stopForward(command.Listen, command.Protocol), nil)
 	case CommandPathTest:
 		var command pathTestCommand
@@ -588,7 +591,7 @@ func (l *clientLink) closeStreams(peer *PeerSession) {
 			return
 		}
 		go func(stream *yamux.Stream) {
-			_, _ = stream.Write(session.CloseRecord(session.CodeKindUnknown, nil))
+			_ = session.WriteClose(stream, session.CodeKindUnknown, nil)
 			stream.Close()
 		}(stream)
 	}

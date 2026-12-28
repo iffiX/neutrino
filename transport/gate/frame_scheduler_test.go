@@ -351,3 +351,67 @@ func TestScheduledBytesStayInTheGrantedWindows(t *testing.T) {
 		t.Fatalf("the hub held only %d bytes; the streams did not fill their windows", held)
 	}
 }
+
+// TestFullQueueBlocksWrite checks that a write waits while the queues hold
+// GateQueuedBytesMax, goes on once the channel takes frames, and fails once
+// the channel closed.
+func TestFullQueueBlocksWrite(t *testing.T) {
+	channel := &fakeChannel{buffered: GateBufferedBytesMax + 1}
+	closed := make(chan struct{})
+	s := newFrameScheduler(channel, closed)
+	go s.run()
+	body := make([]byte, GateMessageBytesMax-yamuxHeaderBytes)
+	frames := GateQueuedBytesMax/GateMessageBytesMax + 8
+	written := make(chan error, 1)
+	go func() {
+		for i := range frames {
+			if _, err := s.write(frame(yamuxTypeData, 0, uint32(1+i%4), body)); err != nil {
+				written <- err
+				return
+			}
+		}
+		written <- nil
+	}()
+	time.Sleep(200 * time.Millisecond)
+	select {
+	case err := <-written:
+		t.Fatalf("every write returned with nothing sent: %v, %d bytes queued", err, s.pending())
+	default:
+	}
+	if pending := s.pending(); pending > GateQueuedBytesMax+GateMessageBytesMax {
+		t.Fatalf("%d bytes queued", pending)
+	}
+	deadline := time.After(5 * time.Second)
+	for isWriting := true; isWriting; {
+		channel.acknowledge(GateBufferedBytesMax + 1)
+		select {
+		case err := <-written:
+			if err != nil {
+				t.Fatal(err)
+			}
+			isWriting = false
+		case <-deadline:
+			t.Fatal("the writes did not go on as the channel took frames")
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+
+	go func() {
+		for {
+			if _, err := s.write(frame(yamuxTypeData, 0, 1, body)); err != nil {
+				written <- err
+				return
+			}
+		}
+	}()
+	time.Sleep(100 * time.Millisecond)
+	close(closed)
+	select {
+	case err := <-written:
+		if !errors.Is(err, net.ErrClosed) {
+			t.Fatalf("a write after the close: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("a write waiting for room stayed after the close")
+	}
+}

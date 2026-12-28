@@ -5,6 +5,7 @@ import (
 	"io"
 	"net"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pion/datachannel"
@@ -28,10 +29,10 @@ type ChannelConn struct {
 	readBuffer []byte
 	pending    []byte
 
-	// writeMu keeps messages whole and in order, and guards frames.
+	// writeMu keeps messages whole and in order.
 	writeMu sync.Mutex
 	// frames sends the writes once ScheduleFrames ran; nil before.
-	frames *frameScheduler
+	frames atomic.Pointer[frameScheduler]
 }
 
 func newChannelConn(channel *datachannel.DataChannel, tcp net.Conn, closers ...io.Closer) *ChannelConn {
@@ -79,11 +80,12 @@ func (c *ChannelConn) ReadMessage(p []byte) (int, error) {
 func (c *ChannelConn) ScheduleFrames() {
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
-	if c.frames != nil {
+	if c.frames.Load() != nil {
 		return
 	}
-	c.frames = newFrameScheduler(c.channel, c.closed)
-	go c.frames.run()
+	frames := newFrameScheduler(c.channel, c.closed)
+	c.frames.Store(frames)
+	go frames.run()
 }
 
 // Write sends p as binary messages of at most GateMessageBytesMax bytes
@@ -93,8 +95,8 @@ func (c *ChannelConn) ScheduleFrames() {
 func (c *ChannelConn) Write(p []byte) (int, error) {
 	c.writeMu.Lock()
 	defer c.writeMu.Unlock()
-	if c.frames != nil {
-		return c.frames.write(p)
+	if frames := c.frames.Load(); frames != nil {
+		return frames.write(p)
 	}
 	written := 0
 	for len(p) > 0 {
@@ -140,9 +142,7 @@ func (c *ChannelConn) Close() error {
 // scheduledBytes counts the bytes the scheduler holds, 0 before
 // ScheduleFrames.
 func (c *ChannelConn) scheduledBytes() int {
-	c.writeMu.Lock()
-	frames := c.frames
-	c.writeMu.Unlock()
+	frames := c.frames.Load()
 	if frames == nil {
 		return 0
 	}

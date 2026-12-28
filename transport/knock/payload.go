@@ -16,13 +16,14 @@ type Payload struct {
 	Time int64 `json:"time"`
 }
 
-// Marshal writes the payload as the JSON message 1 carries.
-func (p Payload) Marshal() []byte {
+// Marshal writes the payload as the JSON message 1 carries. It returns the
+// encoder's error, which a payload of these fields never meets.
+func (p Payload) Marshal() ([]byte, error) {
 	data, err := json.Marshal(p)
 	if err != nil {
-		panic(err)
+		return nil, fmt.Errorf("knock payload: %w", err)
 	}
-	return data
+	return data, nil
 }
 
 // ParsePayload reads a payload's JSON object, ignores the padding after it

@@ -51,14 +51,14 @@ func (rs *RelaySession) serveBench(record *RecordStream, open []byte) {
 	defer stream.Close()
 	var args benchOpen
 	if err := json.Unmarshal(open, &args); err != nil || (args.Direction != session.BenchDown && args.Direction != session.BenchUp) {
-		_, _ = stream.Write(session.CloseRecord(session.CodeKindUnknown, map[string]any{"kind": session.KindBench, "direction": args.Direction}))
+		_ = session.WriteClose(stream, session.CodeKindUnknown, map[string]any{"kind": session.KindBench, "direction": args.Direction})
 		return
 	}
 	bytes := min(max(args.Bytes, 0), session.BenchBytesMax)
 	isTaken, wait := rs.hub.bench.take(time.Now())
 	if !isTaken {
 		retryAfter := int(math.Ceil(wait.Seconds()))
-		_, _ = stream.Write(session.CloseRecord(session.CodeBenchBusy, map[string]any{"retry_after_s": retryAfter}))
+		_ = session.WriteClose(stream, session.CodeBenchBusy, map[string]any{"retry_after_s": retryAfter})
 		return
 	}
 	defer rs.hub.bench.release()
@@ -72,7 +72,7 @@ func (rs *RelaySession) serveBench(record *RecordStream, open []byte) {
 	} else {
 		params = map[string]any{"bytes": benchUp(record, bytes, deadline)}
 	}
-	_, _ = stream.Write(session.CloseRecord("", params))
+	_ = session.WriteClose(stream, "", params)
 }
 
 // benchDown writes bytes as data records until they are written or the

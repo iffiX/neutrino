@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"strconv"
@@ -123,8 +124,9 @@ type peerFacts struct {
 // member's, and a frame length's zero byte is a browser's while a share is
 // live. Every other connection, and every failed check before the hub's
 // first byte, is refused: held unread and unwritten to its hold deadline,
-// then reset.
+// then reset. A panic while serving it ends this connection alone.
 func (h *Hub) ServeConn(conn net.Conn, listenerName string) {
+	defer h.recoverConnection(conn, listenerName)
 	acceptedAt := h.now()
 	entry, victim := h.ledger.Accept(acceptedAt)
 	closer := newDoorCloser(conn)
@@ -159,15 +161,25 @@ func (h *Hub) ServeConn(conn net.Conn, listenerName string) {
 		return
 	}
 	key, jar := h.currentKey()
+	magic, magicErr := knock.Magic(key.Public)
 	isRefused := true
 	switch {
-	case bytes.Equal(head, knock.Magic(key.Public)):
+	case magicErr == nil && bytes.Equal(head, magic):
 		isRefused = h.serveKnock(d, conn, head, key, jar, address, listenerName)
 	case head[0] == gate.GateFrameFirstByte && h.gate != nil && h.gate.HasShares():
 		isRefused = h.serveGuest(d, conn, head, address, listenerName)
 	}
 	if isRefused {
 		h.hold(d)
+	}
+}
+
+// recoverConnection ends a connection whose serving panicked: it writes one
+// line naming the connection and the panic, and closes the connection.
+func (h *Hub) recoverConnection(conn net.Conn, listenerName string) {
+	if fault := recover(); fault != nil {
+		h.log("panic", "address", FormatIP(PeerIP(conn.RemoteAddr())), "listener", listenerName, "panic", fmt.Sprint(fault))
+		conn.Close()
 	}
 }
 
@@ -273,7 +285,11 @@ func (h *Hub) serveKnock(d *door, conn net.Conn, head []byte, key noise.DHKey, j
 	if err != nil {
 		return false
 	}
-	answer := bytes.NewBuffer(knock.EncodeHeader(key.Public, knock.KnockTypeAnswer))
+	answerHeader, err := knock.EncodeHeader(key.Public, knock.KnockTypeAnswer)
+	if err != nil {
+		return false
+	}
+	answer := bytes.NewBuffer(answerHeader)
 	if err := session.WriteLengthPrefixed(answer, message2); err != nil {
 		return false
 	}
@@ -354,11 +370,17 @@ func (h *Hub) serveGuest(d *door, conn net.Conn, head []byte, address net.IP, li
 	}
 	if refusal != nil {
 		h.logRefused("guest_refused", refusal, "address", peerAddress, "share", share)
-		_, _ = channel.Write(gate.GuestRefuseRecord(refusal))
+		if record, err := gate.GuestRefuseRecord(refusal); err == nil {
+			_, _ = channel.Write(record)
+		}
 		channel.Flush(RelayEndGrace)
 		return false
 	}
-	if _, err := channel.Write(gate.GuestAcceptRecord(bindingID)); err != nil {
+	accept, err := gate.GuestAcceptRecord(bindingID)
+	if err != nil {
+		return false
+	}
+	if _, err := channel.Write(accept); err != nil {
 		return false
 	}
 	h.ledger.HandshakeDone(d.entry)
@@ -386,24 +408,26 @@ func (h *Hub) admit(d *door, conn net.Conn, facts peerFacts) {
 	if err != nil {
 		return
 	}
+	rs := &RelaySession{
+		ID: h.newSessionID(), BindingID: facts.bindingID, Role: facts.role, Protocol: facts.protocol,
+		Address: facts.address, LocalAddress: facts.localAddress, Listener: facts.listener, PublicKey: facts.publicKey,
+		hub: h, session: sess, streams: make(map[*relayStream]struct{}),
+	}
+	go rs.acceptStreams()
 	record := NewRecordStream(stream)
 	open, err := session.ReadRecord(record.Reader)
 	if err != nil || open.Type != session.RecordOpen {
 		return
 	}
 	if kind, err := session.OpenKind(open.Payload); err != nil || kind != session.KindControl {
-		_, _ = stream.Write(session.CloseRecord(session.CodeKindUnknown, nil))
+		_ = session.WriteClose(stream, session.CodeKindUnknown, nil)
 		return
 	}
 	control := session.NewControlStream(stream)
 	if err := control.WriteRaw(session.AcceptRecord()); err != nil {
 		return
 	}
-	rs := &RelaySession{
-		ID: h.newSessionID(), BindingID: facts.bindingID, Role: facts.role, Protocol: facts.protocol,
-		Address: facts.address, LocalAddress: facts.localAddress, Listener: facts.listener, PublicKey: facts.publicKey,
-		hub: h, session: sess, control: control, streams: make(map[*relayStream]struct{}),
-	}
+	rs.control = control
 	// From here the session ends itself: the admission timer closes it when
 	// the hello is late, and a refusal ends it after the peer read it.
 	d.isHandedOver = true
@@ -452,13 +476,13 @@ func (h *Hub) admit(d *door, conn net.Conn, facts peerFacts) {
 	}
 	d.admission.Stop()
 	d.closer.disarm()
-	rs.hello = frame
+	rs.setHello(frame)
 	h.logRefusalsEnded()
 	h.log("session_open", "session", rs.ID, "binding", facts.bindingID, "role", facts.role, "address", facts.address, "listener", facts.listener)
 	h.python.Event("session_open", rs.openEvent())
 	h.python.Frame(rs.ID, frame)
+	rs.serveHeld()
 	go rs.readFrames()
-	go rs.acceptStreams()
 	go rs.watchEnd()
 }
 
@@ -503,7 +527,9 @@ func (rs *RelaySession) answerJoin(frame []byte) {
 		return
 	}
 	rs.hub.log("joined", "address", rs.Address, "binding", stringField(answer, "binding_id"))
-	_ = rs.control.WriteFrame(session.MakeFrame(session.FrameJoined, map[string]any{"id": answer["binding_id"], "token": answer["token"]}))
+	if joined, err := session.MakeFrame(session.FrameJoined, map[string]any{"id": answer["binding_id"], "token": answer["token"]}); err == nil {
+		_ = rs.control.WriteFrame(joined)
+	}
 	rs.endSoon(EndClosedByHub)
 }
 
