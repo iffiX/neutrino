@@ -120,10 +120,14 @@ OLLAMA_DARWIN_UNLOAD_POLL_S = 0.5
 # directory is also the account's home.
 OLLAMA_DARWIN_OWN_PARTS = (OLLAMA_MODELS_DIR_NAME, OLLAMA_OWN_DIR_NAME)
 
-# Windows: the scheduled task, its description's marker, the script it runs
+# Windows: the local account the server runs as and its full name, the
+# scheduled task, its priority, its description's marker, the script it runs
 # under the module's directory, the log in the data directory, the program,
 # and where the publisher's app is found in a profile.
+OLLAMA_WINDOWS_ACCOUNT = "neutrino_ollama"
+OLLAMA_WINDOWS_ACCOUNT_FULL_NAME = "Neutrino Ollama"
 OLLAMA_WINDOWS_TASK = "neutrino_ollama"
+OLLAMA_WINDOWS_TASK_PRIORITY = 4
 OLLAMA_WINDOWS_TASK_MARKER = "neutrino:"
 OLLAMA_WINDOWS_SCRIPT_PARTS = ("run", "serve.cmd")
 OLLAMA_WINDOWS_LOG_NAME = "ollama.log"

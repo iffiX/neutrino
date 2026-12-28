@@ -82,8 +82,8 @@ chip"), in the description table's order.
 | Remote desktop | System service | carried by the agent | `agent` (Built-in) | `none`: the seat, whoever is at the screen |
 | File share | System service | software the module configures | `system` on Linux, `builtin` on Windows and macOS (System) | `several`: one Home share and one SMB user per enabled account |
 | Gitea | System service | a service with a system account of its own | `hub` (Upstream) | `none`: its own account, LocalSystem on Windows |
-| Ollama | System service | a service with a system account of its own | `hub` (Upstream) | `none`: its own account, SYSTEM on Windows |
-| ComfyUI | System service | a service with a system account of its own | `hub` (Upstream) | `one`: its own account, LOCAL SERVICE on Windows; the default account alone writes its shared folders and names comfy-mcp in its tools |
+| Ollama | System service | a service with a system account of its own | `hub` (Upstream) | `none`: its own account |
+| ComfyUI | System service | a service with a system account of its own | `hub` (Upstream) | `one`: its own account; the default account alone writes its shared folders and names comfy-mcp in its tools |
 | VS Code | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account |
 | VSCodium | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account |
 | CloudCLI | Account service | a program run as a person's account | `hub` (Upstream) | `several`: one instance per enabled account, with its own npm install |

@@ -467,7 +467,7 @@ class ComfyuiModuleRunner(ModuleRunner):
         self._apply(config, is_started=False)
 
     def configure_steps(self, config: dict, want: str, steps: list) -> list:
-        """The core's steps, the ``configure`` of ``stopped`` writing and starting nothing.
+        """The service's ``account {account}`` before the core's steps, the ``configure`` of ``stopped`` writing and starting nothing.
 
         Args:
             config: The configuration the task's entry carries.
@@ -477,18 +477,25 @@ class ComfyuiModuleRunner(ModuleRunner):
         Returns:
             The steps.
         """
-        if want != AGENT_WANT_STOPPED:
-            return steps
-        return [
-            (
-                dataclasses.replace(
-                    step,
-                    run=functools.partial(self._run_apply_stopped, dict(config)),
+        if want == AGENT_WANT_STOPPED:
+            steps = [
+                (
+                    dataclasses.replace(
+                        step,
+                        run=functools.partial(self._run_apply_stopped, dict(config)),
+                    )
+                    if step.name == AGENT_STEP_CONFIGURE
+                    else step
                 )
-                if step.name == AGENT_STEP_CONFIGURE
-                else step
-            )
-            for step in steps
+                for step in steps
+            ]
+        return [
+            ModuleStep(
+                name=AGENT_STEP_ACCOUNT,
+                params={"account": self._applier.account},
+                run=self._run_account,
+            ),
+            *steps,
         ]
 
     def stop(self) -> None:

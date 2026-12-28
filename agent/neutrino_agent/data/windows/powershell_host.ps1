@@ -78,13 +78,17 @@ function Get-NeutrinoTaskState($Request) {
 }
 
 # Registers an instance's task under the account's login: at startup, no time
-# limit, started again a minute after it stops, a limited token.
+# limit, started again a minute after it stops, a limited token, and the
+# priority asked for, the Task Scheduler's own where none is.
 function Register-NeutrinoTask($Request) {
     $action = New-ScheduledTaskAction -Execute $Request.program -Argument $Request.arguments
     $trigger = New-ScheduledTaskTrigger -AtStartup
     $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) `
         -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) `
         -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
+    if ($Request.priority) {
+        $settings.Priority = [int]$Request.priority
+    }
     try {
         Register-ScheduledTask -TaskName $Request.task -Description $Request.description `
             -Action $action -Trigger $trigger -Settings $settings `
@@ -112,60 +116,6 @@ function Register-NeutrinoSessionTask($Request) {
     Register-ScheduledTask -TaskName $Request.task -Description $Request.description `
         -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
         -Force | Out-Null
-    return @{}
-}
-
-# Registers a task of SYSTEM's: at startup, no time limit, started again a
-# minute after it stops, at the normal priority.
-function Register-NeutrinoSystemTask($Request) {
-    $action = New-ScheduledTaskAction -Execute $Request.program -Argument $Request.arguments
-    $trigger = New-ScheduledTaskTrigger -AtStartup
-    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) `
-        -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -Priority 4 `
-        -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-    $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount `
-        -RunLevel Highest
-    Register-ScheduledTask -TaskName $Request.task -Description $Request.description `
-        -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
-        -Force | Out-Null
-    return @{}
-}
-
-# The name a SID has in this system's language.
-function Get-NeutrinoSidName($Sid) {
-    $account = New-Object -TypeName Security.Principal.SecurityIdentifier -ArgumentList $Sid
-    return "$($account.Translate([Security.Principal.NTAccount]).Value)"
-}
-
-# Registers a task of a service account's, LOCAL SERVICE's among them, by its
-# SID: at startup, no time limit, started again a minute after it stops, at the
-# normal priority.
-function Register-NeutrinoServiceTask($Request) {
-    $action = New-ScheduledTaskAction -Execute $Request.program -Argument $Request.arguments
-    $trigger = New-ScheduledTaskTrigger -AtStartup
-    $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) `
-        -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -Priority 4 `
-        -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable
-    $principal = New-ScheduledTaskPrincipal -UserId (Get-NeutrinoSidName $Request.account) `
-        -LogonType ServiceAccount
-    Register-ScheduledTask -TaskName $Request.task -Description $Request.description `
-        -Action $action -Trigger $trigger -Settings $settings -Principal $principal `
-        -Force | Out-Null
-    return @{}
-}
-
-# Registers a one-shot task of a service account's, by its SID, with a time
-# limit, and starts it.
-function Invoke-NeutrinoServiceOneShotTask($Request) {
-    $action = New-ScheduledTaskAction -Execute $Request.program -Argument $Request.arguments
-    $settings = New-ScheduledTaskSettingsSet `
-        -ExecutionTimeLimit (New-TimeSpan -Seconds $Request.timeout_s) `
-        -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
-    $principal = New-ScheduledTaskPrincipal -UserId (Get-NeutrinoSidName $Request.account) `
-        -LogonType ServiceAccount
-    Register-ScheduledTask -TaskName $Request.task -Action $action -Settings $settings `
-        -Principal $principal -Force | Out-Null
-    Start-ScheduledTask -TaskName $Request.task | Out-Null
     return @{}
 }
 
@@ -799,6 +749,138 @@ function Set-NeutrinoSharePassword {
     return @{}
 }
 
+# A module's service account: whether it is there, its SID, names and flags,
+# whether the sign-in screen hides it, and the SIDs of the local groups it is
+# a member of.
+function Get-NeutrinoServiceAccount($Request) {
+    $user = Get-LocalUser -Name $Request.account -ErrorAction SilentlyContinue
+    if (-not $user) {
+        return @{is_present = $false}
+    }
+    $hidden = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
+    $shown = (Get-ItemProperty -Path $hidden -Name $user.Name -ErrorAction SilentlyContinue).$($user.Name)
+    $groups = @()
+    $entry = [ADSI]"WinNT://$env:COMPUTERNAME/$($user.Name),user"
+    foreach ($group in @($entry.Groups())) {
+        $bytes = $group.GetType().InvokeMember('objectSid', 'GetProperty', $null, $group, $null)
+        $sid = New-Object -TypeName Security.Principal.SecurityIdentifier -ArgumentList $bytes, 0
+        $groups += "$($sid.Value)"
+    }
+    return @{
+        is_present = $true
+        sid = "$($user.SID.Value)"
+        full_name = "$($user.FullName)"
+        description = "$($user.Description)"
+        is_enabled = [bool]$user.Enabled
+        is_password_expiring = ($null -ne $user.PasswordExpires)
+        can_change_password = [bool]$user.UserMayChangePassword
+        is_hidden = (($null -ne $shown) -and ([int]$shown -eq 0))
+        groups = $groups
+    }
+}
+
+# Makes a module's service account when it is missing, sets its password
+# when one is given, its names and flags, enables it, hides it from the
+# sign-in screen and takes it out of every local group.
+function Set-NeutrinoServiceAccount {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    [OutputType([hashtable])]
+    param($Request)
+    if (-not $PSCmdlet.ShouldProcess($Request.account)) {
+        return @{}
+    }
+    $secret = $null
+    if ($Request.password) {
+        $secret = New-Object -TypeName Security.SecureString
+        foreach ($character in $Request.password.ToCharArray()) {
+            $secret.AppendChar($character)
+        }
+    }
+    if (-not (Get-LocalUser -Name $Request.account -ErrorAction SilentlyContinue)) {
+        New-LocalUser -Name $Request.account -Password $secret -FullName $Request.full_name `
+            -Description $Request.description -PasswordNeverExpires -UserMayNotChangePassword `
+            -AccountNeverExpires | Out-Null
+    } elseif ($secret) {
+        Set-LocalUser -Name $Request.account -Password $secret | Out-Null
+    }
+    Set-LocalUser -Name $Request.account -FullName $Request.full_name `
+        -Description $Request.description -PasswordNeverExpires $true `
+        -UserMayChangePassword $false -AccountNeverExpires | Out-Null
+    Enable-LocalUser -Name $Request.account | Out-Null
+    $hidden = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
+    if (-not (Test-Path -Path $hidden)) {
+        New-Item -Path $hidden -Force | Out-Null
+    }
+    New-ItemProperty -Path $hidden -Name $Request.account -Value 0 -PropertyType DWord -Force | Out-Null
+    $entry = [ADSI]"WinNT://$env:COMPUTERNAME/$($Request.account),user"
+    foreach ($group in @($entry.Groups())) {
+        $bytes = $group.GetType().InvokeMember('objectSid', 'GetProperty', $null, $group, $null)
+        $sid = New-Object -TypeName Security.Principal.SecurityIdentifier -ArgumentList $bytes, 0
+        Remove-LocalGroupMember -SID $sid -Member $Request.account | Out-Null
+    }
+    return @{}
+}
+
+# Deletes a module's service account by its SID: its profile, found by the
+# SID in the profile list, then the account and its entry in the sign-in
+# screen's hidden list. A profile folder the removal leaves after its entry
+# is gone is deleted with rmdir, which follows no junction. A profile Windows
+# keeps loaded keeps the account, unless is_deferred: then the account goes,
+# and a task of SYSTEM's tries the profile the same way at each start, every
+# 10 seconds for 2 minutes, and unregisters itself once the entry and the
+# folder are gone. Answers whether the profile stays, with the failure that
+# kept it.
+function Remove-NeutrinoServiceAccount {
+    [CmdletBinding(SupportsShouldProcess = $true)]
+    [OutputType([hashtable])]
+    param($Request)
+    if (-not $PSCmdlet.ShouldProcess($Request.account)) {
+        return @{is_profile_left = $true; detail = ''}
+    }
+    $key = "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$($Request.sid)"
+    $filter = "SID='$($Request.sid)'"
+    $folder = "$((Get-ItemProperty -LiteralPath $key -ErrorAction SilentlyContinue).ProfileImagePath)"
+    $detail = ''
+    foreach ($held in @(Get-CimInstance -ClassName Win32_UserProfile -Filter $filter)) {
+        try {
+            $held | Remove-CimInstance
+        } catch {
+            $detail = "$($_.Exception.Message)"
+        }
+    }
+    if ($folder -and -not (Test-Path -LiteralPath $key) -and (Test-Path -LiteralPath $folder)) {
+        & cmd.exe /c rmdir /s /q $folder 2>&1 | Out-Null
+    }
+    $is_left = (Test-Path -LiteralPath $key) -or ($folder -and (Test-Path -LiteralPath $folder))
+    if ($is_left -and -not $Request.is_deferred) {
+        return @{is_profile_left = $true; detail = $detail}
+    }
+    if ($is_left) {
+        $task = "$($Request.task_prefix)$($Request.sid)"
+        $command = "foreach (`$turn in 1..12) { " +
+            "Get-CimInstance -ClassName Win32_UserProfile -Filter `"$filter`" | " +
+            "Remove-CimInstance -ErrorAction SilentlyContinue; " +
+            "if (-not (Test-Path -LiteralPath '$key') -and (Test-Path -LiteralPath '$folder')) { " +
+            "cmd.exe /c rmdir /s /q `"$folder`" }; " +
+            "if (-not (Test-Path -LiteralPath '$key') -and -not (Test-Path -LiteralPath '$folder')) { " +
+            "Unregister-ScheduledTask -TaskName $task -Confirm:`$false; break }; Start-Sleep 10 }"
+        $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($command))
+        $action = New-ScheduledTaskAction -Execute 'powershell.exe' `
+            -Argument "-NoProfile -NonInteractive -EncodedCommand $encoded"
+        $trigger = New-ScheduledTaskTrigger -AtStartup
+        $principal = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount `
+            -RunLevel Highest
+        Register-ScheduledTask -TaskName $task -Action $action -Trigger $trigger `
+            -Principal $principal -Force | Out-Null
+    }
+    if (Get-LocalUser -SID $Request.sid -ErrorAction SilentlyContinue) {
+        Remove-LocalUser -SID $Request.sid | Out-Null
+    }
+    $hidden = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon\SpecialAccounts\UserList'
+    Remove-ItemProperty -Path $hidden -Name $Request.account -ErrorAction SilentlyContinue
+    return @{is_profile_left = [bool]$is_left; detail = $detail}
+}
+
 # Each operation the agent sends, by its name.
 $NeutrinoOperations = @{
     'task_read' = 'Get-NeutrinoTask'
@@ -806,10 +888,7 @@ $NeutrinoOperations = @{
     'task_write' = 'Register-NeutrinoTask'
     'task_write_session' = 'Register-NeutrinoSessionTask'
     'task_enable' = 'Enable-NeutrinoTask'
-    'task_write_system' = 'Register-NeutrinoSystemTask'
     'task_run_once' = 'Invoke-NeutrinoOneShotTask'
-    'task_write_service' = 'Register-NeutrinoServiceTask'
-    'task_run_service' = 'Invoke-NeutrinoServiceOneShotTask'
     'task_start' = 'Start-NeutrinoTask'
     'task_stop' = 'Stop-NeutrinoTask'
     'task_remove' = 'Unregister-NeutrinoTask'
@@ -831,6 +910,9 @@ $NeutrinoOperations = @{
     'relay_rules_write' = 'Set-NeutrinoRelayRule'
     'shortcut_read' = 'Get-NeutrinoShortcut'
     'shortcut_write' = 'Set-NeutrinoShortcut'
+    'service_account_read' = 'Get-NeutrinoServiceAccount'
+    'service_account_write' = 'Set-NeutrinoServiceAccount'
+    'service_account_remove' = 'Remove-NeutrinoServiceAccount'
 }
 
 # The answer to one request line: the function's value, its refusal, or the

@@ -173,12 +173,13 @@ class WindowsFolderAccess:
                 path, [self._entry(name, win32.REVOKE_ACCESS, 0) for name in accounts]
             )
 
-    def revoke_sids(self, path: str, sids: list) -> None:
-        """Take every allow entry of these SIDs off a folder, an account that is gone among them.
+    def revoke_sids(self, path: str, sids: list, *, is_folder: bool = True) -> None:
+        """Take every allow entry of these SIDs off a folder or a file, an account that is gone among them.
 
         Args:
-            path: The folder.
+            path: The folder or the file.
             sids: The SIDs, as text.
+            is_folder: Whether the path is a folder.
 
         Raises:
             OSError: ``ELOOP`` for a folder that is a reparse point or is
@@ -198,7 +199,7 @@ class WindowsFolderAccess:
                 entry.Trustee.TrusteeForm = win32.TRUSTEE_IS_SID
                 entry.Trustee.ptstrName = sid.value
                 entries.append(entry)
-            self._set_entries(path, entries)
+            self._set_entries(path, entries, is_folder=is_folder)
         finally:
             for sid in held:
                 libraries.kernel32.LocalFree(sid)

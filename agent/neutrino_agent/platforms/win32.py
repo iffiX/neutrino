@@ -1093,6 +1093,15 @@ class Win32Libraries:
             ctypes.POINTER(LsaUnicodeString),
             DWORD,
         ]
+        self.advapi32.LsaEnumerateAccountRights.restype = DWORD
+        self.advapi32.LsaEnumerateAccountRights.argtypes = [
+            ctypes.c_void_p,
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_void_p),
+            ctypes.POINTER(DWORD),
+        ]
+        self.advapi32.LsaFreeMemory.restype = DWORD
+        self.advapi32.LsaFreeMemory.argtypes = [ctypes.c_void_p]
         self.advapi32.LsaClose.restype = DWORD
         self.advapi32.LsaClose.argtypes = [ctypes.c_void_p]
         self._describe_folder_security()

@@ -273,6 +273,27 @@ AGENT_RUN_AS_SESSION_ARGUMENTS = (
 # the record under the state root of the accounts the agent granted it.
 AGENT_BATCH_LOGON_RIGHT = "SeBatchLogonRight"
 AGENT_BATCH_LOGON_RECORD_NAME = "batch_logon.json"
+# A module's own local account on Windows, which its service's tasks run as:
+# the rights it holds, the description that marks it the agent's, how many
+# random bytes its password is made of and the characters added to them, the
+# folder under the state root that keeps each account's password, its
+# file's suffix, how often and how long its profile's removal is tried, and
+# the name's start of the task that removes a profile Windows kept loaded at
+# the next start.
+AGENT_SERVICE_ACCOUNT_RIGHTS = (
+    AGENT_BATCH_LOGON_RIGHT,
+    "SeDenyInteractiveLogonRight",
+    "SeDenyRemoteInteractiveLogonRight",
+    "SeDenyNetworkLogonRight",
+)
+AGENT_SERVICE_ACCOUNT_DESCRIPTION = "Neutrino service account"
+AGENT_SERVICE_ACCOUNT_PASSWORD_BYTES = 32
+AGENT_SERVICE_ACCOUNT_PASSWORD_CLASSES = "Aa1!"
+AGENT_SERVICE_ACCOUNT_DIR_NAME = "service_accounts"
+AGENT_SERVICE_ACCOUNT_PASSWORD_SUFFIX = ".password"
+AGENT_SERVICE_ACCOUNT_REMOVE_TRIES = 3
+AGENT_SERVICE_ACCOUNT_REMOVE_RETRY_S = 2.0
+AGENT_SERVICE_ACCOUNT_PROFILE_TASK_PREFIX = "neutrino_profile_removal_"
 AGENT_WINDOWS_PROGRAM_SUBDIR = ("Neutrino", "agent")
 AGENT_WINDOWS_PROGRAM_FILES_DEFAULT = "C:\\Program Files"
 AGENT_WINDOWS_BINARY_NAME = "nagent.exe"

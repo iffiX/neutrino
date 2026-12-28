@@ -1,23 +1,27 @@
-"""Ollama on Windows: a scheduled task of SYSTEM's, the publisher's app.
+"""Ollama on Windows: the local account ``neutrino_ollama``, a scheduled task under its login, the publisher's app.
 
-The program is unpacked under ``ollama\\`` in the module's directory, and the
-models live in ``ollama_data`` under the state root, which the root's own
-grants keep to SYSTEM and the administrators. ``ollama.exe`` is no service
-program, so the task ``neutrino_ollama``, registered as SYSTEM through the
-agent's PowerShell host, runs ``cmd.exe`` on a script beside the program
-that sets the module's environment and appends the server's output to its
-log. The task starts at boot and again a minute after it stops, and its
-description carries a digest of the script, so an unchanged task is left
-running. A stop ends the task and every process of the module's program. A
-person's Ollama here is the publisher's per-user app, which the module
+The module makes the account (:class:`WindowsServiceAccount`). The program
+is unpacked under ``ollama\\`` in the module's directory, which the Users
+group reads, and the models live in ``ollama_data`` under the state root,
+the account's to change by inheritance beside SYSTEM and the
+administrators; its access list is set on its handle, and a data directory
+an earlier build kept to SYSTEM is given to the account. ``ollama.exe`` is
+no service program, so the task ``neutrino_ollama``, registered under the
+account's login through the agent's PowerShell host, runs ``cmd.exe`` on a
+script beside the program that sets the module's environment and appends
+the server's output to its log. The task starts at boot and again a minute
+after it stops, and its description carries a digest of the script and the
+login, so an unchanged task is left running. The account lists the state
+root and the agent's folder above it. A stop ends the task and every
+process of the module's program. A person's Ollama here is the publisher's per-user app, which the module
 is taken over while the module is installed: its Startup shortcut kept
 aside under ``kept/``, its processes ended, both given back at the
 uninstall. The shortcut is moved on handles no reparse point led to
 (:class:`WindowsPlainFiles`): the account owns its Startup folder and can
 put a junction there between a check and a move.
 
-Not pure: writes under ``%ProgramData%``, drives the Task Scheduler and
-ends processes.
+Not pure: writes under ``%ProgramData%``, drives the Task Scheduler, makes
+and removes the account and ends processes.
 """
 
 # PEP 604 unions below are annotations only; this keeps them lazy so the
@@ -44,6 +48,8 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_SERVE_ARGUMENTS,
     OLLAMA_KEPT_DIR_NAME,
     OLLAMA_KEPT_RECORD_NAME,
+    OLLAMA_WINDOWS_ACCOUNT,
+    OLLAMA_WINDOWS_ACCOUNT_FULL_NAME,
     OLLAMA_WINDOWS_APP_DIR_PARTS,
     OLLAMA_WINDOWS_APP_PROGRAM_NAME,
     OLLAMA_WINDOWS_LOG_NAME,
@@ -58,12 +64,22 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_WINDOWS_STARTUP_NAME,
     OLLAMA_WINDOWS_STARTUP_PARTS,
     OLLAMA_WINDOWS_TASK_MARKER,
+    OLLAMA_WINDOWS_TASK_PRIORITY,
 )
 from neutrino_agent.modules.ollama.kept_apps import read_kept, write_kept
 from neutrino_agent.modules.shared.account_service import write_if_changed
 from neutrino_agent.modules.shared.subprocess_run import run
 from neutrino_agent.modules.shared.unpacked_tree import remove_tree
-from neutrino_agent.platforms.windows_folder import WindowsPlainFiles
+from neutrino_agent.modules.shared.windows_acl import (
+    let_account_list,
+    take_account_off,
+)
+from neutrino_agent.platforms.windows_accounts import account_sid
+from neutrino_agent.platforms.windows_folder import (
+    WindowsFolderAccess,
+    WindowsPlainFiles,
+)
+from neutrino_agent.platforms.windows_service_account import WindowsServiceAccount
 
 # The shell the task runs the script with, and the state of a running task.
 WINDOWS_SHELL = "cmd.exe"
@@ -98,18 +114,21 @@ def render_script(
     return "\r\n".join(lines) + "\r\n"
 
 
-def task_description(script: str) -> str:
-    """The description the task carries: a digest of the script it runs. Pure.
+def task_description(script: str, account: str, password: str) -> str:
+    """The description the task carries: a digest of the script it runs and its login. Pure.
 
     Args:
         script: The script's text.
+        account: The account the task runs as.
+        password: Its password.
 
     Returns:
         ``neutrino:`` and 16 hex digits.
     """
+    material = "\0".join((script, account, password))
     return (
         OLLAMA_WINDOWS_TASK_MARKER
-        + hashlib.sha256(script.encode("utf-8")).hexdigest()[:16]
+        + hashlib.sha256(material.encode("utf-8")).hexdigest()[:16]
     )
 
 
@@ -139,13 +158,13 @@ def is_plain_folder(path: str) -> bool:
 
 
 class OllamaWindowsApplier:
-    """Runs Ollama as a scheduled task of SYSTEM's, and takes the publisher's app over.
+    """Runs Ollama as a scheduled task under the login of its own local account, and takes the publisher's app over.
 
     Attributes:
-        account: Empty: the server runs as SYSTEM.
+        account: The local account the server runs as.
     """
 
-    account = ""
+    account = OLLAMA_WINDOWS_ACCOUNT
 
     def __init__(
         self,
@@ -160,6 +179,9 @@ class OllamaWindowsApplier:
         run_command=run,
         is_plain=is_plain_folder,
         files=None,
+        folder_access=None,
+        account_sid_of=account_sid,
+        service_account=None,
     ):
         """
         Args:
@@ -179,9 +201,15 @@ class OllamaWindowsApplier:
                 above it are no junction or link.
             files: Moves a shortcut out of a Startup folder and back, as
                 :class:`WindowsPlainFiles`; None is the real one.
+            folder_access: Sets access lists on handles, as
+                :class:`WindowsFolderAccess`; None is the real one.
+            account_sid_of: Called with an account; its SID as text.
+            service_account: The account the server runs as, as
+                :class:`WindowsServiceAccount`; None is the real one.
         """
         self._join = join
         self.module_dir = join(state_dir, OLLAMA_NAME)
+        self._listed_dirs = [state_dir, ntpath.dirname(state_dir)]
         self.data_dir = join(state_dir, OLLAMA_DATA_DIR_NAME)
         self.program_path = join(
             self.module_dir, OLLAMA_PROGRAM_DIR_NAME, OLLAMA_WINDOWS_PROGRAM_NAME
@@ -206,6 +234,21 @@ class OllamaWindowsApplier:
         self._is_plain = is_plain
         self._files = files if files is not None else WindowsPlainFiles()
         self._kept_dir = join(self.module_dir, OLLAMA_KEPT_DIR_NAME)
+        self._folder_access = folder_access
+        self._account_sid_of = account_sid_of
+        self._service_account = (
+            service_account
+            if service_account is not None
+            else WindowsServiceAccount(
+                name=OLLAMA_WINDOWS_ACCOUNT,
+                full_name=OLLAMA_WINDOWS_ACCOUNT_FULL_NAME,
+                state_dir=state_dir,
+                powershell=self._powershell,
+                run_command=run_command,
+                sleep=sleep,
+                join=join,
+            )
+        )
 
     def person_unit_path(self) -> str:
         """Empty: a person's unit is Linux's."""
@@ -373,23 +416,52 @@ class OllamaWindowsApplier:
                 raise
 
     def ensure_account(self, *, log=None) -> bool:
-        """Make nothing: the server runs as SYSTEM.
+        """Make the account when it is missing and read it back, then give it the data directory where it is not its own.
+
+        The data directory's access list is set whole on its handle: the
+        account's modify, SYSTEM's and the administrators' full control,
+        each inherited. The account lists the state root and the agent's
+        folder above it, an entry inherited by nothing.
 
         Args:
-            log: Unused: nothing is handed over.
+            log: Unused: nothing is left outside the data directory.
 
         Returns:
-            Always False.
+            Whether the data directory changed hands.
+
+        Raises:
+            ModuleApplyError: ``user_create_failed {user, detail}`` when the
+                account cannot be made or does not read back.
+            OSError: When the data directory cannot be made or its access
+                list set.
         """
-        return False
+        self._service_account.ensure()
+        for directory in self._listed_dirs:
+            let_account_list(self._run, directory, OLLAMA_WINDOWS_ACCOUNT)
+        access = (
+            self._folder_access
+            if self._folder_access is not None
+            else WindowsFolderAccess()
+        )
+        if not os.path.isdir(self.data_dir):
+            os.makedirs(self.data_dir)
+            access.leave_to(self.data_dir, OLLAMA_WINDOWS_ACCOUNT, "M")
+            return False
+        sid = self._account_sid_of(OLLAMA_WINDOWS_ACCOUNT)
+        if sid in access.allowed_sids(self.data_dir):
+            return False
+        access.leave_to(self.data_dir, OLLAMA_WINDOWS_ACCOUNT, "M")
+        return True
 
     def apply(
         self, *, environment: "dict | None" = None, is_started: bool = True
     ) -> str:
-        """Write the script and register the task; with ``is_started``, run it.
+        """Write the script and register the task under the account's login; with ``is_started``, run it.
 
-        A task whose description names another script is registered again,
-        and a running one is stopped first.
+        A task whose description names another script or login is
+        registered again, a running one stopped first. A task to be started
+        that does not run is registered again with the login before its
+        start.
 
         Args:
             environment: The settings' variables.
@@ -411,22 +483,26 @@ class OllamaWindowsApplier:
             environment=environment,
         )
         write_if_changed(self.script_path, script, 0o644)
-        description = task_description(script)
+        password = self._service_account.password()
+        description = task_description(script, OLLAMA_WINDOWS_ACCOUNT, password)
         held = self._powershell.call("task_read", {"task": OLLAMA_WINDOWS_TASK})
         is_running = held.get("state") == TASK_RUNNING
         is_changed = (
             not held.get("is_present") or held.get("description") != description
         )
-        if is_changed:
+        if is_changed or (is_started and not is_running):
             if is_running:
                 self._end()
             self._powershell.call(
-                "task_write_system",
+                "task_write",
                 {
                     "task": OLLAMA_WINDOWS_TASK,
+                    "account": OLLAMA_WINDOWS_ACCOUNT,
+                    "password": password,
                     "description": description,
                     "program": WINDOWS_SHELL,
                     "arguments": subprocess.list2cmdline(["/c", self.script_path]),
+                    "priority": OLLAMA_WINDOWS_TASK_PRIORITY,
                 },
             )
         if not is_started:
@@ -451,10 +527,13 @@ class OllamaWindowsApplier:
         return held.get("state") == TASK_RUNNING
 
     def uninstall(self) -> str:
-        """Unregister the task and delete the program and its script; the data directory stays.
+        """Unregister the task, delete the program and its script, and remove the account; the data directory stays.
 
         Returns:
             Empty.
+
+        Raises:
+            OSError: When the host, icacls or the policy fails.
         """
         self._end()
         self._powershell.call("task_remove", {"task": OLLAMA_WINDOWS_TASK})
@@ -464,6 +543,10 @@ class OllamaWindowsApplier:
             if not os.path.exists(self.module_dir):
                 break
             self._sleep(OLLAMA_WINDOWS_REMOVE_RETRY_S)
+        if self._service_account.read()["is_present"]:
+            for directory in self._listed_dirs:
+                take_account_off(self._run, directory, OLLAMA_WINDOWS_ACCOUNT)
+        self._service_account.remove()
         return ""
 
     def journal_units(self) -> list:
