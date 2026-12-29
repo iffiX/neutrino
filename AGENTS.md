@@ -71,6 +71,7 @@ and leave this pointing at it.**
 | [doc-author/](skills/doc-author/SKILL.md) | Writing any `.md`: the gate before drafting, the kind of page, the rules and budgets, each language's register, the checklist after. |
 | [design/general/min_support.md](skills/core-code-author/design/general/min_support.md) | Changing a dependency, a build container, or a `Depends` or `Requires` line: the glibc floor of each package and what sets it, the versions the hub, the agent and the client require of the system, and how a build holds the floor. |
 | [agent_work_rule/release.md](skills/core-code-author/agent_work_rule/release.md) | Cutting a release: the tag, the changelog prefixes, and which package each platform installs. |
+| [agent_work_rule/security.md](skills/core-code-author/agent_work_rule/security.md) | Announcing a weakness in a published version: the `NSEC` number, the issue, the GitHub advisory's title and fields, the CVE, the `security:` notes line. |
 
 ## Commands
 

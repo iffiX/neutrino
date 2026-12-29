@@ -119,6 +119,9 @@ conventions explicit so nobody drifts.
      all three packages; hub, agent and client share a version and are
      compatible by protocol number; changelog lines are `feature:` / `change:` /
      `fix:` / `docs:` and nothing else; which file each platform installs.
+   - [agent_work_rule/security.md](agent_work_rule/security.md) — a weakness
+     in a published version: its `NSEC` number, the issue, the GitHub advisory's
+     title and fields, the CVE and its `security:` release notes line.
 
 5. **Hygiene** — the anti-patterns to remove on sight.
    - [kill_on_sight.md](kill_on_sight.md) — self-check this before you finish.
