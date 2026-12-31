@@ -191,3 +191,13 @@ def test_today_s_line_carries_today_s_actual_and_equivalent_cost():
     assert '{equivalentToday === "" ? "—" : equivalentToday}' in source
     assert 't("ui.ai.cost_today")' in source
     assert 't("ui.ai.equivalent_cost_today")' in source
+
+
+def test_the_cache_rate_and_the_line_under_it_share_one_denominator():
+    """``input_tokens`` already holds what the cache served."""
+    usage = flat(FRONTEND_SRC_DIR / "ai_usage.ts")
+    overview = flat(FRONTEND_SRC_DIR / "components/ai_usage_overview.tsx")
+
+    assert "shareOf(counters.cache_read_tokens, counters.input_tokens)" in usage
+    assert "prompt: formatCompact(totals.input_tokens)," in overview
+    assert "input_tokens + totals.cache_read_tokens" not in overview

@@ -168,9 +168,7 @@ function UsageBody({ data }: UsageBodyProps) {
             hasTraffic
               ? t("ui.usage.cache_read_of", {
                   read: formatCompact(totals.cache_read_tokens),
-                  prompt: formatCompact(
-                    totals.input_tokens + totals.cache_read_tokens,
-                  ),
+                  prompt: formatCompact(totals.input_tokens),
                 })
               : t("ui.usage.no_requests")
           }
