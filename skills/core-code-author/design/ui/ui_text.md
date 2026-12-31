@@ -1116,6 +1116,15 @@ Terminals page").
 | `ui.network.field_country_code` | Country code | 国家代码 |
 | `ui.network.error_country_code` | Two letters, such as DE. 5 GHz needs one. | 两个字母，例如 CN。5 GHz 需要国家代码。 |
 
+## The update dialog's words
+
+| Key | English | Chinese |
+| --- | --- | --- |
+| `ui.settings.update_download_progress` | {percent}%, {done} of {total} | {percent}%，{done} / {total} |
+| `ui.settings.update_download_speed` | {speed}/s, {left} left | {speed}/s，剩余 {left} |
+| `ui.settings.update_download_site` | from {site} | 来自 {site} |
+| `ui.settings.update_download_site_connections` | from {site}, {count} connections | 来自 {site}，{count} 个连接 |
+
 ## The dead exits notice's words
 
 | Key | English | Chinese |

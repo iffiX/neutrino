@@ -2106,6 +2106,18 @@ export interface HubUpdateProgress {
 /** The kind of package the hub was installed from; empty in a checkout. */
 export type HubPackageFamily = "" | "deb" | "rpm" | "arch" | "msi" | "pkg";
 
+/** The numbers of the package's download while an update is staged. */
+export interface HubUpdateDownload {
+  file: string;
+  /** The host serving it. */
+  site: string;
+  received_bytes: number;
+  /** 0 while no site named the size. */
+  total_bytes: number;
+  speed_bytes: number;
+  connections: number;
+}
+
 export interface HubReleaseView {
   current: string;
   is_packaged: boolean;
@@ -2113,6 +2125,8 @@ export interface HubReleaseView {
   /** The directory the hub writes its logs to. */
   log_root: string;
   update: HubUpdateRecord | null;
+  /** What the staging task downloads, null while it downloads nothing. */
+  download: HubUpdateDownload | null;
   task_id: string | null;
 }
 

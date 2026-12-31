@@ -15,3 +15,24 @@
 .update_dialog_progress {
   padding-top: var(--space-4);
 }
+
+.update_download {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.update_download .meter {
+  --meter-track-width: 100%;
+
+  display: flex;
+}
+
+.update_download_line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  justify-content: space-between;
+}

@@ -2,10 +2,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { DialogLayer } from "./dialog_layer";
 import { Icon } from "./icon";
+import { Meter } from "./meter";
 import { Spinner } from "./spinner";
 import { apiGet, apiPost, describeError } from "../api_client";
+import { formatBytes } from "../format_bytes";
+import { formatDuration } from "../format_duration";
 import { t, useLanguage } from "../i18n";
 import { stripAnsi } from "../strip_ansi";
+import { usePolledResource } from "../use_polled_resource";
 import { useTaskStream } from "../use_task_stream";
 import {
   closeUpdateDialog,
@@ -15,6 +19,8 @@ import {
 import type { UpdateDialogState } from "../use_update_dialog";
 import type {
   AuthState,
+  HubReleaseView,
+  HubUpdateDownload,
   HubUpdateProgress,
   HubUpdateRequest,
   HubUpdateStage,
@@ -27,7 +33,8 @@ import "./update_dialog.css";
 /**
  * The dialog an update of the hub runs in, from the confirmation to its end.
  *
- * It asks, then streams the staging task. When the stream ends the install
+ * It asks, then streams the staging task, with a bar of the package's download
+ * over the task's lines. When the stream ends the install
  * restarts the panel, and the dialog keeps the staging lines and reads the
  * update's stage from the public display route, signed in or not, until the
  * stage is final, then shows one line with the result. It is drawn above the
@@ -37,6 +44,8 @@ import "./update_dialog.css";
 
 /** How often the display route is read once the staging has handed over. */
 const DISPLAY_POLL_INTERVAL_MS = 2000;
+/** How often the download's numbers are read while the update is staged. */
+const DOWNLOAD_POLL_INTERVAL_MS = 1000;
 /** How long the panel goes unanswered before the dialog says so. */
 const UNANSWERED_LIMIT_MS = 10 * 60_000;
 
@@ -95,6 +104,14 @@ function UpdateDialogModal({ dialog }: UpdateDialogModalProps) {
         : taskId === null
           ? "ask"
           : "staging";
+  const isStaging =
+    phase === "staging" ||
+    (phase === "following" && progress?.stage === "preparing");
+  const release = usePolledResource<HubReleaseView>(
+    isStaging ? "/hub/setting/release" : null,
+    DOWNLOAD_POLL_INTERVAL_MS,
+  );
+  const download = isStaging ? (release.data?.download ?? null) : null;
   const isDismissable =
     phase === "ask" ||
     phase === "staging_failed" ||
@@ -298,6 +315,7 @@ function UpdateDialogModal({ dialog }: UpdateDialogModalProps) {
 
         {phase !== "ask" && (
           <div className="update_modal_fields update_dialog_progress">
+            {download !== null && <DownloadBar download={download} />}
             {streamLines.length > 0 && (
               <pre className="log_output update_dialog_log" ref={logRef}>
                 {stripAnsi(joinPercentLines(streamLines).join("\n"))}
@@ -363,6 +381,55 @@ function UpdateDialogModal({ dialog }: UpdateDialogModalProps) {
         )}
       </div>
     </DialogLayer>
+  );
+}
+
+interface DownloadBarProps {
+  download: HubUpdateDownload;
+}
+
+/** The package's download: its bar, how much is here, how fast it comes and
+ * how long is left, and the site with its connections. */
+function DownloadBar({ download }: DownloadBarProps) {
+  const {
+    site,
+    received_bytes: received,
+    total_bytes: total,
+    speed_bytes: speed,
+    connections,
+  } = download;
+  const percent = total > 0 ? Math.floor((100 * received) / total) : 0;
+  return (
+    <div className="update_download">
+      <Meter percent={percent} tone="accent" />
+      <div className="update_download_line">
+        <span>
+          {total > 0
+            ? t("ui.settings.update_download_progress", {
+                percent,
+                done: formatBytes(received),
+                total: formatBytes(total),
+              })
+            : formatBytes(received)}
+        </span>
+        {speed > 0 && received < total && (
+          <span>
+            {t("ui.settings.update_download_speed", {
+              speed: formatBytes(speed),
+              left: formatDuration(Math.ceil((total - received) / speed)),
+            })}
+          </span>
+        )}
+      </div>
+      <span className="faint">
+        {connections > 1
+          ? t("ui.settings.update_download_site_connections", {
+              site,
+              count: connections,
+            })
+          : t("ui.settings.update_download_site", { site })}
+      </span>
+    </div>
   );
 }
 

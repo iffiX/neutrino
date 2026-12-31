@@ -377,6 +377,22 @@ stay in the hub's task record and the agent's own log. A module that failed
 shows the agent's code as its error line under its state, and an apply that
 ended in a failure shows no success notice.
 
+### The update dialog's download
+
+While an update of the hub is staged, its dialog shows the download above the
+task's lines. The numbers come from `download` of `GET
+/api/hub/setting/release`, read once a second, and never from a line's text.
+
+| Part | Content |
+| --- | --- |
+| The bar | a `meter` in the accent tone, as wide as the dialog |
+| The first line | `ui.settings.update_download_progress {percent, done, total}` at the left, and `ui.settings.update_download_speed {speed, left}` at the right while bytes arrive |
+| The second line, faint | `ui.settings.update_download_site {site}`, or `ui.settings.update_download_site_connections {site, count}` over more than one connection |
+
+A download picked up from a partial opens at the share it holds, and the
+task's lines name it. The lines hold one row per step: the numbers of a
+running download are in the bar alone.
+
 ## Empty states and loading
 
 While a page's first load is in flight it shows a `skeleton` roughly the height
