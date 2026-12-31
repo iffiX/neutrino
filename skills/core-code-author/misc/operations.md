@@ -200,7 +200,10 @@ package into `/var/lib/neutrino/hub/hub_update/`, checks it against the release'
 the transient unit `neutrino_hub_update` with `update.sh` from that directory.
 The unit runs the package manager and reads `nhub --version`: a version other
 than the target fails the update at once, and a box still on the version it
-started from is left as it is. With the target in place it holds a gate of up
+started from is left as it is. The steps then hold up to three lines of the
+package manager's own error, `E:` lines from apt, in English whatever language
+the box speaks: a damaged package list of any other repository stops apt
+before it reads the hub's package. With the target in place it holds a gate of up
 to 180 seconds:
 `neutrino_hub_web` and whichever of `neutrino_hub_router` and
 `neutrino_hub_dnsmasq` were running must be active, `GET /api/hub/display`

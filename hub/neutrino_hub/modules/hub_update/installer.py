@@ -47,6 +47,9 @@ from neutrino_hub.modules.hub_update.constants import (
     HUB_UPDATE_SERVICE_WINDOWS,
     HUB_UPDATE_DIR_MODE,
     HUB_UPDATE_DIR_NAME,
+    HUB_UPDATE_ERROR_LINE,
+    HUB_UPDATE_ERROR_LINE_LENGTH,
+    HUB_UPDATE_ERROR_LINES_KEPT,
     HUB_UPDATE_DNF_LOCK_TEXT,
     HUB_UPDATE_FETCH_LIMIT_BYTES,
     HUB_UPDATE_GATE_POLL_S,
@@ -212,6 +215,8 @@ SCRIPT = r"""#!/bin/sh
 # Written by neutrino_hub.modules.hub_update; runs as the transient unit
 # @UNIT@. Do not edit.
 umask 022
+LC_ALL=C.UTF-8
+export LC_ALL
 STATE=@STATE@
 LOG=@LOG@
 FROM=@FROM@
@@ -273,6 +278,10 @@ finish() {
     step @STEP_DONE@
     [ "$STAGE" = @STAGE_INSTALLED@ ] && exit 0
     exit 1
+}
+
+errors() {
+    grep -E @ERROR_LINE@ "$LOG" | head -n @ERROR_LINES_KEPT@ | cut -c 1-@ERROR_LINE_LENGTH@
 }
 
 why() {
@@ -345,6 +354,8 @@ if [ "$code" = 0 ] && [ "$seen" = "$TO" ]; then
 else
     REASON=@REASON_INSTALL_FAILED@
     step "install failed: $(why "$code" "$seen")"
+    said=$(errors)
+    [ -z "$said" ] || step "$said"
     if [ "$seen" = "$FROM" ]; then
         step "nothing changed, still $FROM"
         finish @STAGE_ROLLED_BACK@ "$REASON"
@@ -436,6 +447,10 @@ finish() {
     exit 0
 }
 
+errors() {
+    grep -E @ERROR_LINE@ "$LOG" | head -n @ERROR_LINES_KEPT@ | cut -c 1-@ERROR_LINE_LENGTH@
+}
+
 why() {
     if [ "$1" != 0 ]; then
         echo "$MANAGER exited $1"
@@ -490,6 +505,8 @@ if [ "$code" = 0 ] && [ "$seen" = "$TO" ]; then
 else
     REASON=@REASON_INSTALL_FAILED@
     step "install failed: $(why "$code" "$seen")"
+    said=$(errors)
+    [ -z "$said" ] || step "$said"
     if [ "$seen" = "$FROM" ]; then
         step "nothing changed, still $FROM"
         finish @STAGE_ROLLED_BACK@ "$REASON"
@@ -1016,6 +1033,9 @@ def render_script(
         "@GATE_TIMEOUT@": str(int(gate_timeout_s)),
         "@POLL@": str(poll_s),
         "@OUTPUT_LIMIT@": str(int(output_limit_bytes)),
+        "@ERROR_LINE@": shlex.quote(HUB_UPDATE_ERROR_LINE),
+        "@ERROR_LINES_KEPT@": str(HUB_UPDATE_ERROR_LINES_KEPT),
+        "@ERROR_LINE_LENGTH@": str(HUB_UPDATE_ERROR_LINE_LENGTH),
         "@HEALTH_PATH@": shlex.quote(HUB_UPDATE_HEALTH_PATH),
         "@SETTINGS@": shlex.quote(str(HUB_UPDATE_PANEL_SETTINGS_PATH)),
         "@AUTHORITY@": shlex.quote(str(HUB_UPDATE_PANEL_AUTHORITY_PATH)),
@@ -1738,6 +1758,9 @@ def _render_system_script(
             "@GATE_TIMEOUT@": str(int(gate_timeout_s)),
             "@POLL@": str(poll_s),
             "@OUTPUT_LIMIT@": str(int(output_limit_bytes)),
+            "@ERROR_LINE@": shlex.quote(HUB_UPDATE_ERROR_LINE),
+            "@ERROR_LINES_KEPT@": str(HUB_UPDATE_ERROR_LINES_KEPT),
+            "@ERROR_LINE_LENGTH@": str(HUB_UPDATE_ERROR_LINE_LENGTH),
             "@SETTINGS@": quote(str(HUB_UPDATE_PANEL_SETTINGS_PATH)),
             "@AUTHORITY@": quote(str(HUB_UPDATE_PANEL_AUTHORITY_PATH)),
             "@MANAGER@": quote(MANAGER_NAMES[plan.family]),

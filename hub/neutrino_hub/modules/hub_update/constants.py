@@ -66,6 +66,11 @@ HUB_UPDATE_PANEL_AUTHORITY_PATH = (
 HUB_UPDATE_GATE_TIMEOUT_S = 180
 HUB_UPDATE_GATE_POLL_S = 2
 HUB_UPDATE_OUTPUT_LIMIT_BYTES = 4 * 1024
+# The lines of a failed install's log that name the error, as grep -E reads
+# them: apt's, dnf's and rpm's, pacman's, dpkg's and the macOS installer's.
+HUB_UPDATE_ERROR_LINE = "^(E: |[Ee]rror: .|dpkg: error|installer: .*([Ee]rror|failed)| *Problem( [0-9]+)?: )"
+HUB_UPDATE_ERROR_LINES_KEPT = 3
+HUB_UPDATE_ERROR_LINE_LENGTH = 300
 # The package manager waits this long for another install to release its lock.
 HUB_UPDATE_LOCK_TIMEOUT_S = 300
 # The file pacman holds while it runs, which it does not wait for itself.

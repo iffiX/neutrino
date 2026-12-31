@@ -211,6 +211,7 @@ def test_a_mac_install_that_changed_nothing_is_not_rolled_back(mac):
     assert raw["reason"] == "package_install_failed"
     assert raw["steps"][len(HANDED_OVER) :] == [
         "install failed: installer exited 1",
+        "installer: failed",
         "nothing changed, still 0.5.0",
         "done",
     ]

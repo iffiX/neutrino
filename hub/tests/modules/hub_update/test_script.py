@@ -201,12 +201,60 @@ def test_a_package_manager_that_changed_nothing_is_failed_at_once(box):
     assert raw["steps"] == [
         *HANDED_OVER,
         "install failed: apt-get exited 100",
+        "dpkg: error",
         "nothing changed, still 0.3.0",
         "done",
     ]
     assert len(installs(directory)) == 1
     assert not (directory / "probes").exists()
     assert "dpkg: error" in raw["output"]
+
+
+def test_the_steps_name_what_the_package_manager_said_was_wrong(box):
+    """A damaged list of another repository stops apt before it reads ours."""
+    said = [
+        "E: Encountered a section with no Package: header",
+        "E: Problem with MergeList /var/lib/apt/lists/apt.example.com_Packages",
+        "E: The package lists or status file could not be parsed or opened.",
+        "E: a fourth line",
+    ]
+    lines = "\n".join(["Reading package lists...", *said])
+    stub(box[0], "apt-get", body=f"cat <<'END'\n{lines}\nEND\nexit 100")
+
+    _, raw = run_script(box)
+
+    assert raw["steps"][len(HANDED_OVER) :] == [
+        "install failed: apt-get exited 100",
+        *said[:3],
+        "nothing changed, still 0.3.0",
+        "done",
+    ]
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "Error: Transaction test error:",
+        " Problem: conflicting requests",
+        "error: failed to commit transaction (conflicting files)",
+        "dpkg: error processing archive /tmp/x.deb (--unpack):",
+    ],
+)
+def test_every_package_managers_error_line_is_a_step(box, line):
+    stub(box[0], "apt-get", body=f"echo '{line}'; echo 'nothing else'; exit 1")
+
+    _, raw = run_script(box)
+
+    assert raw["steps"][len(HANDED_OVER) :][1] == line
+    assert "nothing else" not in raw["steps"]
+
+
+def test_the_install_answers_in_english_whatever_the_box_speaks(box):
+    stub(box[0], "apt-get", body='echo "E: $LC_ALL"; exit 100')
+
+    _, raw = run_script(box)
+
+    assert "E: C.UTF-8" in raw["steps"]
 
 
 def test_a_package_manager_that_exits_zero_and_installs_nothing_is_failed(box):
@@ -237,6 +285,7 @@ def test_a_package_manager_that_failed_halfway_brings_the_rollback_in(box):
     assert raw["reason"] == "package_install_failed"
     assert raw["steps"][len(HANDED_OVER) :] == [
         "install failed: apt-get exited 100",
+        "dpkg: error",
         "rolled back to 0.3.0",
         "done",
     ]
