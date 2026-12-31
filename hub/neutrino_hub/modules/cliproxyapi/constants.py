@@ -5,7 +5,7 @@ from neutrino_hub.utils.constants import UTILS_STATE_ROOT, carried_program
 # What the hub's package carries, what the panel reports and what the
 # provisioner would fetch on a machine running from a checkout. The
 # packaging reads CLIPROXYAPI_ASSETS below.
-CLIPROXYAPI_VERSION = "8.1.37"
+CLIPROXYAPI_VERSION = "8.1.43"
 # Carried by the hub's package, under the hub's own prefix rather than
 # /usr/local, which belongs to whoever administers the machine.
 CLIPROXYAPI_BINARY_PATH = carried_program("cli-proxy-api")
@@ -170,23 +170,23 @@ CLIPROXYAPI_RELEASE_URL = (
 )
 CLIPROXYAPI_ASSETS = {
     ("linux", "amd64"): (
-        "CLIProxyAPI_8.1.37_linux_amd64.tar.gz",
-        "e63e89304a3be3a43351acc6a204b6a84b54759ce220fae53e7e99fda5548044",  # scan: allow
+        "CLIProxyAPI_8.1.43_linux_amd64.tar.gz",
+        "52d1f57d8ba8d295ca5464180a4f867969d9ea3b4de4d6839d65370ee32f1e3a",  # scan: allow
     ),
     ("linux", "arm64"): (
-        "CLIProxyAPI_8.1.37_linux_aarch64.tar.gz",
-        "d565cb943f420bae23ed3bbc29f9842c93c8fc105b95d52578447209f855e837",  # scan: allow
+        "CLIProxyAPI_8.1.43_linux_aarch64.tar.gz",
+        "390dee855771640fc4f9e54e80d25d197b8e5a3b3563c4e9294e3f49597a7408",  # scan: allow
     ),
     ("darwin", "amd64"): (
-        "CLIProxyAPI_8.1.37_darwin_amd64.tar.gz",
-        "559d9342e5b2956935b7c68ac6b5dab1a399d88b8356f58972a9779a301b3187",  # scan: allow
+        "CLIProxyAPI_8.1.43_darwin_amd64.tar.gz",
+        "9fbfe1ea60a7486a1ea0d6dbb580e6457de02d4031ee81b5555e15669aaec78f",  # scan: allow
     ),
     ("darwin", "arm64"): (
-        "CLIProxyAPI_8.1.37_darwin_aarch64.tar.gz",
-        "2b738c49af3e391e7bc6dd64148e03145fa080bd663bc97567dfc5b1aac34537",  # scan: allow
+        "CLIProxyAPI_8.1.43_darwin_aarch64.tar.gz",
+        "80a650fde854bfc77697a1d97c0cb4341f2f5eb694b2c54b726929f903557e97",  # scan: allow
     ),
     ("windows", "amd64"): (
-        "CLIProxyAPI_8.1.37_windows_amd64.zip",
-        "4519881c04fb9231c95628978e27d0c139b958289edab010d88ed4e3e168ee04",  # scan: allow
+        "CLIProxyAPI_8.1.43_windows_amd64.zip",
+        "eb11a4fe5e6a969ba1ba62172f479fbb18eb77ecdbc5d05b9c1508f9abf03484",  # scan: allow
     ),
 }
