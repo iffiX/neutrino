@@ -186,6 +186,91 @@ UTILS_FETCH_DOCUMENT_LIMIT_BYTES = 4 * 1024 * 1024
 # this many seconds when the percent moves slower or the size is unknown.
 UTILS_FETCH_PROGRESS_PERCENT_STEP = 5
 UTILS_FETCH_PROGRESS_INTERVAL_S = 2.0
+# A download over several connections (design/agent/module_install.md, "A slow
+# download"): it starts when a source serves fewer bytes a second than this,
+# over this many seconds of the running download once it had this long to
+# settle, while at least this many bytes are left. A probe that ran out of
+# time on such a source starts it at once.
+UTILS_FETCH_PARALLEL_BELOW_BYTES_S = 2_000_000
+UTILS_FETCH_PARALLEL_AFTER_S = 3.0
+UTILS_FETCH_PARALLEL_SETTLE_S = 2.0
+UTILS_FETCH_PARALLEL_MIN_BYTES = 1024 * 1024
+# The connections a slow download starts with and the most it opens. Every
+# ramp the count doubles while the total speed grew by this factor since the
+# last ramp. A ramp that raised nothing goes back, and the next try comes
+# after the hold.
+UTILS_FETCH_CONNECTIONS_START = 4
+UTILS_FETCH_CONNECTIONS_MAX = 16
+UTILS_FETCH_RAMP_S = 4.0
+UTILS_FETCH_RAMP_WINDOW_S = 2.0
+UTILS_FETCH_RAMP_FACTOR = 1.05
+UTILS_FETCH_RAMP_HOLD_S = 20.0
+# A range is this many seconds of a connection's speed, within these sizes.
+# An idle connection takes half of a range that has at least twice the split
+# size left.
+UTILS_FETCH_RANGE_S = 8.0
+UTILS_FETCH_RANGE_MIN_BYTES = 256 * 1024
+UTILS_FETCH_RANGE_MAX_BYTES = 8 * 1024 * 1024
+UTILS_FETCH_SPLIT_MIN_BYTES = 64 * 1024
+# How often each connection's speed is compared with the usual one, while
+# every connection has a range and once one is idle, and the share of the
+# usual speed under which a connection is closed.
+UTILS_FETCH_LOOK_S = 8.0
+UTILS_FETCH_LOOK_IDLE_S = 3.0
+UTILS_FETCH_SLOW_SHARE = 0.5
+# How long a connection may take to open, how often the connections are
+# looked after, and the longest pause before a failed connection opens again.
+UTILS_FETCH_CONNECT_S = 5.0
+UTILS_FETCH_TICK_S = 0.1
+UTILS_FETCH_RETRY_MAX_S = 2.0
+# A source fails after this many refused requests in a row, once this many
+# seconds brought no byte.
+UTILS_FETCH_REFUSALS_MAX = 3
+UTILS_FETCH_REFUSED_S = 5.0
+# How often a page reads a download's numbers at most.
+UTILS_FETCH_REPORT_INTERVAL_S = 0.5
+
+# A partial file's name before its digest, its record's name after it, how
+# often a running download writes the record, and how long an unfinished
+# partial is kept.
+UTILS_PARTIAL_PREFIX = ".partial_"
+UTILS_PARTIAL_RECORD_SUFFIX = ".json"
+UTILS_PARTIAL_RECORD_INTERVAL_S = 2.0
+UTILS_PARTIAL_RECORD_LIMIT_BYTES = 256 * 1024
+UTILS_PARTIAL_KEEP_S = 7 * 24 * 60 * 60
+
+# A GitHub release file: the site, its API, the names of its file servers, and
+# the public hosts file with the one file-server name it lists.
+UTILS_GITHUB_HOST = "github.com"
+UTILS_GITHUB_API_HOST = "api.github.com"
+UTILS_GITHUB_FILE_HOSTS = (
+    "release-assets.githubusercontent.com",
+    "objects.githubusercontent.com",
+)
+UTILS_GITHUB_HOSTS_URL = "https://raw.hellogithub.com/hosts"
+UTILS_GITHUB_HOSTS_FILE_NAME = "objects.githubusercontent.com"
+UTILS_GITHUB_HOSTS_LIMIT_BYTES = 256 * 1024
+# Addresses of GitHub's file servers, the same list install.sh and install.ps1
+# hold.
+UTILS_GITHUB_FILE_ADDRESSES = (
+    "185.199.108.133",  # scan: allow
+    "185.199.109.133",  # scan: allow
+    "185.199.110.133",  # scan: allow
+    "185.199.111.133",  # scan: allow
+    "185.199.108.154",  # scan: allow
+    "185.199.109.154",  # scan: allow
+    "185.199.110.154",  # scan: allow
+    "185.199.111.154",  # scan: allow
+    "151.101.64.133",  # scan: allow
+    "151.101.128.133",  # scan: allow
+    "151.101.192.133",  # scan: allow
+)
+# How long the hosts file is waited for, one ask for a file's signed address
+# takes, and GitHub is asked again while no ask gave one.
+UTILS_GITHUB_HOSTS_WAIT_S = 1.5
+UTILS_GITHUB_LINK_TRY_S = 5.0
+UTILS_GITHUB_LINK_WAIT_S = 60.0
+
 # A program's own User-Agent, which the GitHub API requires, and no browser's:
 # a mirror that answers a browser with a page of its own hands a program the
 # file itself.
