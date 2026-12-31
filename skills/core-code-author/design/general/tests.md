@@ -137,7 +137,7 @@ The driver's unit tests are a module of it, `crate::headless::tests`, run by
 | File | What its tests pin |
 | --- | --- |
 | `headless_tests.rs` | `--app` and its aliases, `--json`, a flag as `--name value` and `--name=value`, a missing value and an unknown command refused `usage` with exit 2, an unknown app `unknown_app`; each kind of the desktop's error and a keyed one turned into its code; the JSON of `apps` naming the 19 apps; on a store in a temporary home, `add`, `use`, `list` and `current` for Claude Code, `provider_exists`, `provider_not_found`, `provider_in_use`, `confirmation_needed`, a provider that needs the router refused `needs_router`, `forget` leaving the live file as it was and clearing the current pointer; `settings set` stored; nothing written under the home's `.cc-switch` |
-| `packaging/ci/check_cc_switch.py` | the client's command shapes for all 19 apps against a built binary in a throwaway home: each app's live file naming the hub after `add` and `use`, the person's files back after the switch back, and `add` and `use` writing what `import-link` and `use` write, for each app but CodeBuddy, Qoder and OpenCode |
+| `packaging/ci/check_cc_switch.py` | the client's command shapes for all 20 apps against a built binary in a throwaway home: each app's live file naming the hub after `add` and `use`, the person's files back after the switch back, and `add` and `use` writing what `import-link` and `use` write, for each app but CodeBuddy, Qoder and OpenCode |
 
 ## The agent block
 

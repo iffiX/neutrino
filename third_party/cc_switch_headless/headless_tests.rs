@@ -219,7 +219,7 @@ fn a_keyed_error_carries_its_english_message() {
 // --- commands that open no store ---
 
 #[test]
-fn apps_names_the_desktop_s_19_apps() {
+fn apps_names_the_desktop_s_20_apps() {
     let reply = ok_json(&["--json", "apps"]);
     let ids: Vec<&str> = reply["apps"]
         .as_array()
@@ -229,7 +229,7 @@ fn apps_names_the_desktop_s_19_apps() {
         .collect();
     let expected: Vec<&str> = AppType::all().map(|app| app.spec().id).collect();
     assert_eq!(ids, expected);
-    assert_eq!(ids.len(), 19);
+    assert_eq!(ids.len(), 20);
     let opencode = reply["apps"]
         .as_array()
         .expect("apps")

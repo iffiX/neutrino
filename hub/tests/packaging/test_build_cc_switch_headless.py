@@ -187,9 +187,9 @@ def test_the_archive_holds_the_binary_and_its_licence_at_its_top(tmp_path, targe
     binary.write_bytes(b"binary")
     licence = build.cc_switch_assets.CC_SWITCH_LICENSE_PATH.read_bytes()
 
-    archive = build.write_archive(binary, target, "4.0.61-1a2b3c4d", tmp_path / "dist")
+    archive = build.write_archive(binary, target, "4.0.66-1a2b3c4d", tmp_path / "dist")
 
-    assert archive.name == f"cc-switch-headless-v4.0.61-1a2b3c4d-{target}" + (
+    assert archive.name == f"cc-switch-headless-v4.0.66-1a2b3c4d-{target}" + (
         ".zip" if target.startswith("windows") else ".tar.gz"
     )
     assert build.cc_switch_assets.is_release_file(archive.name)

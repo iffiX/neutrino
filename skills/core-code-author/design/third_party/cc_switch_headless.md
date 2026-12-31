@@ -18,7 +18,7 @@ agent run it for is in [hub_components/ai.md](../hub_components/ai.md) and
 
 | Rule | Reason |
 | --- | --- |
-| The driver is a module of the desktop's library crate, `crate::headless`, with its binary `src/bin/cc-switch-headless.rs` beside the desktop's own. It writes no tool file itself: every write goes through the desktop's `ProviderService`, `McpService` and database. | Each of the desktop's 19 apps gets the files the desktop writes for it. The CLI fork `SaladDay/cc-switch-cli` stops at 7 apps on purpose and keeps a provider service of its own, so each further app is a port. |
+| The driver is a module of the desktop's library crate, `crate::headless`, with its binary `src/bin/cc-switch-headless.rs` beside the desktop's own. It writes no tool file itself: every write goes through the desktop's `ProviderService`, `McpService` and database. | Each of the desktop's 20 apps gets the files the desktop writes for it. The CLI fork `SaladDay/cc-switch-cli` stops at 7 apps on purpose and keeps a provider service of its own, so each further app is a port. |
 | Each command opens the store with the window's startup steps that touch providers, in the window's order. It finishes a half-written tool file, takes each tool's live configuration never seen before in as the provider `default`, then reads DeepSeek Harness's profiles, the official providers and the additive apps' live providers. | A store opened any other way lacks the person's own configuration, and a switch back has nothing to return to. |
 | The store and the device directory, `settings.json` and `live-state.json` among it, are the directory `CC_SWITCH_CONFIG_DIR` names, and `~/.cc-switch` when the variable is unset. | The client and the agent each keep a store of their own, so the person's own CC Switch app never lists the hub's provider. The desktop keeps the device directory in `~/.cc-switch` even when its database moves. |
 | A provider the desktop serves through its local router is refused with `needs_router`: a protocol the tool does not speak, a full URL, an OAuth account. | The router runs inside the desktop's window process, and this command leaves nothing running. |
@@ -31,10 +31,10 @@ agent run it for is in [hub_components/ai.md](../hub_components/ai.md) and
 cc-switch-headless [--app <app>] [--json] <command> ...
 ```
 
-`--app` names one of the desktop's 19 app ids: `claude`, `claude-desktop`,
+`--app` names one of the desktop's 20 app ids: `claude`, `claude-desktop`,
 `codex`, `gemini`, `grokbuild`, `opencode`, `openclaw`, `hermes`, `pi`,
 `mcode`, `kimi`, `dsh`, `agy`, `omp`, `copilot`, `workbuddy`, `codebuddy`,
-`zcode` and `qoder`. It is `claude` when left out. The desktop's aliases are
+`zcode`, `qoder` and `stepcode`. It is `claude` when left out. The desktop's aliases are
 taken too, and the CLI fork's `open-code` and `open-claw`. `--json` prints
 one JSON document on standard output and nothing else, and `--version`
 prints the version.
@@ -74,7 +74,7 @@ the message and the code in brackets go to standard error.
 | Code | When |
 | --- | --- |
 | `usage` | An unknown command or flag, or a flag missing its value. Exit 2. |
-| `unknown_app` | `--app` names none of the 19 apps. Exit 2. |
+| `unknown_app` | `--app` names none of the 20 apps. Exit 2. |
 | `confirmation_needed` | A delete or a forget with `--json` and no `--yes`. Exit 2. |
 | `provider_not_found` | `use`, `delete` or `forget` of an id the app's store lacks. |
 | `provider_exists` | `add` of an id the app's store already holds. |
@@ -135,7 +135,7 @@ The changes it makes to the checkout:
 | Test | Runs |
 | --- | --- |
 | The unit tests in `headless_tests.rs`: the flags, the codes, the JSON of every command, `add`, `use`, `delete` and `forget` on a store in a temporary home, and the device directory following `CC_SWITCH_CONFIG_DIR`. `rustfmt --check` over the two `.rs` files of the driver. | `build_cc_switch_headless.py --test`, in a Debian container with the GTK headers on Linux, in the `test` job of `cc_switch_headless.yml`. |
-| `packaging/ci/check_cc_switch.py <archive>`: the client's command shapes for all 19 apps in a throwaway home, as `--json`. Each live file names the hub after `add` and `use`, and the person's files come back after the switch back. Nothing is written under `~/.cc-switch`. In a second home, each app's `add` and `use` write the same files as `import-link` and `use`, the made-up ids aside. CodeBuddy and Qoder have no link import, and OpenCode's provider goes in whole as `--config`. | The `prove` job of `cc_switch_headless.yml`, on the Linux amd64 build. |
+| `packaging/ci/check_cc_switch.py <archive>`: the client's command shapes for all 20 apps in a throwaway home, as `--json`. Each live file names the hub after `add` and `use`, and the person's files come back after the switch back. Nothing is written under `~/.cc-switch`. In a second home, each app's `add` and `use` write the same files as `import-link` and `use`, the made-up ids aside. CodeBuddy and Qoder have no link import, and OpenCode's provider goes in whole as `--config`. | The `prove` job of `cc_switch_headless.yml`, on the Linux amd64 build. |
 
 ## How it ships
 
@@ -167,7 +167,7 @@ To pin a tag:
 1. When the build stops at fewer device directory sites, read where the tag
    builds `~/.cc-switch` now. If every use still reaches one of the sites
    the build changes, write the new count into `HEADLESS_DEVICE_DIR_SITES`
-   in the build script. 4.0.61 builds it in one function of `config.rs`
+   in the build script. 4.0.66 builds it in one function of `config.rs`
    that the settings, the backups and the live store call, and has 7
    sites.
 

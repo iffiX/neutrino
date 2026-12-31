@@ -86,7 +86,7 @@ Usage: cc-switch-headless [--app APP] [--json] COMMAND ...
   settings set language en|zh|zh-TW|ja  the language of the desktop's defaults
   settings set qoder-edition global|cn  which Qoder CLI edition is managed
 
-APP is one of the 19 app ids `apps` lists, claude when left out.
+APP is one of the 20 app ids `apps` lists, claude when left out.
 --json prints one JSON document on standard output; a failure prints
 {\"error\": {\"code\", \"message\"}}. The exit status is 0, 1 for a failure and
 2 for a command line that cannot run.
@@ -196,7 +196,9 @@ impl From<AppError> for Failure {
             AppError::HttpStatus { status, body } => {
                 ("http_error".into(), format!("HTTP {status}: {body}"))
             }
-            AppError::Database(text) => ("database_error".into(), text),
+            AppError::Database(text) | AppError::PreMigrationBackup(text) => {
+                ("database_error".into(), text)
+            }
             AppError::OmoConfigNotFound => (
                 "omo_config_not_found".into(),
                 "the Oh My OpenCode configuration file is missing".into(),
@@ -749,7 +751,11 @@ fn provider_forget(state: &AppState, app: &AppType, id: &str) -> Result<Reply, F
 fn import_link(state: &AppState, url: &str) -> Result<Reply, Failure> {
     let request = crate::deeplink::parse_deeplink_url(url)?;
     let app = request.app.clone().unwrap_or_default();
-    let id = crate::deeplink::import_provider_from_deeplink(state, request)?;
+    let imported = crate::deeplink::import_provider_from_deeplink(state, request)?;
+    if let Some(error) = imported.activation_error {
+        return Err(AppError::Message(error).into());
+    }
+    let id = imported.id;
     Ok(Reply::new(
         format!("Imported provider '{id}' to {app}"),
         json!({"app": app, "id": id}),

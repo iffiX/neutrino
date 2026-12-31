@@ -9,7 +9,7 @@ temporary home and ``CC_SWITCH_CONFIG_DIR`` to a store inside it, so no file
 of the machine's own home is read or written; the workflow runs it on a
 throwaway runner.
 
-For each of the 19 apps, with the person's own Claude Code, Codex, Gemini and
+For each of the 20 apps, with the person's own Claude Code, Codex, Gemini and
 OpenCode files there first: the provider list, the MCP import and the common
 snippet where the client takes them, then the hub added and made current.
 Each app's files must then name the hub. The switch back makes the previous
@@ -206,8 +206,8 @@ class Check:
         home = self.run_dir / "home"
         self.seed(home)
         self.apps = [app["id"] for app in self.ccs(home, "apps")["apps"]]
-        if len(self.apps) != 19:
-            self.failures.append(f"apps names {len(self.apps)} apps, not 19")
+        if len(self.apps) != 20:
+            self.failures.append(f"apps names {len(self.apps)} apps, not 20")
         self.ccs(home, "settings", "set", "language", "en")
         self.ccs(home, "settings", "set", "qoder-edition", "global")
         written = {}
