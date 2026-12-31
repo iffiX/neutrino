@@ -30,6 +30,13 @@ updates, and the checks.
 The hub reads its own release when the administrator selects **Check for
 updates**. The iOS app has no release lookup.
 
+A download of the hub's from GitHub that is slow or finds GitHub unreachable
+also reads the public hosts file at `raw.hellogithub.com`, for GitHub's
+addresses, and asks `api.github.com` for the file's download address
+([module_install.md](../agent/module_install.md), "A slow download"). Such a
+download follows an update, a module's install or a geodata update the person
+started. The requests name the file and nothing of the person or the machine.
+
 ## What a feature contacts
 
 | Feature | Destination | What is sent |

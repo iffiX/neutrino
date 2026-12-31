@@ -61,7 +61,7 @@ class HubUpdateRecord:
     steps: list[str] = field(default_factory=list)
 
 
-def append_step(steps: list[str], line: str) -> None:
+def append_step(steps: list[str], line: str) -> bool:
     """Add one line to a record's steps, a download's progress in place of the last.
 
     A ``hub: fetching <file> from <host>`` line and the progress lines after
@@ -71,12 +71,16 @@ def append_step(steps: list[str], line: str) -> None:
     Args:
         steps: The steps so far, changed in place.
         line: The line said.
+
+    Returns:
+        True for a new row, False when the line took the last row's place.
     """
     head = _fetch_head(line)
     if head and steps and _fetch_head(steps[-1]) == head:
         steps[-1] = line
-        return
+        return False
     steps.append(line)
+    return True
 
 
 def _fetch_head(line: str) -> str:

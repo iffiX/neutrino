@@ -38,6 +38,12 @@ you give it. Neutrino keeps these and sends them nowhere else.
 你打开某个功能后，它会用你提供的账号或密钥，去联系这个功能对应的服务。微子只在本地
 保存这些账号和密钥，不会把它们发到别处。
 
+- **The hub's downloads from GitHub / 中枢从 GitHub 下载**：when one is slow or
+  GitHub is not reached, the hub reads the public hosts file at
+  `raw.hellogithub.com` for GitHub's addresses and asks `api.github.com` for
+  the file's download address. / 下载很慢或连不上 GitHub 时，中枢从
+  `raw.hellogithub.com` 读取公开的 hosts 文件，得到 GitHub 的地址，并向
+  `api.github.com` 读取这个文件的下载地址。
 - **Installing a module / 安装模块**：the module's own sources and their
   mirrors, such as GitHub, npm, PyPI and Hugging Face. / 从模块自己的发布源和镜像
   下载，例如 GitHub、npm、PyPI、Hugging Face。

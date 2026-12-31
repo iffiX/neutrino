@@ -1535,6 +1535,10 @@ class _UpdateRuntime:
     def __init__(self):
         self.settings = {"listen_port": 8090}
         self.tasks = _UpdateTasks()
+        self.hub_download = None
+
+    def note_hub_download(self, progress):
+        self.hub_download = progress
 
 
 class _Release:
@@ -1612,7 +1616,17 @@ class _Installer:
     def is_rollback_present(self, current):
         return self.rollback_present
 
-    def prepare(self, found, *, current, port, https_port, on_progress, started_at):
+    def prepare(
+        self,
+        found,
+        *,
+        current,
+        port,
+        https_port,
+        on_progress,
+        on_download,
+        started_at,
+    ):
         on_progress("downloading neutrino-hub_0.3.1_amd64.deb  1 MB")
         on_progress("hub: fetching neutrino-hub_0.3.1_amd64.deb from github.com")
         on_progress(
@@ -1680,6 +1694,7 @@ def test_a_hub_that_never_updated_reads_its_version_and_no_record(update_box):
         "package_family": "",
         "log_root": str(settings_router.UTILS_LOG_ROOT),
         "update": None,
+        "download": None,
         "task_id": None,
     }
 
@@ -1768,6 +1783,33 @@ def test_a_checkout_says_so(update_box, monkeypatch):
     install = opened.post("/api/hub/setting/release/install", json={"version": "0.3.1"})
     assert install.status_code == 409
     assert install.json()["detail"]["code"] == "hub_not_packaged"
+
+
+def test_the_view_holds_the_numbers_of_the_download_while_the_staging_runs(
+    update_box,
+):
+    from neutrino_hub.utils.source_fetch import DownloadProgress
+
+    runtime = _UpdateRuntime()
+    runtime.hub_download = DownloadProgress(
+        file="neutrino-hub_0.3.1_amd64.deb",
+        site="github.com",
+        received_bytes=40,
+        total_bytes=100,
+        speed_bytes=5,
+        connections=16,
+    )
+
+    assert settings_router.read_release(runtime).download is None
+    runtime.tasks.running_stream = SimpleNamespace(id="update-task")
+    assert settings_router.read_release(runtime).download.model_dump() == {
+        "file": "neutrino-hub_0.3.1_amd64.deb",
+        "site": "github.com",
+        "received_bytes": 40,
+        "total_bytes": 100,
+        "speed_bytes": 5,
+        "connections": 16,
+    }
 
 
 def test_a_scan_reads_the_newest_release_and_how_it_stands(update_box):
@@ -1984,7 +2026,6 @@ def test_the_staging_task_relays_progress_and_hands_over(update_box, monkeypatch
     assert lines == [
         "downloading neutrino-hub_0.3.1_amd64.deb  1 MB\n",
         "hub: fetching neutrino-hub_0.3.1_amd64.deb from github.com\n",
-        "hub: fetching neutrino-hub_0.3.1_amd64.deb from github.com, 1.0 / 1.0 MB\n",
         "checked\n",
         "installing; the panel restarts now\n",
     ]

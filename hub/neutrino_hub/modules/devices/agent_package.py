@@ -44,6 +44,7 @@ from neutrino_hub.modules.devices.constants import (
 )
 from neutrino_hub.utils.constants import UTILS_CONFIG_DIR
 from neutrino_hub.utils.release_sites import release_addresses
+from neutrino_hub.utils.partial_file import drop_partials
 from neutrino_hub.utils.source_fetch import (
     DIGEST_PREFIX,
     SourceFetcher,
@@ -372,9 +373,19 @@ class AgentPackageCache:
             AgentArtifactFetchError: ``download_failed {file, sources}`` when
                 no site serves the pinned bytes, or one names a size past
                 the limit; ``agent_package_cache_unwritable`` when the cache
-                cannot be written. Nothing is left on disk.
+                cannot be written.
         """
         name = package_name(entry)
+        named = {
+            str(item.get("sha256", "")).lower()
+            for item in self.manifest().values()
+            if isinstance(item, dict)
+        }
+
+        def is_dropped(digest: str, file: str) -> bool:
+            return digest not in named
+
+        drop_partials(self._root, is_dropped=is_dropped)
         sources = [
             f"{address}/{name}"
             for address in release_addresses(self._hub_version, sites=self._sites)

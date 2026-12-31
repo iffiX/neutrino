@@ -119,6 +119,7 @@ from neutrino_hub.web.models import (
     HubReleaseLatestView,
     HubReleaseScanView,
     HubReleaseView,
+    HubUpdateDownloadView,
     HubUpdateRecordView,
     HubUpdateRequest,
     PanelHttpsResetView,
@@ -1311,7 +1312,8 @@ def read_release(runtime: PanelRuntime = Depends(get_runtime)) -> HubReleaseView
     Returns:
         The version, whether this hub can update itself and from which kind
         of package, where it writes its logs, the last update's
-        record with a run that died marked as such, and the staging task.
+        record with a run that died marked as such, the staging task, and
+        the numbers of the download it runs.
     """
     installer = _update_installer()
     running = runtime.tasks.running(HUB_UPDATE_TASK_LABEL)
@@ -1322,6 +1324,11 @@ def read_release(runtime: PanelRuntime = Depends(get_runtime)) -> HubReleaseView
         package_family=_package_family(HUB_PACKAGE_ASSET),
         log_root=str(UTILS_LOG_ROOT),
         update=None if record is None else HubUpdateRecordView(**asdict(record)),
+        download=(
+            None
+            if running is None or runtime.hub_download is None
+            else HubUpdateDownloadView(**asdict(runtime.hub_download))
+        ),
         task_id=None if running is None else running.id,
     )
 
@@ -1431,6 +1438,7 @@ async def install_release(
             started_at=stamp_now(),
         )
     )
+    runtime.note_hub_download(None)
     stream = runtime.tasks.start(
         label=HUB_UPDATE_TASK_LABEL,
         source=_update_source(
@@ -1438,27 +1446,35 @@ async def install_release(
             found,
             port=_listen_port(runtime),
             https_port=_https_listen_port(runtime),
+            on_download=runtime.note_hub_download,
         ),
     )
     return TaskStarted(task_id=stream.id)
 
 
 async def _update_source(
-    installer: HubUpdateInstaller, found: HubRelease, *, port: int, https_port: int
+    installer: HubUpdateInstaller,
+    found: HubRelease,
+    *,
+    port: int,
+    https_port: int,
+    on_download=None,
 ):
-    """Stage the release in a thread, relaying its progress, then hand over.
+    """Stage the release in a thread, relaying its steps, then hand over.
 
     Each line goes into the record's steps as it is said, so a page that
-    lost the stream reads them there.
+    lost the stream reads them there. The stream holds one line per step: a
+    download's numbers go to ``on_download``.
 
     Args:
         installer: What stages and launches.
         found: The release to install.
         port: The panel's HTTP port, for the unit's gate.
         https_port: The panel's HTTPS port, for the unit's gate.
+        on_download: Told the numbers of the download running.
 
     Yields:
-        Progress lines for the task stream.
+        One line per step for the task stream.
 
     Raises:
         HubUpdateError: When the staging or the launch fails; the record
@@ -1474,9 +1490,10 @@ async def _update_source(
     )
 
     def say(line: str) -> None:
-        append_step(record.steps, line)
+        is_step = append_step(record.steps, line)
         installer.state.save(record)
-        loop.call_soon_threadsafe(lines.put_nowait, line)
+        if is_step:
+            loop.call_soon_threadsafe(lines.put_nowait, line)
 
     staging = asyncio.ensure_future(
         asyncio.to_thread(
@@ -1486,6 +1503,7 @@ async def _update_source(
             port=port,
             https_port=https_port,
             on_progress=say,
+            on_download=on_download,
             started_at=record.started_at,
         )
     )

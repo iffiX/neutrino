@@ -1947,11 +1947,20 @@ class FakeSourceFetcher:
         self.headers: list = []
 
     def fetch_file(
-        self, *, file, sources, digest, directory, limit, on_line=None
+        self,
+        *,
+        file,
+        sources,
+        digest,
+        directory,
+        limit,
+        on_line=None,
+        on_progress=None,
     ) -> "DownloadedFile":
         from neutrino_hub.exceptions import DownloadFailedError
         from neutrino_hub.utils.source_fetch import (
             DownloadedFile,
+            DownloadProgress,
             digest_hash,
             failure_entry,
             hex_of,
@@ -1972,6 +1981,9 @@ class FakeSourceFetcher:
             if on_line is not None:
                 host = source.split("/")[2] if "//" in source else source
                 on_line(f"hub: fetching {file} from {host}")
+            if on_progress is not None:
+                site = source.split("/")[2] if "//" in source else source
+                on_progress(DownloadProgress(file, site, len(body), len(body), 0))
             Path(directory).mkdir(parents=True, exist_ok=True)
             handle, name = tempfile.mkstemp(prefix=".partial_", dir=directory)
             with os.fdopen(handle, "wb") as stream:

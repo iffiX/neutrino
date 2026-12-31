@@ -368,9 +368,10 @@ One method chooses among the sources of every download:
 | While a download has at least 30 seconds left at its speed now, the fetcher measures the other sources every 30 seconds. Each measure is a 1 MiB Range request at the current offset, to every source that has not failed. | A short download ends before a change pays back; 1 MiB per source every 30 seconds costs a few percent of the transfer. |
 | A source takes over when its total is at least 1.5 times the current source's, the totals scored over each measured source's speed and first byte and over the current source's speed in the last 10 seconds and the latency of its last probe or measure. The download resumes there by a Range request at the current offset, and the next measure comes 30 seconds later. | A short probe measures low against a running transfer, and a smaller gap changes source on noise. |
 | An install that a tool runs, npm, pip in a container, uv or `tlmgr`, keeps the source it started on until it ends; the next ranked source is tried only by a new install after one fails. | Each of its thousands of requests goes to the source it was told, and a change in the middle would leave half the files from each. |
-| A source fails when it sends no byte for 20 seconds, answers with an error, or serves a file whose digest differs; the download resumes on the next ranked source by a Range request. A source that did not answer the probe in time has not failed, and the next measure asks it again. | The bytes are the same on every source, and a source slow to answer once can be the fastest later. |
+| A source fails when it sends no byte for 20 seconds, answers with an error, or serves a file whose digest differs; the download resumes on the next ranked source by a Range request. The hub's last source left is tried over several connections before it fails ("A slow download"). A source that did not answer the probe in time has not failed, and the next measure asks it again. | The bytes are the same on every source, and a source slow to answer once can be the fastest later. |
 | A source that answers a Range request with the whole file serves a download from its start alone, and is never moved to while a download runs. | It cannot resume at an offset. |
-| The digest is checked when the last byte arrives. A mismatch drops that source and fetches the file again from the next one. | A source serving other bytes is wrong for this file alone. |
+| A source that serves under 2 MB/s goes on over several connections ("A slow download"). | One connection to a far server can hold 10 to 90 KB/s on a line that takes many of them. |
+| The digest is checked when the last byte arrives. A mismatch drops that source and fetches the file again from the next one. Where the bytes came over several connections or from an earlier start, the first mismatch fetches the file again and drops no source. | A source serving other bytes is wrong for this file alone. A damaged partial says nothing about the source. |
 | When every source fails, the download fails `download_failed {file, sources}`, each source as `{source, reason, detail}`, `reason` being `unreachable`, `timeout`, `stalled`, `digest_mismatch`, `http_<status>` or `pull_failed`, and `detail` the tool's own last line where one exists. | A person reading the failure sees each address and why it failed. |
 | Nothing remembers a past result: each download probes again. | A network changes, and a stored ranking outlives the network it measured. |
 | Every ranking the agent makes writes one line to the agent's log: what it ranked, each source with its speed, its latency and its total, or with its failure's reason, and the source chosen, such as `source set pypi: https://pypi.org/simple 2.1 MB/s latency 180 ms total 1.00, https://mirrors.aliyun.com/pypi/simple timeout; chose https://pypi.org/simple`. | A slow install then shows in the log which source it used and what the others measured. |
@@ -391,8 +392,10 @@ digest of every pull. On Windows the agent's probe verifies against the
 roots the system has fetched so far, and a probe of docker.io failed
 `CERTIFICATE_VERIFY_FAILED` while Podman in the machine pulled the image.
 
-The hub's fetcher is `utils/source_fetch.py`, and it does all of this. The
-agent's is `modules/shared/source_fetch.py`, standard library only: it
+The hub's fetcher is `utils/source_fetch.py`, and it does all of this, with
+`utils/range_fetch.py` for several connections, `utils/download_route.py` for
+the ways to a source's bytes and `utils/partial_file.py` for a cut download.
+The agent's is `modules/shared/source_fetch.py`, standard library only: it
 probes and ranks, since the agent downloads no file itself and hands the
 chosen source to Podman, to npm or to a container's environment.
 `install.sh` and `install.ps1` choose among the release sites their own
@@ -400,6 +403,51 @@ way: a test of 3 seconds in all, ranked by speed alone, and a download over
 16 connections below 2 MB/s
 ([../../agent_work_rule/release.md](../../agent_work_rule/release.md),
 "Install scripts").
+
+### A slow download
+
+The hub's fetcher takes a slow source's file in ranges, over several
+connections at once. A healthy source serves over one connection, and nothing
+below happens.
+
+| Rule | Reason |
+| --- | --- |
+| The ranges start at once when a probe under 2 MB/s ran out of time before its 1 MiB, or when the one connection of the last source left breaks, stalls or does not open. Otherwise the download starts over one connection, and the ranges start once it stayed under 2 MB/s for 3 seconds, its first 2 seconds left out. At least 1 MiB must be left, and the source must answer Range requests. | A whole probe says little: on a busy line that then served 6 MB/s over one connection, four probes of five measured 0.8 to 1.5 MB/s. |
+| Four connections open first. Every 4 seconds the count doubles, up to 16, while the total speed grew by 5 percent since the last time. A step that raised nothing goes back, and the next try comes after 20 seconds. | More connections raise the total only until the line is full. |
+| A connection stays open from one range to the next. | On a bad line a quarter to a half of new connections fail, and a TLS handshake takes 0.5 to 2.5 seconds. |
+| A range is 8 seconds of one connection's usual speed, at least 256 KiB and at most 8 MiB, and no more than one connection's share of what is left. | A broken range costs little, and the last ranges end together. |
+| A range that breaks goes on from its byte, on the address with the fewest connections. Each failure since an address last answered counts as two connections. | The bytes received are kept, and a dead address is tried seldom. |
+| Every 8 seconds a connection under half of the usual speed is closed, and its range goes on the same way. Once a connection is idle this happens every 3 seconds. | One slow connection otherwise holds the end of the file. |
+| A connection with no range left takes the second half of the range with the most bytes left, when that has 128 KiB or more. | All connections work until the last seconds. |
+| A server that refuses with 401, 403 or a redirect is asked for its address again. Any other refusal counts against the source, and three in a row with no byte for 5 seconds fail it. | A signed address of a file server is valid for about an hour. |
+| A source fails when no connection received a byte for 20 seconds. | The same limit as over one connection. |
+| Where the environment names an HTTP proxy for the source, one connection serves. | The connections of a slow download open to addresses of their own, past the proxy. |
+
+A GitHub release file has more ways than one. The fetcher uses them for a slow
+download alone:
+
+| What | Where it comes from |
+| --- | --- |
+| The file's signed address | The one the probe was redirected to. Without it, or once it is refused, `github.com` and `api.github.com` are asked at once, each through DNS and through the public hosts file's address, and the first answer is used. They are asked again for up to 60 seconds. |
+| The file servers' addresses | DNS, the public hosts file, and the list `UTILS_GITHUB_FILE_ADDRESSES`, which is the list of `install.sh` and `install.ps1`. |
+
+| Rule | Reason |
+| --- | --- |
+| The certificate is checked against the server's name, whichever address the connection opened to. | A wrong address then fails and serves nothing. |
+| Only a public IPv4 address is read from the hosts file. | The file is a third party's. |
+| A GitHub file whose probe reached nothing is tried after the ranked sources, over several connections. | `github.com` can be unreachable while its API and its file servers serve. |
+
+### A cut download
+
+| Rule | Reason |
+| --- | --- |
+| A checked download arrives in `.partial_<digest>` beside the file's place, with the record `.partial_<digest>.json`: the file's name, its size and the ranges held. The record is written every 2 seconds. | The next download of that digest in that directory goes on with it, after a failure, a restart of the panel or a power cut. |
+| Both files have mode 0600 and lie in a directory the hub alone writes. They are opened without following a link, and a link or another account's file at the name is deleted. | A planted name must not lead a root process to another file. |
+| Ranges are written in place, and the disk's free room is checked before the first byte. | The file needs its own size and no second copy. |
+| The digest of the whole file is checked at the end, whatever the record says. | A record can name bytes a power cut took. |
+| The record stays locked while a download runs. A second download of the same digest writes a temporary file of its own. | Two processes, such as the panel and `nhub update`, must not write one file. |
+| A `none:` digest keeps no partial. | Nothing would tell a damaged file. |
+| A partial is deleted when its file is placed, when the caller no longer wants its digest or its name, when the disk is full, and after 7 days. | An old partial takes room nobody uses. |
 
 ## The file a probe reads
 
@@ -435,7 +483,7 @@ owner:
 1. The cache fetches each artifact of the version the state names into the
    module cache, with the method of "Choosing a source", and writes
    `hub: fetching <file> from <host>` into the module's output.
-1. The cache checks the digest and the head, keeps nothing that differs, and
+1. The cache checks the digest and the head, keeps no file that differs, and
    refuses a file larger than 2 GiB with `module_fetch_too_large`.
 1. The agent opens `package {module, artifact, digest}` for each artifact,
    and the hub streams the cached file with that digest down

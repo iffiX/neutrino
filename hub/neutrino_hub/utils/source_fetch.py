@@ -7,8 +7,10 @@ bytes, ranks the ones that answered by a total of half the speed score and
 half the latency score, starts on the first, measures the others again at
 the current offset while enough of the download is left, moves to one whose
 total is clearly higher, resumes on the next source when one
-stalls or fails, and checks the digest when the last byte arrives: a
-sha256, a SHA-512 in npm's integrity form, or the git tree of a gzip
+stalls or fails, and checks the digest when the last byte arrives. A slow
+source serves over several connections (``range_fetch.py``), and a checked
+download that was cut goes on from its partial (``partial_file.py``). The
+digest is a sha256, a SHA-512 in npm's integrity form, or the git tree of a gzip
 tarball's files; a file whose publisher names no digest is named by its
 address and checked by nothing. A document, a version list or a
 ``latest.json``, is read from every source at once and the first valid
@@ -24,12 +26,11 @@ import base64
 import binascii
 import collections
 import contextlib
-import functools
 import hashlib
 import http.client
 import os
 import socket
-import tempfile
+import ssl
 import threading
 import time
 import urllib.error
@@ -49,15 +50,27 @@ from neutrino_hub.utils.constants import (
     UTILS_FETCH_LATENCY_WEIGHT,
     UTILS_FETCH_MEASURE_INTERVAL_S,
     UTILS_FETCH_MOVE_FACTOR,
+    UTILS_FETCH_PARALLEL_AFTER_S,
+    UTILS_FETCH_PARALLEL_BELOW_BYTES_S,
+    UTILS_FETCH_PARALLEL_MIN_BYTES,
+    UTILS_FETCH_PARALLEL_SETTLE_S,
     UTILS_FETCH_PROBE_BYTES,
     UTILS_FETCH_PROBE_TIMEOUT_S,
     UTILS_FETCH_PROGRESS_INTERVAL_S,
     UTILS_FETCH_PROGRESS_PERCENT_STEP,
+    UTILS_FETCH_REPORT_INTERVAL_S,
     UTILS_FETCH_SPEED_WEIGHT,
     UTILS_FETCH_SPEED_WINDOW_S,
     UTILS_FETCH_STALL_S,
 )
+from neutrino_hub.utils.download_route import (
+    is_proxied,
+    release_file_parts,
+    route_to,
+)
 from neutrino_hub.utils.git_tree import GIT_TREE_PREFIX, is_git_tree, tar_gz_tree_hex
+from neutrino_hub.utils.partial_file import PartialFile
+from neutrino_hub.utils.range_fetch import RangeFetch
 from neutrino_hub.utils.tls_trust import public_ssl_context
 
 DIGEST_PREFIX = "sha256:"
@@ -70,7 +83,6 @@ GIT_TREE_HEX_CHARS = 40
 # SHA-256 of the file's address in hex. It names the file in the cache and
 # checks none of its bytes.
 UNCHECKED_PREFIX = "none:"
-PARTIAL_PREFIX = ".partial_"
 # The reasons a source fails, as ``download_failed`` names them.
 REASON_UNREACHABLE = "unreachable"
 REASON_TIMEOUT = "timeout"
@@ -81,6 +93,28 @@ DETAIL_LIMIT = 200
 # The shortest span a speed is measured over, so bytes that arrived in one
 # read give a finite speed.
 SPEED_SPAN_MIN_S = 0.001
+
+
+@dataclass(frozen=True)
+class DownloadProgress:
+    """How far one download is.
+
+    Attributes:
+        file: The file's name.
+        site: The host serving it.
+        received_bytes: How many bytes are here, those of an earlier start
+            among them.
+        total_bytes: The whole file's size, 0 while unknown.
+        speed_bytes: Bytes per second over the last seconds.
+        connections: How many connections serve it.
+    """
+
+    file: str
+    site: str
+    received_bytes: int
+    total_bytes: int
+    speed_bytes: int
+    connections: int = 1
 
 
 class DownloadedFile:
@@ -150,6 +184,7 @@ class SourceProbe:
         reason: Why it failed, empty when it did not; ``timeout`` for a
             source that did not answer in time, which has not failed.
         detail: The error's own words.
+        link: The address that answered, after its redirects.
         score: Its total against the other sources of one ranking.
     """
 
@@ -163,6 +198,7 @@ class SourceProbe:
     is_complete: bool = False
     reason: str = ""
     detail: str = ""
+    link: str = ""
     score: float = 0.0
 
     @property
@@ -449,6 +485,11 @@ def _whole_size(response) -> int:
     return 0
 
 
+def _link_of(response, source: str) -> str:
+    """The address an answer came from, after its redirects."""
+    return str(response.geturl() or source)
+
+
 def _range_start(response) -> int:
     """The offset a 206 answer starts at, -1 when it names none."""
     content_range = str(response.headers.get("Content-Range", "") or "")
@@ -463,13 +504,28 @@ def _range_start(response) -> int:
 class _Download:
     """The state of one file's download while it runs."""
 
-    order: list
+    file: str
+    partial: PartialFile
+    limit: int
+    on_line: "Callable[[str], None] | None" = None
+    on_progress: "Callable[[DownloadProgress], None] | None" = None
+    # The sources in the order they are tried.
+    order: list = field(default_factory=list)
+    # Each failed source's entry of ``download_failed``, by source.
     failures: dict = field(default_factory=dict)
     whole_only: set = field(default_factory=set)
-    size: int = 0
-    offset: int = 0
     # Each source's first byte at its last probe or measure.
     latencies: dict = field(default_factory=dict)
+    # Each source's speed as last measured, in bytes per second.
+    speeds: dict = field(default_factory=dict)
+    # The sources whose speed is a whole probe's, too short to call one slow.
+    unproven: set = field(default_factory=set)
+    # The sources whose size emptied the partial once.
+    resized: set = field(default_factory=set)
+    # The address each source led to at its last answer.
+    links: dict = field(default_factory=dict)
+    # Whether the bytes came over several connections or two starts.
+    is_pieced: bool = False
 
 
 class SourceFetcher:
@@ -487,6 +543,8 @@ class SourceFetcher:
         stall_s: float = UTILS_FETCH_STALL_S,
         move_factor: float = UTILS_FETCH_MOVE_FACTOR,
         document_wait_s: "float | None" = None,
+        dial: Callable = socket.create_connection,
+        context: "ssl.SSLContext | None" = None,
     ):
         """
         Args:
@@ -504,6 +562,10 @@ class SourceFetcher:
                 take over.
             document_wait_s: How long a document's read waits for data at
                 each wait; None is ``probe_timeout_s``.
+            dial: Opens a socket to ``(address, port)`` within a timeout, for
+                a download over several connections.
+            context: What those connections are verified with; None is a
+                public host's.
         """
         self._open = opener if opener is not None else _open_url
         self._clock = clock
@@ -516,6 +578,8 @@ class SourceFetcher:
         self._speed_window_s = speed_window_s
         self._stall_s = stall_s
         self._move_factor = move_factor
+        self._dial = dial
+        self._context = context
 
     def fetch_file(
         self,
@@ -526,19 +590,27 @@ class SourceFetcher:
         directory: Path,
         limit: int,
         on_line: "Callable[[str], None] | None" = None,
+        on_progress: "Callable[[DownloadProgress], None] | None" = None,
     ) -> DownloadedFile:
         """Download one file from its sources into a temporary file.
+
+        A download that every source failed, or whose process ended, leaves
+        its partial in ``directory``, and the next one of the same digest
+        there goes on with it. A ``none:`` digest leaves nothing.
 
         Args:
             file: The file's name, as ``download_failed`` names it.
             sources: Every address that serves it.
             digest: Its ``sha256:<hex>`` digest, a ``sha512-<base64>``
                 integrity, or a ``none:<hex>`` digest, which checks nothing.
-            directory: Where the temporary file is made, beside its place.
+            directory: Where the temporary file is made, beside its place. No
+                other account writes there.
             limit: The largest file taken, in bytes.
             on_line: Called with ``hub: fetching <file> from <host>`` when a
                 source starts serving, and with its progress; None writes no
                 line.
+            on_progress: Called with the download's numbers, at most twice a
+                second; None tells nobody.
 
         Returns:
             The download, its digest checked.
@@ -547,59 +619,41 @@ class SourceFetcher:
             DownloadFailedError: When every source failed.
             DownloadTooLargeError: When a source names a size past ``limit``.
             ValueError: For a digest of neither form.
-            OSError: When the temporary file cannot be written.
+            OSError: When the temporary file cannot be written, or the disk
+                has no room for the file.
         """
         wanted = hex_of(digest)
         listed = [str(source) for source in sources if source]
         if not listed:
             raise DownloadFailedError(file, [])
         directory.mkdir(parents=True, exist_ok=True)
-        probes = self._probe_all(listed, offset=0)
-        state = _Download(order=[])
-        late = []
-        for probe in probes:
-            if probe.size > limit:
-                raise DownloadTooLargeError(limit)
-            state.size = state.size or probe.size
-            if probe.is_failed:
-                state.failures[probe.source] = failure_entry(
-                    probe.source, probe.reason, probe.detail
-                )
-            elif not probe.is_answered:
-                late.append(probe.source)
-            elif not probe.is_resumable:
-                state.whole_only.add(probe.source)
-        ranked = rank_probes(probes)
-        state.order = [probe.source for probe in ranked] + late
-        state.latencies.update({probe.source: probe.first_byte_s for probe in ranked})
-        handle, name = tempfile.mkstemp(prefix=PARTIAL_PREFIX, dir=directory)
-        path = Path(name)
+        partial = PartialFile(
+            directory=directory,
+            file=file,
+            name="" if is_unchecked(digest) else wanted,
+            clock=self._clock,
+        )
+        state = _Download(
+            file=file,
+            partial=partial,
+            limit=limit,
+            on_line=on_line,
+            on_progress=on_progress,
+            is_pieced=partial.is_resumed,
+        )
+        is_kept = False
         try:
-            with os.fdopen(handle, "r+b") as stream:
-                source = self._start_from_probe(stream, ranked, state)
-                while True:
-                    if source is None:
-                        source = self._serve(file, stream, state, limit, on_line)
-                    if source is None:
-                        raise DownloadFailedError(
-                            file,
-                            [
-                                state.failures.get(item)
-                                or failure_entry(item, REASON_TIMEOUT)
-                                for item in listed
-                            ],
-                        )
-                    if self._is_digest(stream, path, digest, source, state):
-                        break
-                    source = None
-                stream.seek(0)
-                head = stream.read(UTILS_FETCH_HEAD_BYTES)
-        except BaseException:
-            with contextlib.suppress(OSError):
-                os.unlink(path)
+            source = self._fetch_checked(listed, state, digest)
+            head = next(partial.read_chunks(UTILS_FETCH_HEAD_BYTES), b"")
+            size = partial.size
+            path = partial.finish()
+        except (DownloadFailedError, KeyboardInterrupt, SystemExit):
+            is_kept = True
             raise
+        finally:
+            partial.close(is_kept=is_kept)
         return DownloadedFile(
-            path=path, size=state.offset, digest_hex=wanted, head=head, source=source
+            path=path, size=size, digest_hex=wanted, head=head, source=source
         )
 
     def fetch_document(
@@ -786,6 +840,7 @@ class SourceFetcher:
             if status not in (200, 206):
                 return SourceProbe(source=source, reason=http_reason(status))
             is_resumable = status == 206 and _range_start(response) == offset
+            link = _link_of(response, source)
             if status == 200 and offset:
                 # It cannot resume here; what it would serve is the start.
                 return SourceProbe(
@@ -824,63 +879,140 @@ class SourceFetcher:
             size=size,
             body=bytes(body),
             is_complete=is_ended or (size > 0 and offset + len(body) >= size),
+            link=link,
         )
 
-    def _start_from_probe(self, stream, ranked: list, state: _Download):
-        """Keep the fastest probe's bytes as the file's start.
+    def _fetch_checked(self, listed: list, state: _Download, digest: str) -> str:
+        """Fetch until the partial holds the wanted bytes.
+
+        A mismatch drops the source that served the last byte. When the bytes
+        came over several connections or two starts, the first mismatch
+        fetches the file again and drops no source.
 
         Args:
-            stream: The temporary file.
-            ranked: The answered probes in rank order.
+            listed: The sources.
             state: The download.
+            digest: What the file must hash to.
 
         Returns:
-            The source when its probe held the whole file, else None; the
-            bytes of a resumable fastest source are kept either way.
+            The source that served the last byte.
+
+        Raises:
+            DownloadFailedError: When every source failed.
+            DownloadTooLargeError: When a source names a size past the limit.
+            OSError: When the partial cannot be written.
         """
+        partial = state.partial
+        if partial.is_resumed:
+            partial.check_room()
+            if state.on_line is not None:
+                state.on_line(
+                    f"hub: picked up {state.file} at {_megabytes(partial.held)} MB"
+                )
+        source = listed[0] if partial.is_complete else None
+        may_start_again = True
+        while True:
+            if source is None:
+                if not state.order:
+                    source = self._probe_sources(listed, state)
+                source = source or self._serve(state)
+                if source is None:
+                    raise DownloadFailedError(
+                        state.file,
+                        [
+                            state.failures.get(item)
+                            or failure_entry(item, REASON_TIMEOUT)
+                            for item in listed
+                        ],
+                    )
+            found = self._partial_hex(partial, digest)
+            if found == hex_of(digest):
+                return source
+            partial.clear()
+            if not (state.is_pieced and may_start_again):
+                said = (
+                    f"the file hashes to {found}" if found else "the file is no tarball"
+                )
+                state.failures[source] = failure_entry(
+                    source, REASON_DIGEST_MISMATCH, said
+                )
+            elif state.on_line is not None:
+                state.on_line(f"hub: {state.file} came out wrong, starting again")
+            may_start_again = state.is_pieced = False
+            source = None
+
+    def _probe_sources(self, listed: list, state: _Download) -> "str | None":
+        """Probe every source where the partial ends, and rank them.
+
+        A GitHub release file whose probe reached nothing stays in the order:
+        a download over several connections asks for it in more ways.
+
+        Returns:
+            The source whose probe held the last byte, None when bytes are
+            left.
+
+        Raises:
+            DownloadTooLargeError: When a source names a size past the limit.
+            OSError: When the partial cannot be written.
+        """
+        offset = state.partial.offset
+        probes = self._probe_all(listed, offset=offset)
+        late = []
+        for probe in probes:
+            if probe.size > state.limit:
+                raise DownloadTooLargeError(state.limit)
+            if not probe.is_answered and release_file_parts(probe.source) is not None:
+                if probe.reason in (REASON_TIMEOUT, REASON_UNREACHABLE):
+                    state.speeds[probe.source] = 0.0
+                    late.append(probe.source)
+                    continue
+            if probe.is_failed:
+                state.failures[probe.source] = failure_entry(
+                    probe.source, probe.reason, probe.detail
+                )
+            elif not probe.is_answered:
+                late.append(probe.source)
+            else:
+                self._note_probe(probe, state)
+        ranked = rank_probes(probes)
+        state.order = [probe.source for probe in ranked] + late
         if not ranked:
             return None
         fastest = ranked[0]
         if not (fastest.is_resumable or fastest.is_complete):
             return None
-        stream.write(fastest.body)
-        state.offset = len(fastest.body)
-        return fastest.source if fastest.is_complete else None
+        partial = state.partial
+        size = fastest.size or (
+            offset + len(fastest.body) if fastest.is_complete else 0
+        )
+        if size:
+            partial.set_size(size)
+        if partial.offset != offset:
+            # The partial was of another size, and starts over.
+            return None
+        partial.write(offset, fastest.body)
+        return fastest.source if partial.is_complete else None
+
+    def _note_probe(self, probe: SourceProbe, state: _Download) -> None:
+        """Take an answered probe's latency, speed, link and range support."""
+        if not probe.is_resumable:
+            state.whole_only.add(probe.source)
+            return
+        state.latencies[probe.source] = probe.first_byte_s
+        state.speeds[probe.source] = probe.speed
+        state.links[probe.source] = probe.link
+        if len(probe.body) >= self._probe_bytes:
+            state.unproven.add(probe.source)
 
     @staticmethod
-    def _is_digest(
-        stream, path: Path, wanted: str, source: str, state: _Download
-    ) -> bool:
-        """Whether the file holds the wanted bytes; a mismatch drops its source.
-
-        Args:
-            stream: The temporary file.
-            path: Where it is, which a git tree's check reads.
-            wanted: The digest, whose form names the algorithm.
-            source: The source that served the last byte.
-            state: The download, whose offset goes back to the start on a
-                mismatch.
-
-        Returns:
-            True when the digest matches.
-        """
-        stream.flush()
+    def _partial_hex(partial: PartialFile, wanted: str) -> str:
+        """The hash of a partial's bytes, of the algorithm a digest names."""
         if is_unchecked(wanted) or is_git_tree(wanted):
-            found = file_hex(path, wanted)
-        else:
-            stream.seek(0)
-            digest = digest_hash(wanted)
-            for chunk in iter(
-                functools.partial(stream.read, UTILS_FETCH_CHUNK_BYTES), b""
-            ):
-                digest.update(chunk)
-            found = digest.hexdigest()
-        if found == hex_of(wanted):
-            return True
-        said = f"the file hashes to {found}" if found else "the file is no tarball"
-        state.failures[source] = failure_entry(source, REASON_DIGEST_MISMATCH, said)
-        state.offset = 0
-        return False
+            return file_hex(partial.path, wanted)
+        digest = digest_hash(wanted)
+        for chunk in partial.read_chunks(UTILS_FETCH_CHUNK_BYTES):
+            digest.update(chunk)
+        return digest.hexdigest()
 
     @staticmethod
     def _next_source(state: _Download, *, preferred: str = "") -> str:
@@ -892,143 +1024,236 @@ class SourceFetcher:
                 return source
         return ""
 
-    def _serve(self, file, stream, state: _Download, limit: int, on_line):
+    def _serve(self, state: _Download) -> "str | None":
         """Download from the ranked sources until the last byte arrives.
 
         Args:
-            file: The file's name.
-            stream: The temporary file.
             state: The download.
-            limit: The largest file taken.
-            on_line: Called with each line; None writes none.
 
         Returns:
             The source that served the last byte, or None when every source
             failed.
 
         Raises:
-            DownloadTooLargeError: When a source names a size past ``limit``.
-            OSError: When the temporary file cannot be written.
+            DownloadTooLargeError: When a source names a size past the limit.
+            OSError: When the partial cannot be written.
         """
         preferred = ""
         while True:
             source = self._next_source(state, preferred=preferred)
             if not source:
                 return None
-            preferred = ""
-            outcome = self._serve_one(file, source, stream, state, limit, on_line)
-            if outcome is None:
-                return source
-            if outcome.startswith("move:"):
-                preferred = outcome[len("move:") :]
+            host = urllib.parse.urlsplit(source).hostname or source
+            progress = _Progress(state=state, site=host, clock=self._clock)
+            progress.start()
+            preferred = source
+            while preferred == source and source not in state.failures:
+                if self._is_slow(source, state):
+                    preferred = self._serve_ranges(source, state, progress)
+                else:
+                    preferred = self._serve_one(source, state, progress)
+                if state.partial.is_complete:
+                    progress.note(is_done=True)
+                    return source
 
-    def _serve_one(self, file, source, stream, state, limit, on_line):
-        """Take bytes from one source until the end, a failure or a move.
+    @staticmethod
+    def _is_slow(source: str, state: _Download) -> bool:
+        """Whether several connections serve what is left from a source."""
+        partial = state.partial
+        return (
+            source not in state.whole_only
+            and source not in state.unproven
+            and state.speeds.get(source, UTILS_FETCH_PARALLEL_BELOW_BYTES_S)
+            < UTILS_FETCH_PARALLEL_BELOW_BYTES_S
+            and (
+                partial.size - partial.held >= UTILS_FETCH_PARALLEL_MIN_BYTES
+                or not partial.size
+                and release_file_parts(source) is not None
+            )
+            and not is_proxied(source)
+        )
+
+    def _serve_ranges(self, source: str, state: _Download, progress) -> str:
+        """Take the missing ranges over several connections.
 
         Returns:
-            None when the last byte arrived; ``failed`` when the source
-            failed; ``move:<source>`` when a faster source takes over.
+            The source the download goes on with: this one, or a faster one.
+
+        Raises:
+            DownloadTooLargeError: When the source names a size past the limit.
+            OSError: When the partial cannot be written.
         """
+        route = route_to(
+            source,
+            link=state.links.get(source, ""),
+            open_url=self._open,
+            context=self._context,
+            dial=self._dial,
+            clock=self._clock,
+        )
+        fetch = RangeFetch(
+            route=route,
+            partial=state.partial,
+            limit=state.limit,
+            speed=state.speeds.get(source, 0.0),
+            clock=self._clock,
+            stall_s=self._stall_s,
+            speed_window_s=self._speed_window_s,
+        )
+        state.is_pieced = True
+        watch = _SourceWatch(self, state, source, self._clock)
+        moved = []
+
+        def tick(running: RangeFetch) -> bool:
+            progress.note(speed=running.speed(), connections=running.connections)
+            faster = watch.faster(running.speed())
+            if faster:
+                moved.append(faster)
+            return bool(faster)
+
+        error = fetch.run(on_tick=tick)
+        if error is not None:
+            reason, detail = _error_reason(error)
+            if reason == REASON_TIMEOUT:
+                reason = REASON_STALLED
+            state.failures[source] = failure_entry(source, reason, detail)
+        return moved[0] if moved else source
+
+    def _serve_one(self, source: str, state: _Download, progress) -> str:
+        """Take the first missing range over one connection.
+
+        Returns:
+            The source the download goes on with: this one, or a faster one.
+
+        Raises:
+            DownloadTooLargeError: When the source names a size past the limit.
+            OSError: When the partial cannot be written.
+        """
+        partial = state.partial
+        start, end = partial.gaps()[0]
+        is_last = not end or end == partial.size
         headers = dict(UTILS_FETCH_HEADERS)
-        headers["Range"] = f"bytes={state.offset}-"
+        headers["Range"] = f"bytes={start}-{'' if is_last else end - 1}"
         try:
             response = self._open(
                 urllib.request.Request(source, headers=headers), self._stall_s
             )
         except (OSError, http.client.HTTPException) as error:
-            reason, detail = _error_reason(error)
-            state.failures[source] = failure_entry(source, reason, detail)
-            return "failed"
+            self._note_break(source, state, *_error_reason(error))
+            return source
         with response:
             status = response.status
             if status not in (200, 206):
                 state.failures[source] = failure_entry(source, http_reason(status))
-                return "failed"
+                return source
             size = _whole_size(response)
-            if size > limit:
-                raise DownloadTooLargeError(limit)
-            state.size = size or state.size
-            if status == 206 and _range_start(response) != state.offset:
+            if size > state.limit:
+                raise DownloadTooLargeError(state.limit)
+            if status == 206 and _range_start(response) != start:
                 state.failures[source] = failure_entry(
                     source,
                     REASON_UNREACHABLE,
-                    f"it answered a range at {state.offset} with another range",
+                    f"it answered a range at {start} with another range",
                 )
-                return "failed"
+                return source
             if status == 200:
                 # It serves the file from its start alone.
                 state.whole_only.add(source)
-                state.offset = 0
-            stream.seek(state.offset)
-            stream.truncate()
-            return self._take(file, source, response, stream, state, limit, on_line)
+                partial.clear()
+                start = end = 0
+            else:
+                state.links[source] = _link_of(response, source)
+            if size:
+                partial.set_size(size)
+            if partial.offset != start:
+                # The bytes held were of a file of another size.
+                if source in state.resized:
+                    state.failures[source] = failure_entry(
+                        source, REASON_UNREACHABLE, "it named two sizes of the file"
+                    )
+                state.resized.add(source)
+                return source
+            return self._take(source, response, start, end, state, progress)
 
-    def _take(self, file, source, response, stream, state, limit, on_line):
-        """Read one source's bytes into the file, measuring the others meanwhile."""
-        host = urllib.parse.urlsplit(source).hostname or source
-        progress = _Progress(file=file, host=host, clock=self._clock, on_line=on_line)
-        progress.start(state.offset, state.size)
-        samples = collections.deque([(self._clock(), state.offset)])
-        next_measure_at = self._clock() + self._measure_interval_s
-        measure: "_Measure | None" = None
-        while True:
+    def _take(self, source, response, start, end, state, progress) -> str:
+        """Read one source's bytes into a gap, measuring the others meanwhile."""
+        partial = state.partial
+        position = start
+        samples = collections.deque([(self._clock(), position)])
+        started_at = self._clock()
+        watch = _SourceWatch(self, state, source, self._clock)
+        while not end or position < end:
             try:
                 chunk = response.read1(UTILS_FETCH_CHUNK_BYTES)
             except (TimeoutError, socket.timeout) as error:
-                state.failures[source] = failure_entry(
-                    source, REASON_STALLED, str(error)
-                )
-                return "failed"
+                self._note_break(source, state, REASON_STALLED, str(error))
+                return source
             except (OSError, http.client.HTTPException) as error:
-                state.failures[source] = failure_entry(
-                    source, REASON_UNREACHABLE, str(error)
-                )
-                return "failed"
+                self._note_break(source, state, REASON_UNREACHABLE, str(error))
+                return source
             if not chunk:
                 break
-            if state.offset + len(chunk) > limit:
+            if position + len(chunk) > state.limit:
                 state.failures[source] = failure_entry(
                     source,
                     REASON_DIGEST_MISMATCH,
-                    f"it served more than {limit} bytes",
+                    f"it served more than {state.limit} bytes",
                 )
-                return "failed"
-            stream.write(chunk)
-            state.offset += len(chunk)
+                return source
+            partial.write(position, chunk)
+            position += len(chunk)
             now = self._clock()
-            samples.append((now, state.offset))
+            samples.append((now, position))
             while len(samples) > 2 and now - samples[1][0] >= self._speed_window_s:
                 samples.popleft()
-            progress.note(state.offset, state.size)
             speed = _speed(samples)
-            if measure is None and now >= next_measure_at:
-                if self._is_long_left(state, speed):
-                    measure = _Measure(
-                        self, self._measured(state, source), state.offset
-                    )
-                else:
-                    next_measure_at = now + self._measure_interval_s
-            if measure is not None and measure.is_done():
-                faster = self._faster(measure.results(), speed, state, source)
-                measure = None
-                next_measure_at = self._clock() + self._measure_interval_s
-                if faster:
-                    return f"move:{faster}"
-        if state.size and state.offset < state.size:
+            progress.note(speed=speed)
+            faster = watch.faster(speed)
+            if faster:
+                return faster
+            if now - started_at >= (
+                UTILS_FETCH_PARALLEL_SETTLE_S + UTILS_FETCH_PARALLEL_AFTER_S
+            ):
+                state.unproven.discard(source)
+                state.speeds[source] = _speed(samples, UTILS_FETCH_PARALLEL_AFTER_S)
+                if self._is_slow(source, state):
+                    return source
+        if not position:
             state.failures[source] = failure_entry(
-                source,
-                REASON_UNREACHABLE,
-                f"the transfer broke off at {state.offset} of {state.size} bytes",
+                source, REASON_UNREACHABLE, "it sent no byte"
             )
-            return "failed"
-        progress.note(state.offset, state.size, is_done=True)
-        return None
+        elif not partial.size:
+            partial.set_size(position)
+        elif position < (end or partial.size):
+            self._note_break(
+                source,
+                state,
+                REASON_UNREACHABLE,
+                f"the transfer broke off at {position} of {partial.size} bytes",
+            )
+        return source
+
+    def _note_break(
+        self, source: str, state: _Download, reason: str, detail: str
+    ) -> None:
+        """Fail a source whose one connection broke. The last source left goes
+        on over several connections instead, where it can."""
+        has_other = any(
+            item != source and item not in state.failures for item in state.order
+        )
+        if not has_other and source in state.speeds:
+            state.unproven.discard(source)
+            state.speeds[source] = 0.0
+            if self._is_slow(source, state):
+                return
+        state.failures[source] = failure_entry(source, reason, detail)
 
     def _is_long_left(self, state: _Download, speed: float) -> bool:
         """Whether the download has at least one measure interval left at its speed."""
-        if not state.size or speed <= 0:
+        if not state.partial.size or speed <= 0:
             return True
-        return (state.size - state.offset) / speed >= self._measure_interval_s
+        left = state.partial.size - state.partial.held
+        return left / speed >= self._measure_interval_s
 
     @staticmethod
     def _measured(state: _Download, current: str) -> list:
@@ -1063,7 +1288,7 @@ class SourceFetcher:
             if not probe.is_resumable:
                 state.whole_only.add(probe.source)
                 continue
-            state.latencies[probe.source] = probe.first_byte_s
+            self._note_probe(probe, state)
             measured.append(probe)
         running = SourceProbe(
             source=current,
@@ -1096,48 +1321,121 @@ class _Measure:
         return list(self._probes)
 
 
-class _Progress:
-    """Turns a running byte count into ``hub: fetching`` lines."""
+class _SourceWatch:
+    """Measures the other sources of a running download, one round at a time."""
 
-    def __init__(self, *, file: str, host: str, clock, on_line):
-        self._file = file
-        self._host = host
+    def __init__(self, fetcher: SourceFetcher, state: _Download, source: str, clock):
+        self._fetcher = fetcher
+        self._state = state
+        self._source = source
         self._clock = clock
-        self._on_line = on_line
-        self._last_at = 0.0
-        self._last_percent = 0
+        self._next_at = clock() + fetcher._measure_interval_s
+        self._measure: "_Measure | None" = None
 
-    def start(self, received: int, total: int) -> None:
+    def faster(self, speed: float) -> str:
+        """The source that takes over from the current one, empty for none.
+
+        Args:
+            speed: The current source's speed now, in bytes per second.
+        """
+        fetcher, state = self._fetcher, self._state
+        if self._measure is None:
+            if self._clock() < self._next_at:
+                return ""
+            if fetcher._is_long_left(state, speed):
+                self._measure = _Measure(
+                    fetcher,
+                    fetcher._measured(state, self._source),
+                    state.partial.offset,
+                )
+            else:
+                self._next_at = self._clock() + fetcher._measure_interval_s
+            return ""
+        if not self._measure.is_done():
+            return ""
+        found = fetcher._faster(self._measure.results(), speed, state, self._source)
+        self._measure = None
+        self._next_at = self._clock() + fetcher._measure_interval_s
+        return found
+
+
+class _Progress:
+    """Tells a running download's numbers, as ``hub: fetching`` lines and as
+    :class:`DownloadProgress`."""
+
+    def __init__(self, *, state: _Download, site: str, clock):
+        self._state = state
+        self._site = site
+        self._clock = clock
+        self._line_at = clock()
+        self._line_percent = 0
+        self._told_at: "float | None" = None
+
+    def start(self) -> None:
         """Say which host the file now comes from."""
-        self._last_at = self._clock()
-        self._last_percent = received * 100 // total if total else 0
-        if self._on_line is not None:
-            self._on_line(f"hub: fetching {self._file} from {self._host}")
+        self._line_percent = self._percent()
+        if self._state.on_line is not None:
+            self._state.on_line(f"hub: fetching {self._state.file} from {self._site}")
 
-    def note(self, received: int, total: int, *, is_done: bool = False) -> None:
-        """Write a progress line when one is due."""
-        if self._on_line is None:
-            return
-        now = self._clock()
-        percent = received * 100 // total if total else 0
-        is_due = (
+    def note(
+        self, *, speed: float = 0.0, connections: int = 1, is_done: bool = False
+    ) -> None:
+        """Tell the numbers and write a line, each when it is due.
+
+        Args:
+            speed: Bytes per second now.
+            connections: How many connections serve the file.
+            is_done: Whether the last byte is here, which is always told.
+        """
+        state, now = self._state, self._clock()
+        received, total = state.partial.held, state.partial.size
+        if state.on_progress is not None and (
             is_done
-            or now - self._last_at >= UTILS_FETCH_PROGRESS_INTERVAL_S
-            or percent - self._last_percent >= UTILS_FETCH_PROGRESS_PERCENT_STEP
-        )
-        if not is_due:
+            or self._told_at is None
+            or now - self._told_at >= UTILS_FETCH_REPORT_INTERVAL_S
+        ):
+            self._told_at = now
+            state.on_progress(
+                DownloadProgress(
+                    file=state.file,
+                    site=self._site,
+                    received_bytes=received,
+                    total_bytes=total,
+                    speed_bytes=int(speed),
+                    connections=connections,
+                )
+            )
+        percent = self._percent()
+        if state.on_line is None or not (
+            is_done
+            or now - self._line_at >= UTILS_FETCH_PROGRESS_INTERVAL_S
+            or percent - self._line_percent >= UTILS_FETCH_PROGRESS_PERCENT_STEP
+        ):
             return
-        self._last_at = now
-        self._last_percent = percent
-        amount = _megabytes(received)
+        self._line_at = now
+        self._line_percent = percent
+        line = f"hub: fetching {state.file} from {self._site}, {_megabytes(received)}"
         if total:
-            amount = f"{amount} / {_megabytes(total)}"
-        self._on_line(f"hub: fetching {self._file} from {self._host}, {amount} MB")
+            line += f" / {_megabytes(total)}"
+        line += " MB"
+        if connections > 1:
+            line += f", {connections} connections"
+        state.on_line(line)
+
+    def _percent(self) -> int:
+        """How much of the file is here, 0 while its size is unknown."""
+        partial = self._state.partial
+        return partial.held * 100 // partial.size if partial.size else 0
 
 
-def _speed(samples) -> float:
-    """Bytes per second over the samples kept."""
+def _speed(samples, window_s: "float | None" = None) -> float:
+    """Bytes per second over the samples kept, or over the last seconds of them."""
     (first_at, first_offset), (last_at, last_offset) = samples[0], samples[-1]
+    if window_s is not None:
+        for at, offset in reversed(samples):
+            first_at, first_offset = at, offset
+            if last_at - at >= window_s:
+                break
     return (last_offset - first_offset) / max(last_at - first_at, SPEED_SPAN_MIN_S)
 
 
