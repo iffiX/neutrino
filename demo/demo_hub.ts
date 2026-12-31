@@ -33,7 +33,6 @@ import {
   DEMO_OVERLAY_KINDS,
   DEMO_PRICES_SAVED,
   DEMO_RELAY,
-  DEMO_RELEASE,
   DEMO_RELEASE_SCAN,
   DEMO_SAKURAFRP_TUNNELS,
   DEMO_SETTINGS,
@@ -51,6 +50,11 @@ import { DemoNetwork, demoDnsLog } from "./demo_network";
 import { DemoOllama, sampleModel, samplePull } from "./demo_ollama";
 import type { DemoOllamaModel, DemoOllamaPull } from "./demo_ollama";
 import { DemoProxy, DemoRefusal } from "./demo_proxy";
+import {
+  DEMO_UPDATE_TASK,
+  demoRelease,
+  demoUpdateLines,
+} from "./demo_update";
 import {
   DEMO_STAT_BACKLOG,
   DemoStatsFeed,
@@ -728,6 +732,10 @@ export class DemoHub {
       send({ entries: demoDnsLog() });
       return () => undefined;
     }
+    if (path.endsWith(`task_id=${DEMO_UPDATE_TASK}`)) {
+      send({ type: "output", data: demoUpdateLines(this.isProxyCarried()) });
+      return () => undefined;
+    }
     send({ type: "output", data: `${this.word("refusal")}\r\n` });
     send({ type: "exit", code: 0 });
     send({ type: "done", exit_code: 0 });
@@ -1039,7 +1047,7 @@ export class DemoHub {
           this.isProxyCarried(),
         ),
       "/hub/setting/https": () => DEMO_HTTPS,
-      "/hub/setting/release": () => DEMO_RELEASE,
+      "/hub/setting/release": () => demoRelease(this.isProxyCarried()),
       "/agent/module": (query) => {
         const deviceId = query.get("device_id") ?? "";
         this.sendMetricsBacklog(deviceId);

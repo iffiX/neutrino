@@ -127,6 +127,20 @@ export const IS_RANGES_DEMO =
 /** Whether that sample hub runs EasyTier in console mode. */
 export const IS_RANGES_CONSOLE_DEMO = DEMO_ACCESS_SAMPLE === "ranges_console";
 
+/**
+ * The Settings page's running update (?update=<name>), read from the top page
+ * like the language: `one` downloads over one connection, `sixteen` over 16 on
+ * a slow line, and `resumed` goes on with a download a restart cut.
+ */
+export const DEMO_UPDATE_SAMPLE = ((): string => {
+  try {
+    const top = window.top ?? window;
+    return new URLSearchParams(top.location.search).get("update") ?? "";
+  } catch {
+    return "";
+  }
+})();
+
 /** A sample name or text: Chinese in a demo opened in Chinese, English in any other. */
 export function sample(chinese: string, english: string): string {
   return DEMO_LANGUAGE === CHINESE ? chinese : english;
@@ -1174,6 +1188,7 @@ export const DEMO_RELEASE: HubReleaseView = {
   package_family: "deb",
   log_root: "/var/log/neutrino/hub",
   update: null,
+  download: null,
   task_id: null,
 };
 

@@ -12,6 +12,7 @@ import { setLanguage } from "../hub/frontend/src/i18n";
 import { startPanelIdentityWatch } from "../hub/frontend/src/panel_identity";
 import { setThemeChoice } from "../hub/frontend/src/theme";
 import type { DemoPanelWindow, DemoWindow } from "./demo_window";
+import { IS_UPDATE_DEMO } from "./demo_update";
 import { DemoPanelRoutes } from "./panel_routes";
 import { installDemoTransport } from "./panel_transport";
 
@@ -23,6 +24,10 @@ function startPanel(): void {
   const container = document.getElementById("root");
   if (container === null) {
     throw new Error("panel.html is missing the #root container");
+  }
+
+  if (IS_UPDATE_DEMO && window.location.hash === "") {
+    window.location.hash = "#/settings";
   }
 
   const hub = (window.parent as DemoWindow).neutrinoDemoHub;

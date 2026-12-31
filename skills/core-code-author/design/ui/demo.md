@@ -15,9 +15,16 @@ stays in `hub/frontend/src/` and the client's page in
 | The panel: pages, components, words, styles | `hub/frontend/src/`, imported by `demo/panel_main.tsx` | `panel_edition.ts` replaces `src/edition.ts`. `panel_transport.ts` serves `fetch` under `/api` and every `WebSocket` from the fake hub. The build drops the MesloLGS font and narrows the panel's phone query. It also drops each sentence of the `zh-CN` and `zh-TW` catalogs that holds a word the demo never shows, in either script, and puts its own wording in place of a few. |
 | The client's page | `client/desktop/frontend/`: `index.html`, `app.js`, `style.css`, `vendor/` and its eight catalogs, copied in at build time. The phone's words come from `client/android/app/src/main/assets/locales/app/`. | `client_bridge.js` replaces the desktop window's pywebview bridge. `client_phone.js`, `client_join.js`, `client_keyboard.js`, `client_viewer.js` and `client_desktop_scene.js` load after `app.js` and replace its functions: the phone's bar, the Join page, the keyboard and the remote desktop viewer. `client/desktop.html` loads `client_bridge.js` and `app.js` alone, as the desktop window draws the page. |
 | The icons | `images/icons/`, through the panel's two aliases | none |
-| The sample data | `demo_hub.ts`, the fake hub's state, routes and sockets; `demo_fixtures.ts`, `demo_network.ts`, `demo_ranges.ts`, `demo_access.ts`, `demo_proxy.ts`, `demo_traffic.ts`, `demo_modules.ts` and `demo_ollama.ts`; `demo_client_core.ts`, the client's state document and routes; `demo_shell*.ts`, a shell over a small file tree | Typed by the panel's `hub/frontend/src/api_types.ts`. |
+| The sample data | `demo_hub.ts`, the fake hub's state, routes and sockets; `demo_fixtures.ts`, `demo_network.ts`, `demo_ranges.ts`, `demo_access.ts`, `demo_proxy.ts`, `demo_traffic.ts`, `demo_modules.ts`, `demo_ollama.ts` and `demo_update.ts`; `demo_client_core.ts`, the client's state document and routes; `demo_shell*.ts`, a shell over a small file tree | Typed by the panel's `hub/frontend/src/api_types.ts`. |
 | The page around the frames | `index.html`, `shell_main.ts`, `shell.css`, `demo_words.ts` | The edition switch, and the language and the palette of both frames. The language menu lists the eight languages, each named in itself, and writes the website's `neutrino_lang` cookie. |
 | The desktop window's page | `desktop.html`, `desktop_main.ts`, `desktop.css` | One frame as large as the browser, on `client/desktop.html`, and the hub's notices. The hub lets this client open the panel. |
+
+## The samples an address opens
+
+| Address | What the panel opens on |
+| --- | --- |
+| `?access=new`, `?access=ranges`, `?access=ranges_console` | The Access page of a hub with no way in, or of one whose virtual networks overlap. |
+| `?update=one`, `?update=sixteen`, `?update=resumed` | The Settings page with an update downloading: over one connection, over 16 on a slow line, or picked up after a restart. |
 
 ## The language
 
