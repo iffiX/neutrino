@@ -9,7 +9,10 @@
   }
   const core = window.parent.neutrinoDemoClient;
   const pageReady = new Promise((resolve) =>
-    document.addEventListener("DOMContentLoaded", resolve),
+    document.addEventListener("DOMContentLoaded", () => {
+      if (core.startPage) openTab = core.startPage;
+      resolve();
+    }),
   );
 
   window.pywebview = {

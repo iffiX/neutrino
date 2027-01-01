@@ -27,6 +27,7 @@ import {
   DEMO_LAB_METRICS_SEED,
   DEMO_NETBIRD_ADDRESS,
   DEMO_SAMPLE_HUB_LINK,
+  DEMO_UPDATE_SAMPLE,
   sample,
 } from "./demo_fixtures";
 import { DEMO_ACCOUNT } from "./demo_modules";
@@ -189,7 +190,14 @@ const CLIENT_UPDATE_VERSION = DEMO_HUB_VERSION.replace(/(\d+)$/, (patch) =>
   String(Number(patch) + 1),
 );
 const CLIENT_CHECK_MS = 1200;
-const CLIENT_UPDATE_MS = 1600;
+// A client's package: its size, its speed, how often its numbers move, how
+// long a stalled one arrives, and how long its installer runs after it.
+const CLIENT_PACKAGE_BYTES = 104e6;
+const CLIENT_PACKAGE_SPEED = 6.2e6;
+const CLIENT_DOWNLOAD_TICK_MS = 500;
+const CLIENT_STALL_AFTER_MS = 4000;
+const CLIENT_STALL_SEEN_MS = 5000;
+const CLIENT_INSTALL_MS = 2400;
 const REPORT_FORMAT = "neutrino-path-test/1";
 // The longest a test's round trip is waited for, RoundTripTimeout.
 const ROUND_TRIP_TIMEOUT_MS = 3000;
@@ -262,6 +270,13 @@ const PATH_SAMPLES: Record<string, (number | null)[]> = {
 };
 
 /** One path a hub has, before the client's switch and the round's result. */
+interface DemoClientDownload {
+  site: string;
+  received_bytes: number;
+  total_bytes: number;
+  speed_bytes: number;
+}
+
 interface DemoPathBase {
   path: string;
   address: string;
@@ -571,9 +586,13 @@ export class DemoClientCore {
   private readonly usageFeatures = { ...HOME_USAGE_FEATURES };
   private readonly usageApps = HOME_USAGE_APPS.map((app) => ({ ...app }));
   private readonly usagePaths = { ...HOME_USAGE_PATHS };
+  /** The page the client opens on, empty for its first. */
+  startPage = "";
   private updateJob = "";
   private updateVersion = "";
   private updateCheckedAt: number | null = null;
+  private updateDownload: DemoClientDownload | null = null;
+  private updateTimer = 0;
   private language = "zh-CN";
   private theme = "light";
   private serial = 0;
@@ -659,6 +678,9 @@ export class DemoClientCore {
     private readonly machine: DemoClientMachine = DEMO_PHONE,
   ) {
     this.clientId = hub.firstClientId();
+    if (DEMO_UPDATE_SAMPLE.startsWith("client")) {
+      this.showClientUpdate();
+    }
     if (hub.isWayOn(this.overlay.network)) {
       this.overlay.state = "on";
       this.overlay.address = OVERLAY_CLIENT_ADDRESSES.netbird ?? "";
@@ -735,6 +757,8 @@ export class DemoClientCore {
         return this.checkClient();
       case "/api/client/update":
         return this.updateClient();
+      case "/api/client/update/stop":
+        return this.stopClientUpdate();
       case "/api/services/rdp":
         return this.desktopAction(body);
       case "/api/services/file":
@@ -914,6 +938,7 @@ export class DemoClientCore {
         version: this.updateVersion,
         job: this.updateJob,
         checked_at: this.updateCheckedAt,
+        download: this.updateDownload,
         last_error: null,
       },
       hubs: [
@@ -1742,14 +1767,61 @@ export class DemoClientCore {
     return this.pushed();
   }
 
-  /** Update: the job runs, and the demo installs nothing. */
+  /** Opens the client on a running update of its own. */
+  showClientUpdate(): void {
+    this.startPage = "settings";
+    this.updateVersion = CLIENT_UPDATE_VERSION;
+    this.updateCheckedAt = nowSeconds();
+    this.updateClient();
+  }
+
+  /** Update: the package downloads, and the demo installs nothing. */
   private updateClient(): unknown {
+    const startedAt = performance.now();
+    const isStalling = DEMO_UPDATE_SAMPLE === "client_stalled";
+    const tell = () => {
+      const elapsedMs = performance.now() - startedAt;
+      const arrivedMs = isStalling
+        ? Math.min(elapsedMs, CLIENT_STALL_AFTER_MS)
+        : elapsedMs;
+      const received = Math.round((arrivedMs / 1000) * CLIENT_PACKAGE_SPEED);
+      if (received >= CLIENT_PACKAGE_BYTES) {
+        this.installClient();
+        return;
+      }
+      const isStalled = elapsedMs - arrivedMs >= CLIENT_STALL_SEEN_MS;
+      this.updateDownload = {
+        site: this.hub.isProxyCarried() ? "github.com" : "cnb.cool",
+        received_bytes: received,
+        total_bytes: CLIENT_PACKAGE_BYTES,
+        speed_bytes: isStalled ? 0 : CLIENT_PACKAGE_SPEED,
+      };
+      this.push();
+    };
     this.updateJob = "updating";
+    window.clearInterval(this.updateTimer);
+    this.updateTimer = window.setInterval(tell, CLIENT_DOWNLOAD_TICK_MS);
+    tell();
+    return this.pushed();
+  }
+
+  /** The package is here: its installer runs, then the demo says it is one. */
+  private installClient(): void {
+    window.clearInterval(this.updateTimer);
+    this.updateDownload = null;
+    this.push();
     window.setTimeout(() => {
       this.updateJob = "";
       this.notify("refusal");
       this.push();
-    }, CLIENT_UPDATE_MS);
+    }, CLIENT_INSTALL_MS);
+  }
+
+  /** Cancel: the download ends and its bytes go. */
+  private stopClientUpdate(): unknown {
+    window.clearInterval(this.updateTimer);
+    this.updateDownload = null;
+    this.updateJob = "";
     return this.pushed();
   }
 

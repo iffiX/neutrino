@@ -1,6 +1,7 @@
 import type {
   HubReleaseView,
   HubUpdateDownload,
+  HubUpdateProgress,
 } from "../hub/frontend/src/api_types";
 import { DEMO_RELEASE, DEMO_UPDATE_SAMPLE } from "./demo_fixtures";
 
@@ -27,38 +28,61 @@ const INTERNATIONAL_SITE = "github.com";
 const MAINLAND_SITE = "cnb.cool";
 
 interface UpdateSample {
-  /** What the start before left. */
-  resumedBytes: number;
   /** One connection's speed, in bytes per second. */
   speedBytes: number;
   isSlow: boolean;
+  /** How long bytes arrive before they stop, null for a download that goes on. */
+  stallsAfterMs: number | null;
 }
 
 const SAMPLES: Record<string, UpdateSample> = {
   one: {
-    resumedBytes: 0,
     speedBytes: 5.1 * MEBIBYTE,
     isSlow: false,
+    stallsAfterMs: null,
   },
   sixteen: {
-    resumedBytes: 0,
     speedBytes: 58 * 1024,
     isSlow: true,
+    stallsAfterMs: null,
   },
-  resumed: {
-    resumedBytes: 71 * MEBIBYTE,
+  stalled: {
     speedBytes: 4.6 * MEBIBYTE,
     isSlow: false,
+    stallsAfterMs: 4000,
+  },
+  installing: {
+    speedBytes: 5.1 * MEBIBYTE,
+    isSlow: false,
+    stallsAfterMs: null,
   },
 };
+
+/** Whether the demo opens on an update whose install has started. */
+export const IS_INSTALLING_DEMO = DEMO_UPDATE_SAMPLE === "installing";
 
 /** Whether the demo opens on a running update. */
 export const IS_UPDATE_DEMO = DEMO_UPDATE_SAMPLE in SAMPLES;
 
+/** The installing update, as the page reads it once the staging ended. */
+export const DEMO_INSTALLING: HubUpdateProgress = {
+  stage: "installing",
+  from_version: FROM_VERSION,
+  to_version: TO_VERSION,
+  finished_at: "",
+};
+
+let isStopped = false;
+
+/** End the running update, as Cancel does. */
+export function stopDemoUpdate(): void {
+  isStopped = true;
+}
+
 /** The Settings page's release view, with the running update when asked. */
 export function demoRelease(isInternational: boolean): HubReleaseView {
   const sample = SAMPLES[DEMO_UPDATE_SAMPLE];
-  if (sample === undefined) {
+  if (sample === undefined || isStopped) {
     return DEMO_RELEASE;
   }
   return {
@@ -86,12 +110,15 @@ export function demoUpdateLines(isInternational: boolean): string {
     return "";
   }
   const lines = [`downloading ${FILE}  156 MB`];
-  if (sample.resumedBytes > 0) {
-    const held = (sample.resumedBytes / MEBIBYTE).toFixed(1);
-    lines.push(`hub: picked up ${FILE} at ${held} MB`);
-  }
   const site = isInternational ? INTERNATIONAL_SITE : MAINLAND_SITE;
   lines.push(`hub: fetching ${FILE} from ${site}`);
+  if (IS_INSTALLING_DEMO) {
+    lines.push(
+      "checked",
+      `rollback package ${FROM_VERSION} ready`,
+      "installing; the panel restarts now",
+    );
+  }
   return `${lines.join("\n")}\n`;
 }
 
@@ -99,18 +126,18 @@ function demoDownload(
   sample: UpdateSample,
   isInternational: boolean,
 ): HubUpdateDownload {
-  const elapsedMs = performance.now();
+  const elapsedMs = Math.min(
+    performance.now(),
+    sample.stallsAfterMs ?? Number.POSITIVE_INFINITY,
+  );
   const connections = sample.isSlow
     ? (RAMP_CONNECTIONS[Math.floor(elapsedMs / RAMP_MS)] ?? 16)
     : 1;
   const speed = sample.speedBytes * connections;
-  const span = TOTAL_BYTES * LAST_SHARE - sample.resumedBytes;
+  const span = TOTAL_BYTES * LAST_SHARE;
   return {
-    file: FILE,
     site: isInternational ? INTERNATIONAL_SITE : MAINLAND_SITE,
-    received_bytes: Math.round(
-      sample.resumedBytes + (((elapsedMs / 1000) * speed) % span),
-    ),
+    received_bytes: Math.round(((elapsedMs / 1000) * speed) % span),
     total_bytes: TOTAL_BYTES,
     speed_bytes: Math.round(speed * (1 + 0.06 * Math.sin(elapsedMs / 900))),
     connections,

@@ -130,7 +130,9 @@ export const IS_RANGES_CONSOLE_DEMO = DEMO_ACCESS_SAMPLE === "ranges_console";
 /**
  * The Settings page's running update (?update=<name>), read from the top page
  * like the language: `one` downloads over one connection, `sixteen` over 16 on
- * a slow line, and `resumed` goes on with a download a restart cut.
+ * a slow line, `stalled` stops arriving, and `installing` has its package
+ * here. `client` and `client_stalled` are
+ * the client's own update, on its Settings page.
  */
 export const DEMO_UPDATE_SAMPLE = ((): string => {
   try {

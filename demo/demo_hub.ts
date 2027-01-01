@@ -51,9 +51,12 @@ import { DemoOllama, sampleModel, samplePull } from "./demo_ollama";
 import type { DemoOllamaModel, DemoOllamaPull } from "./demo_ollama";
 import { DemoProxy, DemoRefusal } from "./demo_proxy";
 import {
+  DEMO_INSTALLING,
   DEMO_UPDATE_TASK,
   demoRelease,
   demoUpdateLines,
+  IS_INSTALLING_DEMO,
+  stopDemoUpdate,
 } from "./demo_update";
 import {
   DEMO_STAT_BACKLOG,
@@ -734,6 +737,9 @@ export class DemoHub {
     }
     if (path.endsWith(`task_id=${DEMO_UPDATE_TASK}`)) {
       send({ type: "output", data: demoUpdateLines(this.isProxyCarried()) });
+      if (IS_INSTALLING_DEMO) {
+        send({ type: "done", exit_code: 0 });
+      }
       return () => undefined;
     }
     send({ type: "output", data: `${this.word("refusal")}\r\n` });
@@ -985,7 +991,7 @@ export class DemoHub {
       "/hub/display": () => ({
         language: this.settings.language,
         theme: this.settings.theme,
-        update: null,
+        update: IS_INSTALLING_DEMO ? DEMO_INSTALLING : null,
       }),
       "/hub/auth/session": () => this.authState(),
       "/hub/device": () => this.deviceList(),
@@ -1147,6 +1153,10 @@ export class DemoHub {
       "/hub/service/declaration/remove": (_query, body) =>
         this.removeDeclaredApp(body),
       "/hub/setting/release/scan": () => DEMO_RELEASE_SCAN,
+      "/hub/setting/release/staging/stop": () => {
+        stopDemoUpdate();
+        return demoRelease(this.isProxyCarried());
+      },
       "/hub/setting/set": (_query, body) => this.setSettings(body),
       "/hub/ai/model/set": (_query, body) => this.setAiModel(body),
       "/hub/ai/gateway/account/quota/scan": (_query, body) =>
