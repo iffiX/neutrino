@@ -99,7 +99,7 @@ def refresh_model_catalog(*, port: int, management_key: str) -> "bool | None":
                 "provider": account.provider,
                 "models": sorted(client.account_models(account.name)),
             }
-            for account in client.settle_order()
+            for account in client.settle_accounts()
             if account.name
         ]
         channels = {}

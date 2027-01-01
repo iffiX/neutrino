@@ -86,6 +86,13 @@ def test_the_gateway_listens_on_the_loopback_alone():
     assert document["host"] == "127.0.0.1"
 
 
+def test_the_accounts_requests_are_compressed():
+    assert _render([], {})["upstream"] == {
+        "claude": {"upstream-request-compression": True},
+        "codex": {"upstream-request-compression": True},
+    }
+
+
 def test_disabled_and_keyless_providers_are_left_out():
     document = _render(
         [

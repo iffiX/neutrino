@@ -39,6 +39,8 @@ KIND_TO_BLOCK = {
 }
 # The kinds whose entry the gateway drops when it names no base URL.
 KINDS_WITH_URL = ("openai", "xai")
+# The vendors whose accounts' requests the gateway compresses.
+COMPRESSED_VENDORS = ("claude", "codex")
 
 
 class CliproxyApiConfigRenderer:
@@ -99,6 +101,10 @@ class CliproxyApiConfigRenderer:
                 *self._module_keys,
             ],
             "logging-to-file": False,
+            "upstream": {
+                vendor: {"upstream-request-compression": True}
+                for vendor in COMPRESSED_VENDORS
+            },
         }
         if self._management_key:
             document["usage-statistics-enabled"] = True

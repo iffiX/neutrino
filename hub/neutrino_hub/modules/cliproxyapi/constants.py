@@ -66,8 +66,10 @@ CLIPROXYAPI_MODEL_DEFINITIONS_PATH = (
 )
 CLIPROXYAPI_AUTH_FILE_MODELS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files/models"
 CLIPROXYAPI_ACCOUNT_TIMEOUT_S = 15
-# Fields of an account's token file, its ``priority`` among them.
+# Fields of an account's token file, its ``priority`` and its ``websockets``
+# among them, and the provider whose accounts the hub gives ``websockets``.
 CLIPROXYAPI_AUTH_FILE_FIELDS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files/fields"
+CLIPROXYAPI_WEBSOCKET_PROVIDER = "codex"
 # Pausing and resuming an account, and a request the gateway sends for the
 # hub with an account's token and through the account's proxy.
 CLIPROXYAPI_AUTH_FILE_STATUS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files/status"

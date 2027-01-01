@@ -56,7 +56,7 @@ class FakeClient:
     def __init__(self, *, port, management_key):
         del port, management_key
 
-    def settle_order(self):
+    def settle_accounts(self):
         FakeClient.calls.append(("accounts",))
         return list(FakeClient.accounts)
 

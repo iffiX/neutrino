@@ -170,6 +170,12 @@ AI_TOOLS_CLAUDE_SLOT_FLAGS = {
 }
 # Codex's one knob cc-switch has no flag for, a top-level key of config.toml.
 AI_TOOLS_CODEX_EFFORT_KEY = "model_reasoning_effort"
+# Codex's key for a provider it reaches over a WebSocket, which cc-switch has
+# no flag for: the top-level key that names the provider in use, and the
+# tables that hold each provider.
+AI_TOOLS_CODEX_PROVIDER_KEY = "model_provider"
+AI_TOOLS_CODEX_PROVIDERS_TABLE = "model_providers"
+AI_TOOLS_CODEX_WEBSOCKETS_KEY = "supports_websockets"
 # The context length each tool is given where cc-switch has no flag for it:
 # Codex's top-level key of config.toml, and Claude Code's variable in the
 # ``env`` of settings.json, written only while a slot names a model whose

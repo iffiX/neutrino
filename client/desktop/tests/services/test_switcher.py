@@ -4,7 +4,9 @@ What these pin: the order of the adoption and the switch (the store's two settin
 extracted and set, add, use); a snippet already set is never replaced; the
 provider current before is recorded once and the record never holds the
 key; a tool whose record carries the wanted settings is not run; Codex's
-effort is settled after the switch; Claude Code's file must name the hub;
+effort and its ``supports_websockets`` are settled after the switch, a
+value the person gave the hub's provider staying through the next switch;
+Claude Code's file must name the hub;
 each tool is switched on its own, a tool that fails is put back and the
 others stay switched, and a tool whose row is off is switched back
 alone; switching back returns to the provider before, deletes the hub's
@@ -55,6 +57,7 @@ from neutrino_client.services.switcher import (
     ClientToolSwitcher,
     app_dir,
     merge_toml_top_level,
+    with_codex_websockets,
     opencode_limit,
     tool_window,
     with_codebuddy_key,
@@ -843,6 +846,60 @@ def test_codex_and_claude_code_get_their_one_number_after_the_switch(tmp_path):
     assert switcher.read_record("claude")["added"]["max_context_tokens"] == 16384
     assert "model_context_window" not in switcher.read_record("gemini")["added"]
     assert activate_with(switcher, LENGTHS) == []
+
+
+def test_codex_reaches_the_hub_over_a_websocket_until_the_switch_back(tmp_path):
+    own = 'model_provider = "mine"\n\n[model_providers.mine]\nname = "mine"\n'
+    switcher, session = switcher_for(tmp_path, FakeCcSwitch(), {CODEX_FILE: own})
+
+    activate_with(switcher, LENGTHS)
+
+    table = session.files[CODEX_FILE].split("[model_providers.custom]\n")[1]
+    assert table.startswith("supports_websockets = true\n")
+    assert switcher.read_record("codex")["added"]["supports_websockets"] is True
+    assert activate_with(switcher, LENGTHS) == []
+
+    switcher.deactivate()
+    assert session.files[CODEX_FILE] == own
+
+
+def test_a_websocket_the_person_turned_off_stays_off_through_the_next_switch(tmp_path):
+    switcher, session = switcher_for(tmp_path, FakeCcSwitch())
+    activate_with(switcher, LENGTHS)
+    held = session.files[CODEX_FILE]
+    session.files[CODEX_FILE] = held.replace(
+        "supports_websockets = true", "supports_websockets = false"
+    )
+    configs = {**LENGTH_CONFIGS, "codex": {"model": "qwen"}}
+
+    assert activate_with(switcher, LENGTHS, configs) == ["codex"]
+
+    assert session.files[CODEX_FILE].count("supports_websockets") == 1
+    assert "supports_websockets = false\n" in session.files[CODEX_FILE]
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        (
+            'model_provider = "a.b"\n[model_providers."a.b"]\nname = "x"\n[y]\nz = 1\n',
+            'model_provider = "a.b"\n[model_providers."a.b"]\n'
+            'supports_websockets = true\nname = "x"\n[y]\nz = 1\n',
+        ),
+        (
+            'model_provider = "a"\n[model_providers.a]\nsupports_websockets = false\n',
+            'model_provider = "a"\n[model_providers.a]\nsupports_websockets = false\n',
+        ),
+        (
+            'model_provider = "a"\n[model_providers.b]\nname = "b"\n',
+            'model_provider = "a"\n[model_providers.b]\nname = "b"\n',
+        ),
+        ("[model_providers.a]\n", "[model_providers.a]\n"),
+        ("", ""),
+    ],
+)
+def test_the_websocket_key_goes_into_the_table_of_the_provider_in_use(text, expected):
+    assert with_codex_websockets(text, "true") == expected
 
 
 def test_claude_code_gets_no_variable_while_every_slot_names_a_claude_model(tmp_path):

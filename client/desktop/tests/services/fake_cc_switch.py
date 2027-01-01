@@ -253,7 +253,8 @@ class FakeCcSwitch:
             session.files[self.live(session, app)] = json.dumps({"env": env})
         elif app == "codex":
             session.files[self.live(session, app)] = (
-                f'model_provider = "custom"\nbase_url = "{given["--base-url"]}"\n'
+                f'model_provider = "custom"\n\n[model_providers.custom]\n'
+                f'base_url = "{given["--base-url"]}"\n'
                 f'experimental_bearer_token = "{given["--api-key"]}"\n'
             )
         elif app == "gemini":

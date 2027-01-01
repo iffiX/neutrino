@@ -414,7 +414,7 @@ class StubGateway:
             body = kwargs.get("json") or {}
             for entry in self.files:
                 if entry["name"] == body.get("name"):
-                    entry["priority"] = body["priority"]
+                    entry.update(body)
                     return _response(200, {"status": "ok"})
             return _response(404, {"error": "auth file not found"})
         if path == "/v8/management/oauth/auth-url":
@@ -550,7 +550,7 @@ def three_accounts(*priorities) -> list:
     ]
 
 
-def _priority_writes(gateway) -> list:
+def _field_writes(gateway) -> list:
     return [call[3] for call in gateway.calls if call[1].endswith("/auth-files/fields")]
 
 
@@ -561,7 +561,7 @@ def test_accounts_are_listed_in_serving_order(accounts_client, accounts_gateway)
 
     assert [account["name"] for account in listed] == ["c.json", "a.json", "b.json"]
     # A read writes nothing.
-    assert _priority_writes(accounts_gateway) == []
+    assert _field_writes(accounts_gateway) == []
 
 
 def test_an_order_is_written_to_each_account_that_moves(
@@ -579,7 +579,7 @@ def test_an_order_is_written_to_each_account_that_moves(
         "a.json",
         "c.json",
     ]
-    assert _priority_writes(accounts_gateway) == [
+    assert _field_writes(accounts_gateway) == [
         {"name": "b.json", "priority": 3},
         {"name": "a.json", "priority": 2},
     ]
@@ -612,7 +612,7 @@ def test_an_order_that_is_not_the_signed_in_accounts_is_refused(
         "code": "account_order_mismatch",
         "params": params,
     }
-    assert _priority_writes(accounts_gateway) == []
+    assert _field_writes(accounts_gateway) == []
     assert AccountsRuntime.wakes == []
 
 
@@ -633,14 +633,31 @@ def test_the_order_is_settled_where_an_account_has_no_tier_of_its_own(
     accounts_gateway.files = three_accounts(*priorities)
     client = CliproxyApiAccountClient(port=8317, management_key="k")
 
-    settled = client.settle_order()
+    settled = client.settle_accounts()
 
     assert {
-        call["name"]: call["priority"] for call in _priority_writes(accounts_gateway)
+        call["name"]: call["priority"] for call in _field_writes(accounts_gateway)
     } == written
     assert [account.name for account in settled] == [
         account.name for account in client.list_accounts()
     ]
+
+
+def test_every_codex_account_is_given_its_websocket_once(accounts_gateway):
+    accounts_gateway.files = three_accounts(3, 2, 1)
+    accounts_gateway.files[0]["provider"] = "claude"
+    accounts_gateway.files[1].update(provider="codex", websockets=False)
+    accounts_gateway.files[2]["provider"] = "codex"
+    client = CliproxyApiAccountClient(port=8317, management_key="k")
+
+    settled = client.settle_accounts()
+    client.settle_accounts()
+
+    assert _field_writes(accounts_gateway) == [
+        {"name": "b.json", "websockets": True},
+        {"name": "c.json", "websockets": True},
+    ]
+    assert [account.has_websockets for account in settled] == [False, True, True]
 
 
 def test_deleting_an_account_signs_it_out(accounts_client, accounts_gateway):

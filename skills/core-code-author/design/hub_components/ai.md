@@ -114,7 +114,7 @@ The tiers:
 | `config/ai/providers.json` keeps the order beside the providers, `{providers, order}`: the ids of the stored providers and `<module>:<device id>` of each engine placed in it. An engine the order lacks goes to the top, a stored provider it lacks to the end, a removed provider or machine leaves it, and an engine that does not serve now keeps its place. | The order is a person's decision. A machine's engine costs nothing per token, so a new one serves before the keys until a person moves it, and a machine that sleeps comes back where it was. |
 | The accounts' order is the `priority` of their token files and no file of the hub's. `POST /api/hub/ai/gateway/account/order/set {names}` takes every signed-in account and writes each number that changes through `PATCH /v0/management/auth-files/fields`. It restarts nothing. | The gateway serves the new order from its next request: in the lab 21 milliseconds after the press, in the same process. An account lives in the gateway alone, so an order kept by the hub could only disagree with it. |
 | The hub never writes a token file itself. | The gateway holds the account in memory and merges a route's change into it. In the lab a change through the route in the middle of a token refresh kept the new token and the new number, and a file written by another process a tenth of a second after the refresh put the old token back (`Manager.Modify` and `MergeRefreshedAuth` in `sdk/cliproxy/auth/`). |
-| A refresh of an account's token keeps its `priority`, and so does a new sign-in of the same account for every login whose token file is named by the account: `anthropic`, `codex`, `antigravity`, `xai`, `meta`, `copilot` and `devin`. A new sign-in to Kimi makes a token file of its own, which is a new account and goes last. | `MergeExistingAuthMetadata` in `sdk/cliproxy/auth/metadata_merge.go`. The gateway names a Kimi file by the time of the sign-in. |
+| A refresh of an account's token keeps its `priority`, and so does a new sign-in of the same account for every login whose token file is named by the account: `anthropic`, `codex`, `antigravity`, `xai`, `meta`, `copilot` and `devin`. A new sign-in to Kimi makes a token file of its own, which is a new account and goes last. | `MergeExistingAuthMetadata` in `sdk/cliproxy/auth/metadata_merge.go`. The gateway names a Kimi file by the time of the sign-in, and a Codex file also by the plan, so a Codex account whose plan changed is a new one too. |
 | The catalog read gives each account a number of its own where one has none or two have the same: those that have one keep their order, and the rest follow by name ("Each model's context length"). | The read runs at the panel's start, after a sign-in, after a sign-out and every 3 hours, so a new account is last from its first read on, and the accounts of an earlier version get the order their list had, once. |
 | A request one tier fails is served by the next tier in the same request. | In the lab the first account answering 429, the second served the same request, and with every account limited the providers served one after another in the list's order. The -1 row answering 429, then 500, the -2 row served all ten requests of each run and the client saw ten 200s. An entry at 0 took 10 of 10 ahead of -1 and -2, and while it answered 429 the -1 row took all ten. |
 | A credential cools after a failure for: 1 second after a 429 whose answer names no `Retry-After`, doubling at each 429 in a row up to 30 minutes; the time a 429's `Retry-After` names, at least 10 seconds; until the window's reset after a Claude or Codex login's limit; 1 minute after a 408 or 5xx, or the time its `Retry-After` names; 30 minutes after a 401, 402 or 403; 12 hours after a 404. When the cooldown ends its tier serves again. | These are 8.1.5's own, unchanged in 8.1.37 (`sdk/cliproxy/auth/conductor_cooldown.go`, `conductor_refresh.go`). In the lab on 2026-11-26 the -1 row answering 429 with no `Retry-After` was asked twice, 1 second apart, and served again 3 seconds after its first refusal; answering 429 with `Retry-After: 120` it was out for 120 seconds; answering 500 it was out for 60 seconds. The -2 row served every request meanwhile. 7.2.146 kept the row out for 1 second, then 2, though the stand-in named `Retry-After: 120`. |
@@ -591,6 +591,38 @@ payload, and the client decides, which alone knows the slots. For a managed
 machine the hub decides and sends `has_hour_cache` in Claude Code's
 `tool_configs`.
 
+## What each turn sends to Claude and Codex
+
+A tool sends its whole conversation with every turn, pictures and files
+included. Two settings keep that off the line, both on by default and with no
+switch on the panel: the gateway compresses what it sends with an account, and
+Codex talks over one WebSocket for the whole conversation and sends only what
+is new.
+
+| Rule | Reason |
+| --- | --- |
+| The renderer writes `upstream.claude.upstream-request-compression` and `upstream.codex.upstream-request-compression` `true`. The gateway then sends a Claude account's request of 4096 bytes or more in `gzip` and a Codex account's of 1024 or more in `zstd`. | Claude Code and Codex compress their own requests the same way when they talk to the vendor themselves. |
+| A provider's request is never compressed, whatever its kind. A body the vendor refuses for its encoding is sent again as it was, within the same request. | The gateway compresses requests to `api.anthropic.com` and `chatgpt.com` alone. In the lab a 200 KB body of plain words went out as 1.1 KB and 0.3 KB, and with both vendors answering 415 each request ended 200 on its second send. |
+| Every signed-in Codex account's token file holds `websockets` `true`, written through the gateway's route with the accounts' order ("How a request routes"): at the panel's start, after a sign-in, and every 3 hours. | The gateway gives a client on a WebSocket an account that holds the field before one that does not, whatever their order, so one account without it breaks the order. |
+| The field stays through a refresh of the token, a restart of the gateway and a new sign-in of the same account. | The gateway merges the old file's fields into the new one, as it does with `priority`. |
+| The switch of Codex writes `supports_websockets = true` into the table of the hub's provider in `config.toml`, in the client and in the agent alike. A value the person gave that table stays through the next switch, and the switch back leaves the file as it was. | cc-switch has no flag for it. A network that carries no WebSocket is the person's to know. |
+| A conversation over a WebSocket keeps its account while the socket is open. A new order of the accounts counts for the next conversation; an account that is limited, paused or signed out hands the conversation to the next one in the same turn. | The vendor holds the conversation on the socket. Where it ends, Codex sends the whole conversation once more and goes on from there. |
+| A model served by a provider or a machine's engine works the same. Codex keeps its WebSocket to the gateway, and the gateway sends the whole conversation on over plain HTTP. | The line from a person's computer to the hub still carries only what is new. |
+
+The lab ran Codex 0.180.0 against stand-in vendors that answer with what they
+hold of the conversation:
+
+| Case | Result |
+| --- | --- |
+| three turns of a long conversation, over HTTP and over the WebSocket | 94 KB to the gateway at every turn, against 18 KB at the first and 0.7 KB at each later one |
+| four pictures and an mp3 attached once, then three turns and one more picture | each file sent once on both legs; over HTTP all of them again at every turn |
+| two pictures, an mp3 and a PDF from a client of the gateway's own WebSocket | the same |
+| the model changed inside one conversation, from an account to a provider, to an engine and back | every turn answered, with the whole conversation |
+| the account limited, paused or signed out between two turns; every account limited with a provider below them | the turn answered by the next one, with the whole conversation |
+| the vendor's socket dropped between two turns, before an answer and in the middle of one; the gateway restarted | the turn answered, and the whole conversation sent once more |
+| a network that cuts every WebSocket to the vendor | the first turn waits 6 seconds, then Codex goes on over HTTP |
+| a vendor that refuses the WebSocket with a 426 or a 503 | the gateway rests the account for a minute, and then Codex goes on over HTTP |
+
 ## What each panel surface owns
 
 | Surface | Owns |
@@ -680,10 +712,12 @@ extract counts the provider's own model as shared for Gemini (`GEMINI_MODEL`)
 and, defensively, Codex (`model`); the client takes those keys out of the
 snippet before saving it, or the snippet would override the hub's choice.
 
-Three things stay the client's own. Codex's reasoning effort and its
+Four things stay the client's own. Codex's reasoning effort and its
 `model_context_window` have no flag in cc-switch's `provider add`, so a
 chosen effort and the model's context length are set as top-level keys of
-`config.toml` after the switch. Claude Code's `CLAUDE_CODE_MAX_CONTEXT_TOKENS`
+`config.toml` after the switch. Its `supports_websockets` has none either,
+and goes first into the table of the hub's provider ("What each turn sends
+to Claude and Codex"). Claude Code's `CLAUDE_CODE_MAX_CONTEXT_TOKENS`
 has none either, so the client sets it in the `env` of `settings.json`
 after the switch while the tool is given one. A tool's top-level `model` has none
 either, so the client writes it after `use` as the rules above say. The

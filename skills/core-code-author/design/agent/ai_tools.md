@@ -114,7 +114,9 @@ pointed at the gateway" for what differs). Each tool is given its model's
 length from the section's `context_lengths`: OpenCode's `limit` inside the
 hub's provider, Codex's `model_context_window` and Claude Code's
 `CLAUDE_CODE_MAX_CONTEXT_TOKENS` ([hub_components/ai.md](../hub_components/ai.md),
-"Each model's context length"). A tool whose record already
+"Each model's context length"). Codex also gets `supports_websockets` in the
+hub's provider ([hub_components/ai.md](../hub_components/ai.md), "What each
+turn sends to Claude and Codex"). A tool whose record already
 carries the wanted settings, the lengths among them, is not run again.
 On Windows every cc-switch run of one account's switch or switch back
 happens in one session of the account, one scheduled task under its login
@@ -282,8 +284,8 @@ service that waited on the lock finds none and switches nothing.
 cc-switch runs as the account, with the account's home and its own
 environment ("Running as an account" in the platform table,
 [agent.md](../agent.md), "The platform layer"), and so does each file step of
-the client's sequence: reading a tool's file, writing Codex's effort and
-`model_context_window` into `config.toml`, Claude Code's
+the client's sequence: reading a tool's file, writing Codex's effort,
+`model_context_window` and `supports_websockets` into `config.toml`, Claude Code's
 `CLAUDE_CODE_MAX_CONTEXT_TOKENS` and `ENABLE_PROMPT_CACHING_1H` into
 `settings.json` and a tool's `model`,
 removing a file

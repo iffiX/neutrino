@@ -26,11 +26,12 @@ as ``--config``. OpenCode's, Copilot CLI's and CodeBuddy Code's top-level
 ``model``, and MiniMax Code's ``defaultModel``, is written after the switch
 when the file names none, and the record keeps it. CodeBuddy Code's
 ``settings.json`` also gets ``CODEBUDDY_API_KEY`` in its ``env``. Codex's
-reasoning effort and its ``model_context_window`` are settled into
-``config.toml`` after the switch. Claude Code's ``env`` in ``settings.json``
-gets ``CLAUDE_CODE_MAX_CONTEXT_TOKENS`` while a slot names a model whose
-name does not start with ``claude-``, and ``ENABLE_PROMPT_CACHING_1H`` while
-its choices hold ``has_hour_cache``.
+reasoning effort, its ``model_context_window`` and its provider's
+``supports_websockets`` are settled into ``config.toml`` after the switch.
+Claude Code's ``env`` in ``settings.json`` gets
+``CLAUDE_CODE_MAX_CONTEXT_TOKENS`` while a slot names a model whose name does
+not start with ``claude-``, and ``ENABLE_PROMPT_CACHING_1H`` while its choices
+hold ``has_hour_cache``.
 
 Not pure: runs cc-switch as the account and writes the records.
 """
@@ -67,6 +68,9 @@ from neutrino_agent.ai_tools.constants import (
     AI_TOOLS_CODEBUDDY_KEY_VALUE,
     AI_TOOLS_CODEBUDDY_KEY_VARIABLE,
     AI_TOOLS_CODEX_EFFORT_KEY,
+    AI_TOOLS_CODEX_PROVIDER_KEY,
+    AI_TOOLS_CODEX_PROVIDERS_TABLE,
+    AI_TOOLS_CODEX_WEBSOCKETS_KEY,
     AI_TOOLS_CODEX_WINDOW_KEY,
     AI_TOOLS_COMMON_APPS,
     AI_TOOLS_COMMON_OWN_KEYS,
@@ -498,6 +502,55 @@ def toml_top_level(text: str, key: str) -> str:
     return ""
 
 
+def codex_table(text: str) -> "tuple[int, int]":
+    """Where a Codex file holds the provider it names.
+
+    Args:
+        text: The file as it stands.
+
+    Returns:
+        The index of the line after the table's header and the index of the
+        line after the table, both 0 when there is no such table.
+    """
+    provider = toml_top_level(text, AI_TOOLS_CODEX_PROVIDER_KEY).strip("\"'")
+    lines = text.splitlines()
+    heads = [index for index, line in enumerate(lines) if line.lstrip().startswith("[")]
+    for head, end in zip(heads, heads[1:] + [len(lines)]):
+        name = lines[head].strip().strip("[]").replace('"', "").replace("'", "")
+        if provider and name == f"{AI_TOOLS_CODEX_PROVIDERS_TABLE}.{provider}":
+            return head + 1, end
+    return 0, 0
+
+
+def codex_websockets(text: str) -> str:
+    """The ``supports_websockets`` of the provider a Codex file names, as written; empty for none."""
+    start, end = codex_table(text)
+    for line in text.splitlines()[start:end]:
+        name, separator, value = line.partition("=")
+        if separator and name.strip() == AI_TOOLS_CODEX_WEBSOCKETS_KEY:
+            return value.strip()
+    return ""
+
+
+def with_codex_websockets(text: str, value: str) -> str:
+    """Codex's settings with ``supports_websockets`` in the table of the provider they name.
+
+    Args:
+        text: The file as cc-switch left it.
+        value: The value as written, such as ``true``.
+
+    Returns:
+        The file's text with the key first in the table; the same text when
+        the table holds the key already or is not there.
+    """
+    start, _ = codex_table(text)
+    if not start or codex_websockets(text):
+        return text
+    lines = text.splitlines(keepends=True)
+    lines.insert(start, f"{AI_TOOLS_CODEX_WEBSOCKETS_KEY} = {value}\n")
+    return "".join(lines)
+
+
 def wanted(
     app: str,
     base_url: str,
@@ -517,8 +570,9 @@ def wanted(
 
     Returns:
         The endpoint, a digest of the key, the flags, Codex's effort and
-        ``model_context_window``, Claude Code's ``max_context_tokens``, 0
-        for none, and its ``has_hour_cache``, the top-level ``model`` of a tool that gets one,
+        ``model_context_window`` with its ``supports_websockets``, Claude
+        Code's ``max_context_tokens``, 0 for none, and its
+        ``has_hour_cache``, the top-level ``model`` of a tool that gets one,
         CodeBuddy Code's ``CODEBUDDY_API_KEY`` and OpenCode's ``limit``,
         empty for none; the key itself is never written down.
     """
@@ -536,6 +590,7 @@ def wanted(
     }
     if app == "codex":
         settings[AI_TOOLS_CODEX_WINDOW_KEY] = tool_window(app, config, lengths)
+        settings[AI_TOOLS_CODEX_WEBSOCKETS_KEY] = True
     if app == "claude":
         settings[AI_TOOLS_CLAUDE_WINDOW_KEY] = tool_window(app, config, lengths)
         settings[AI_TOOLS_CLAUDE_HOUR_KEY] = (
@@ -864,6 +919,12 @@ class AiToolsAccountSwitcher:
             self._verify(app, base_url, api_key, config, window, limit)
             return False
 
+        websockets = ""
+        if app == "codex" and record.get("added"):
+            # A value the person gave the hub's provider stays.
+            held = self._session.read_text(self._main_file(app))
+            if str(record["added"].get("base_url", "")) in held:
+                websockets = codex_websockets(held)
         self._remove_hub(app, record, is_switch_back=False)
         provider = hub_provider_id(app, config)
         record["provider_id"] = provider
@@ -904,12 +965,11 @@ class AiToolsAccountSwitcher:
                 values[AI_TOOLS_CODEX_EFFORT_KEY] = effort
             if window:
                 values[AI_TOOLS_CODEX_WINDOW_KEY] = window
-            if values:
-                path = self._main_file(app)
-                self._session.write_text(
-                    path,
-                    merge_toml_top_level(self._session.read_text(path), values),
-                )
+            path = self._main_file(app)
+            text = with_codex_websockets(
+                self._session.read_text(path), websockets or "true"
+            )
+            self._session.write_text(path, merge_toml_top_level(text, values))
         if app == "claude":
             path = self._main_file(app)
             text = self._session.read_text(path)

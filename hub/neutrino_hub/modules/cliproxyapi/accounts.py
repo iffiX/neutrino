@@ -54,6 +54,7 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_WINDOW_NAMES,
     CLIPROXYAPI_WINDOW_READ,
     CLIPROXYAPI_WINDOW_SIGNAL,
+    CLIPROXYAPI_WEBSOCKET_PROVIDER,
 )
 from neutrino_hub.utils import constants
 from neutrino_hub.utils.json_file import write_generated
@@ -105,7 +106,7 @@ CODEX_READ_WINDOWS = ("primary_window", "secondary_window")
 SHARE_DIGITS = 4
 # Times before this are read as seconds, after it as milliseconds.
 MILLISECONDS_FROM = 10**11
-# Held through a read of the accounts and the writes of their priorities. A
+# Held through a read of the accounts and the writes of their fields. A
 # settle inside another thread's writes reads an order half written.
 ORDER_LOCK = threading.Lock()
 
@@ -133,6 +134,8 @@ class CliproxyApiAccount:
             ``{name, used_share, resets_at, seen_at, origin}``.
         priority: The account's tier, the highest served first; 0 for an
             account the hub has not given one.
+        has_websockets: Whether the gateway may reach the vendor over a
+            WebSocket with the account.
     """
 
     name: str
@@ -155,6 +158,7 @@ class CliproxyApiAccount:
     vendor_account_id: str = ""
     signal_windows: list = field(default_factory=list)
     priority: int = 0
+    has_websockets: bool = False
 
 
 @dataclass
@@ -237,8 +241,8 @@ class CliproxyApiAccountClient:
             reverse=True,
         )
 
-    def settle_order(self) -> list[CliproxyApiAccount]:
-        """Give every account a tier of its own, in the order they serve now.
+    def settle_accounts(self) -> list[CliproxyApiAccount]:
+        """Give every account a tier of its own, in the order they serve now, and every Codex account its WebSocket.
 
         An account with no priority is one that signed in since, or one of an
         earlier version, and goes after those that have one. An order where
@@ -255,6 +259,11 @@ class CliproxyApiAccountClient:
             tiers = {account.priority for account in accounts}
             if len(tiers) < len(accounts) or min(tiers, default=1) < 1:
                 self._write_order(accounts)
+            for account in accounts:
+                is_codex = account.provider.lower() == CLIPROXYAPI_WEBSOCKET_PROVIDER
+                if is_codex and not account.has_websockets:
+                    self._write_fields(account, websockets=True)
+                    account.has_websockets = True
         return accounts
 
     def set_order(self, names: list[str]) -> None:
@@ -430,14 +439,18 @@ class CliproxyApiAccountClient:
             priority = len(accounts) - index
             if account.priority == priority:
                 continue
-            self._call(
-                "PATCH",
-                CLIPROXYAPI_AUTH_FILE_FIELDS_PATH,
-                json={"name": account.name, "priority": priority},
-                missing_code="unknown_account",
-                missing_params={"name": account.name},
-            )
+            self._write_fields(account, priority=priority)
             account.priority = priority
+
+    def _write_fields(self, account: CliproxyApiAccount, **fields) -> None:
+        """Have the gateway write fields of one account's token file, the rest of the file as it holds it."""
+        self._call(
+            "PATCH",
+            CLIPROXYAPI_AUTH_FILE_FIELDS_PATH,
+            json={"name": account.name, **fields},
+            missing_code="unknown_account",
+            missing_params={"name": account.name},
+        )
 
     def _refreshed_windows(self, account: CliproxyApiAccount) -> list:
         """An account's windows after the gateway read them from the vendor."""
@@ -1240,4 +1253,5 @@ def _account(entry: dict) -> CliproxyApiAccount:
             provider, entry.get("quota"), entry.get("model_quotas")
         ),
         priority=int(entry.get("priority", 0) or 0),
+        has_websockets=entry.get("websockets") is True,
     )
