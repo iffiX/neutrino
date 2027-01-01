@@ -176,6 +176,7 @@
   "ui.ai_on": "Инструменты направлены на хаб",
   "ui.ai_use": "AI-инструменты используют этот шлюз",
   "ui.ai_tools.coding_agent": "Coding agent",
+  "ui.ai_tools.cache_time": "Время кэша автоматически",
   "ui.ai_tools.all_on": "Включить все",
   "ui.ai_tools.all_off": "Выключить все",
   "ui.ai_tools.model": "Модель",

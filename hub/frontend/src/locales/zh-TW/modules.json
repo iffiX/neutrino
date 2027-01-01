@@ -233,6 +233,7 @@
   "ui.ai.view_providers": "提供者",
   "ui.ai.waiting_probe": "等待首次探測。",
   "ui.ai_tools.all_off": "全部關閉",
+  "ui.ai_tools.cache_time": "自動識別快取時間",
   "ui.ai_tools.all_on": "全部開啟",
   "ui.ai_tools.codex_effort": "推理強度",
   "ui.ai_tools.coding_agent": "Coding agent",

@@ -1665,10 +1665,15 @@ export interface AiToolRow {
   opus?: string;
   sonnet?: string;
   haiku?: string;
+  /** Claude Code's cache time's switch, there only while it is off. */
+  is_cache_time_automatic?: boolean;
 }
 
-/** A choice of an AI tools row. */
-export type AiToolChoice = Exclude<keyof AiToolRow, "is_enabled">;
+/** A choice of an AI tools row that is picked from a list. */
+export type AiToolChoice = Exclude<
+  keyof AiToolRow,
+  "is_enabled" | "is_cache_time_automatic"
+>;
 
 /** An account's AI tools rows by key: every coding agent tool and every
  * other app, in the order the hub keeps. */

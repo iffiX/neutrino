@@ -80,6 +80,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_GUESTS_KEY,
     DEVICE_ACCOUNTS_NAME,
     DEVICE_AI_MODEL_KEY,
+    DEVICE_AI_HOUR_CACHE_KEY,
     DEVICE_AI_REASONING_EFFORT_KEY,
     DEVICE_AI_SWITCHER_NAME,
     DEVICE_AGENT_MODULES,
@@ -676,6 +677,7 @@ def ai_tools_agent_config(
     has_instance_keys: bool = False,
     listen_port: int = 0,
     context_lengths: "dict | None" = None,
+    hour_cache_models: "list | tuple" = (),
 ) -> dict:
     """What the agent is sent for the machine's AI tools.
 
@@ -701,6 +703,7 @@ def ai_tools_agent_config(
             relays to its containers while such a module is installed there.
         context_lengths: Each served name's ``{context_length,
             input_limit, output_limit}``; None names none.
+        hour_cache_models: The names signed-in Claude accounts serve.
 
     Returns:
         ``{is_enabled: false, is_forwarded, gateway_port,
@@ -736,7 +739,7 @@ def ai_tools_agent_config(
     for account in accounts:
         sent = _with_password({"account": account.account}, account, is_windows)
         sent["tool_configs"] = resolved_tool_configs(
-            account.tool_configs, default_model
+            account.tool_configs, default_model, hour_cache_models
         )
         sent_accounts.append(sent)
     lengths = context_lengths or {}
@@ -745,7 +748,8 @@ def ai_tools_agent_config(
         for sent in sent_accounts
         for config in sent["tool_configs"].values()
         for knob, model in config.items()
-        if knob != DEVICE_AI_REASONING_EFFORT_KEY and model
+        if knob not in (DEVICE_AI_REASONING_EFFORT_KEY, DEVICE_AI_HOUR_CACHE_KEY)
+        and model
     }
     section = {
         "is_enabled": True,
@@ -1986,6 +1990,7 @@ class DesiredStateStore:
         is_hub_machine: bool = False,
         ai_models: "list | tuple" = (),
         ai_lengths: "dict | None" = None,
+        ai_hour_cache_models: "list | tuple" = (),
         retry_marks: "dict | None" = None,
         wanted: "dict | None" = None,
         account_details: "dict | None" = None,
@@ -2024,6 +2029,7 @@ class DesiredStateStore:
                 tools setting as off.
             ai_lengths: Each served name's ``{context_length, input_limit,
                 output_limit}``; None names none.
+            ai_hour_cache_models: The names signed-in Claude accounts serve.
             retry_marks: Module name, or ``ai_tools``, to the mark the last
                 press on it after a failure left; each goes into its entry
                 as ``retry_mark``, the AI tools' only while they are on. A
@@ -2158,6 +2164,7 @@ class DesiredStateStore:
                     gateway_port() if is_hub_machine and is_gateway_module else 0
                 ),
                 context_lengths=ai_lengths,
+                hour_cache_models=ai_hour_cache_models,
             ),
         }
         if marks.get(DEVICE_AI_TOOLS_NAME):

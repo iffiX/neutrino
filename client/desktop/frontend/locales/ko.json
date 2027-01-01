@@ -176,6 +176,7 @@
   "ui.ai_on": "도구가 허브를 가리킴",
   "ui.ai_use": "AI 도구가 이 게이트웨이 사용",
   "ui.ai_tools.coding_agent": "코딩 에이전트",
+  "ui.ai_tools.cache_time": "캐시 시간 자동 판단",
   "ui.ai_tools.all_on": "모두 켜기",
   "ui.ai_tools.all_off": "모두 끄기",
   "ui.ai_tools.model": "모델",

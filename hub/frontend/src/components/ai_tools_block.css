@@ -132,6 +132,17 @@
   align-items: center;
 }
 
+.ai_tools_cell--switch {
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(112px, max-content) auto;
+  justify-content: start;
+  min-height: 34px;
+}
+
+.ai_tools_cell--switch .ai_tools_cell_label {
+  padding-right: 10px;
+}
+
 .ai_tools_cell_label {
   color: var(--color-text-muted);
   font-size: 12px;

@@ -2,14 +2,18 @@
 
 One row per tool or app (agent/accounts.md, "The AI tools and what follows
 them"): ``is_enabled``, whether it uses the hub's gateway for the account,
-and its choices: Claude Code's four role slots, Codex's model and reasoning
-effort, and every other tool's and Ayakaleaf's model. The hub cleans what
+and its choices: Claude Code's four role slots and its cache time's switch,
+Codex's model and reasoning effort, and every other tool's and Ayakaleaf's
+model. The hub cleans what
 the panel sends, and fills the models nobody chose the way the desktop
 client does before it hands its tools to cc-switch.
 """
 
 from neutrino_hub.modules.devices.constants import (
+    DEVICE_AI_CACHE_AUTOMATIC_KEY,
+    DEVICE_AI_CLAUDE_SLOTS,
     DEVICE_AI_ENABLED_KEY,
+    DEVICE_AI_HOUR_CACHE_KEY,
     DEVICE_AI_LEGACY_DEFAULT_ROWS,
     DEVICE_AI_LEGACY_ROWS,
     DEVICE_AI_REASONING_EFFORT_KEY,
@@ -29,7 +33,8 @@ def clean_tool_configs(raw: dict) -> dict:
         ``{row: {is_enabled, <choice>: value}}`` for every row, in the
         table's order: ``is_enabled`` true only where it was sent true, and
         only the choices that exist and have a value; an effort outside its
-        scale is dropped.
+        scale is dropped, and Claude Code's ``is_cache_time_automatic`` is
+        there only where it was sent false.
     """
     raw = raw if isinstance(raw, dict) else {}
     configs = {}
@@ -46,6 +51,8 @@ def clean_tool_configs(raw: dict) -> dict:
                 value = ""
             if value:
                 kept[choice] = value
+        if row == "claude" and values.get(DEVICE_AI_CACHE_AUTOMATIC_KEY) is False:
+            kept[DEVICE_AI_CACHE_AUTOMATIC_KEY] = False
         configs[row] = kept
     return configs
 
@@ -74,18 +81,23 @@ def switched_tools(tool_configs: dict) -> list:
     return [tool for tool in DEVICE_AI_SWITCHED_TOOLS if is_row_on(tool_configs, tool)]
 
 
-def resolved_tool_configs(tool_configs: dict, default_model: str) -> dict:
+def resolved_tool_configs(
+    tool_configs: dict, default_model: str, hour_cache_models=()
+) -> dict:
     """The tools cc-switch switches that are on, the default model filling the unchosen models.
 
     Args:
         tool_configs: The cleaned rows.
         default_model: The default model the hub sends its readers.
+        hour_cache_models: The names signed-in Claude accounts serve.
 
     Returns:
         ``{tool: {<choice>: value}}`` for exactly the tools that are on:
-        Claude Code's ``{default, opus, sonnet, haiku}``, Codex's ``{model,
-        model_reasoning_effort}`` and every other tool's ``{model}``, every
-        model filled; Codex's effort is the chosen one or empty.
+        Claude Code's ``{default, opus, sonnet, haiku, has_hour_cache}``,
+        Codex's ``{model, model_reasoning_effort}`` and every other tool's
+        ``{model}``, every model filled; Codex's effort is the chosen one or
+        empty, and ``has_hour_cache`` is true while the switch is on and
+        ``hour_cache_models`` names all four slots' models.
     """
     resolved = {}
     for tool in switched_tools(tool_configs):
@@ -98,6 +110,13 @@ def resolved_tool_configs(tool_configs: dict, default_model: str) -> dict:
             )
             for choice in DEVICE_AI_TOOL_CONFIG_KEYS[tool]
         }
+        if tool == "claude":
+            resolved[tool][DEVICE_AI_HOUR_CACHE_KEY] = held.get(
+                DEVICE_AI_CACHE_AUTOMATIC_KEY
+            ) is not False and all(
+                resolved[tool][slot] in hour_cache_models
+                for slot in DEVICE_AI_CLAUDE_SLOTS
+            )
     return resolved
 
 

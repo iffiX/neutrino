@@ -205,6 +205,7 @@ def test_apply_opens_the_entrys_stream_and_activates_with_the_prefill_default(
         "opus": "m1",
         "sonnet": "m1",
         "haiku": "m1",
+        "has_hour_cache": False,
     }
     row = handler.state()["ai"]
     assert row["is_enabled"] is True and row["is_active"] is True
@@ -232,6 +233,7 @@ def test_staged_choices_beat_the_grants_model(subject):
         "opus": "m1",
         "sonnet": "m1",
         "haiku": "m3",
+        "has_hour_cache": False,
     }
     assert tool_configs["codex"] == {"model": "m2", "model_reasoning_effort": "high"}
     assert tool_configs["gemini"] == {"model": "m3"}
@@ -697,10 +699,38 @@ def test_resolved_configs_fill_every_unchosen_model():
         "opus": "m2",
         "sonnet": "m1",
         "haiku": "m1",
+        "has_hour_cache": False,
     }
     assert resolved["codex"] == {"model": "m1", "model_reasoning_effort": ""}
     assert resolved["gemini"] == {"model": "m1"}
     assert resolved["opencode"] == {"model": "m1"}
+
+
+def test_claude_code_asks_for_one_hour_while_accounts_serve_all_four_slots():
+    def has_hour(served, **choices) -> bool:
+        rows = {"claude": {"is_enabled": True, **choices}}
+        resolved = resolved_configs({"model": "m1"}, rows, None, served)
+        return resolved["claude"]["has_hour_cache"]
+
+    assert has_hour(["m1", "m2"], opus="m2") is True
+    assert has_hour(["m1"], opus="m2") is False
+    assert has_hour(["m1"], is_cache_time_automatic=False) is False
+
+
+def test_the_cache_time_s_switch_is_kept_only_while_it_is_off():
+    cleaned = clean_tool_configs({"claude": {"is_cache_time_automatic": False}})
+    assert cleaned["claude"] == {"is_cache_time_automatic": False}
+    cleaned = clean_tool_configs({"claude": {"is_cache_time_automatic": True}})
+    assert cleaned["claude"] == {}
+
+
+def test_the_entry_s_one_hour_names_reach_claude_code(subject):
+    handler, _store, fake, _hub = subject
+    payload = {**ENTRY["payload"], "hour_cache_models": ["m1", "m2", "m3"]}
+
+    handler.act(entries=[{**ENTRY, "payload": payload}], body={"is_enabled": True})
+
+    assert fake.calls[-1][3]["claude"]["has_hour_cache"] is True
 
 
 def test_resolved_configs_keep_a_chosen_model_and_effort():

@@ -40,7 +40,7 @@ DeepSeek Harness module's own gateway for the account
 
 | Key | Tool | Kind | Directory below the home | Files a switch may write | Files that hold the key | Choices |
 | --- | --- | --- | --- | --- | --- | --- |
-| `claude` | Claude Code | switching | `.claude` | `settings.json` | `settings.json` | `default`, `opus`, `sonnet`, `haiku` |
+| `claude` | Claude Code | switching | `.claude` | `settings.json` | `settings.json` | `default`, `opus`, `sonnet`, `haiku`, `has_hour_cache` |
 | `claude_desktop` | Claude Desktop | switching | `.config` on Linux, `Library/Application Support` on macOS, `AppData/Local` on Windows | `Claude-3p/claude_desktop_config.json`, `Claude-3p/configLibrary/00000000-0000-4000-8000-000000157210.json`, `Claude-3p/configLibrary/_meta.json`, `Claude/claude_desktop_config.json` | the `configLibrary` profile | `model` | <!-- scan: allow -->
 | `codex` | Codex | switching | `.codex` | `config.toml`, `auth.json` | `config.toml` | `model`, `model_reasoning_effort` |
 | `gemini` | Gemini CLI | switching | `.gemini` | `.env`, `settings.json` | `.env` | `model` |
@@ -284,7 +284,8 @@ environment ("Running as an account" in the platform table,
 [agent.md](../agent.md), "The platform layer"), and so does each file step of
 the client's sequence: reading a tool's file, writing Codex's effort and
 `model_context_window` into `config.toml`, Claude Code's
-`CLAUDE_CODE_MAX_CONTEXT_TOKENS` into `settings.json` and a tool's `model`,
+`CLAUDE_CODE_MAX_CONTEXT_TOKENS` and `ENABLE_PROMPT_CACHING_1H` into
+`settings.json` and a tool's `model`,
 removing a file
 cc-switch made or OpenCode's migration backup. An account can replace any
 file in its home with a link to a file only root reads, so a read made as

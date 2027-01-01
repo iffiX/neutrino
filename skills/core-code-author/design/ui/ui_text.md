@@ -537,6 +537,7 @@ where they fit.
 | `ui.ai_tools.tool_<key>`, one per key of `tool_configs` | Claude Code, Claude Desktop, Codex, Gemini CLI, Grok Build, OpenCode, OpenClaw, Hermes Agent, pi, MiniMax Code, Kimi Code, DeepSeek Harness, Antigravity CLI, Oh My Pi, Copilot CLI, WorkBuddy, CodeBuddy Code, ZCode, Qoder CLI, SiYuan, Hermes WebUI, Ayakaleaf, AstrBot | the same names, SiYuan as 思源笔记 |
 | `ui.ai_tools.slot_default`, `ui.ai_tools.slot_opus`, `ui.ai_tools.slot_sonnet`, `ui.ai_tools.slot_haiku` | Default model, Opus slot, Sonnet slot, Haiku slot | 默认模型、Opus 档位、Sonnet 档位、Haiku 档位 |
 | `ui.ai_tools.codex_effort` | Reasoning effort | 推理强度 |
+| `ui.ai_tools.cache_time` | Automatic cache time | 自动识别缓存时间 |
 | `code.gateway_not_serving` | The hub's AI gateway serves no model yet; set it up on the AI page first. | 中枢的 AI 网关还没有可用的模型，先到 AI 页设置好。 |
 | `ui.modules.version_installed` | Installed {version} | 已安装 {version} |
 | `ui.modules.version_newest` | newest {version} | 最新 {version} |

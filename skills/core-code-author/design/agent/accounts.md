@@ -18,7 +18,7 @@ tool_configs}]}`:
 | `login_id` | on Windows, the vault login that holds the account's password, which the form asks once; empty elsewhere |
 | `share_path` | the folder the account's share serves, absolute in the machine's own form; empty is the account's home |
 | `shell_path` | the shell the account's terminal and SSH server start, absolute; empty is the account's login shell, and PowerShell on Windows |
-| `tool_configs` | one entry per row of the account's AI tools, `{<key>: {is_enabled, <choices>}}`: `is_enabled` whether that tool or app uses the hub's AI gateway, false on a new account; the choices Claude Code's `default`, `opus`, `sonnet` and `haiku`, Codex's `model` and `model_reasoning_effort`, and every other tool's and Ayakaleaf's `model`, each empty for the gateway's default. The keys are the tools of [ai_tools.md](ai_tools.md), "The tools", then `siyuan`, and on the default account `hermes_webui`, `ayakaleaf` and `astrbot` ("The AI tools and what follows them") |
+| `tool_configs` | one entry per row of the account's AI tools, `{<key>: {is_enabled, <choices>}}`: `is_enabled` whether that tool or app uses the hub's AI gateway, false on a new account; the choices Claude Code's `default`, `opus`, `sonnet` and `haiku`, and `is_cache_time_automatic` only while false, Codex's `model` and `model_reasoning_effort`, and every other tool's and Ayakaleaf's `model`, each empty for the gateway's default. The keys are the tools of [ai_tools.md](ai_tools.md), "The tools", then `siyuan`, and on the default account `hermes_webui`, `ayakaleaf` and `astrbot` ("The AI tools and what follows them") |
 
 A module of the account layer keeps its enabled accounts in its own file
 under `config/devices/<id>/`, each one an available account, the default

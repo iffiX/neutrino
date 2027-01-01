@@ -67,6 +67,9 @@ AI_REASONING_EFFORTS = ("minimal", "low", "medium", "high")
 # of 0.6.4 pointed at the hub with its one chip.
 AI_TOOLS_ON_BY_DEFAULT = ("claude", "codex", "gemini", "opencode")
 AI_ENABLED_KEY = "is_enabled"
+# Claude Code's switch: whether it keeps its prompt cache one hour where the
+# hub's signed-in Claude accounts serve it. A row holds it only while off.
+AI_CACHE_AUTOMATIC_KEY = "is_cache_time_automatic"
 
 
 def clean_tool_configs(raw: dict) -> dict:
@@ -78,7 +81,8 @@ def clean_tool_configs(raw: dict) -> dict:
     Returns:
         ``{tool: {is_enabled, knob: value}}`` holding only the tools and
         knobs that exist; ``is_enabled`` only where the page sent one, and
-        an effort outside its scale dropped.
+        an effort outside its scale dropped, and Claude Code's
+        ``is_cache_time_automatic`` only where the page sent false.
     """
     configs = {}
     for tool, knobs in AI_TOOL_CONFIG_KEYS.items():
@@ -94,6 +98,8 @@ def clean_tool_configs(raw: dict) -> dict:
                 value = ""
             if value:
                 kept[knob] = value
+        if tool == "claude" and values.get(AI_CACHE_AUTOMATIC_KEY) is False:
+            kept[AI_CACHE_AUTOMATIC_KEY] = False
         configs[tool] = kept
     return configs
 
@@ -125,7 +131,9 @@ def rows_of(tool_configs: dict) -> dict:
     return rows
 
 
-def resolved_configs(credential: dict, tool_configs: dict, models=None) -> dict:
+def resolved_configs(
+    credential: dict, tool_configs: dict, models=None, hour_cache_models=()
+) -> dict:
     """The tools whose row is on, the grant's model filling unchosen models.
 
     Args:
@@ -133,12 +141,16 @@ def resolved_configs(credential: dict, tool_configs: dict, models=None) -> dict:
         tool_configs: The stored rows.
         models: The names the ``ai`` entry lists, for DeepSeek Harness;
             None lists none.
+        hour_cache_models: The names the hub's signed-in Claude accounts
+            serve, which the ``ai`` entry lists.
 
     Returns:
         ``{tool: {knob: value}}`` ready for the switcher, naming only the
         tools that are on: every model carries a model, Codex's effort is
-        the chosen one or empty, and DeepSeek Harness's ``models`` lists
-        every served name.
+        the chosen one or empty, Claude Code's ``has_hour_cache`` is true
+        while its switch is on and ``hour_cache_models`` names all four
+        slots' models, and DeepSeek Harness's ``models`` lists every served
+        name.
     """
     default_model = str(credential.get("model", ""))
     resolved = {}
@@ -159,6 +171,12 @@ def resolved_configs(credential: dict, tool_configs: dict, models=None) -> dict:
             )
             for knob in knobs
         }
+        if tool == "claude":
+            resolved[tool][switcher.CLAUDE_HOUR_KEY] = config.get(
+                AI_CACHE_AUTOMATIC_KEY
+            ) is not False and all(
+                resolved[tool][slot] in hour_cache_models for slot in AI_CLAUDE_SLOTS
+            )
     return resolved
 
 
@@ -294,6 +312,7 @@ class AiServiceHandler(ServiceTypeHandler):
         self._entry_id = ""
         self._endpoint = ""
         self._context_lengths: dict = {}
+        self._hour_cache_models: list = []
         self._models: list = []
         self._is_enabled = False
         # What the last activation pointed the tools at: hub_id, entry_id,
@@ -494,18 +513,22 @@ class AiServiceHandler(ServiceTypeHandler):
         return self._switcher.is_left_over()
 
     def _aim(self, entries: list) -> None:
-        """Take the exit hub, its ai entry, the endpoint and the context lengths from the merged list."""
+        """Take the exit hub, its ai entry, the endpoint and what it says of its models from the merged list."""
         hub_id = str(self._exit_hub_id() or "")
         entry = ai_entry(entries, hub_id)
         payload = entry.get("payload") or {}
         lengths = payload.get("context_lengths")
         models = payload.get("models")
+        hour_cache = payload.get("hour_cache_models")
         with self._lock:
             self._hub_id = hub_id
             self._entry_id = str(entry.get("id", "") or "")
             self._endpoint = str(payload.get("endpoint", ""))
             self._context_lengths = dict(lengths) if isinstance(lengths, dict) else {}
             self._models = list(models) if isinstance(models, list) else []
+            self._hour_cache_models = (
+                list(hour_cache) if isinstance(hour_cache, list) else []
+            )
 
     def _activate(self, hub_id: str, entry_id: str) -> dict:
         if not entry_id:
@@ -523,6 +546,7 @@ class AiServiceHandler(ServiceTypeHandler):
             endpoint = self._endpoint
             lengths = dict(self._context_lengths)
             models = list(self._models)
+            hour_cache_models = list(self._hour_cache_models)
         try:
             port = self._forwards.ensure(
                 hub_id=hub_id,
@@ -538,7 +562,9 @@ class AiServiceHandler(ServiceTypeHandler):
                 "is_active": False,
             }
         base_url = local_base_url(endpoint, port)
-        resolved = resolved_configs(credential, self._store.ai_tool_configs(), models)
+        resolved = resolved_configs(
+            credential, self._store.ai_tool_configs(), models, hour_cache_models
+        )
         default_model = str(credential.get("model", ""))
         if self._switcher.find_cli() is None:
             return {

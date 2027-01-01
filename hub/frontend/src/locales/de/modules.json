@@ -233,6 +233,7 @@
   "ui.ai.view_providers": "Anbieter",
   "ui.ai.waiting_probe": "Warten auf die erste Prüfung.",
   "ui.ai_tools.all_off": "Alle aus",
+  "ui.ai_tools.cache_time": "Cache-Dauer automatisch",
   "ui.ai_tools.all_on": "Alle ein",
   "ui.ai_tools.codex_effort": "Denkaufwand",
   "ui.ai_tools.coding_agent": "Coding-Agent",

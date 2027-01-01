@@ -22,7 +22,7 @@ import "./ai_tools_block.css";
  * tabs, each with the count of its rows on, **All on** and **All off** for
  * the open tab, on the title's line while there is one tab, and one
  * row per tool, its switch, icon and name and, while it is on, its pickers in
- * two aligned columns. The list stands eight rows high and scrolls the rest.
+ * two aligned columns, Claude Code's with the cache time's switch under them. The list stands eight rows high and scrolls the rest.
  * While the gateway serves no model, a row that is off stays off.
  */
 
@@ -36,6 +36,9 @@ const VISIBLE_ROWS = 8;
 const LIST_BORDERS_PX = 2;
 
 const ICON_PX = 18;
+
+/** The row that holds the cache time's switch. */
+const CLAUDE_TOOL = "claude";
 
 /** The picker's row for no entry: the gateway's default. */
 const GATEWAY_DEFAULT = "";
@@ -124,6 +127,15 @@ export function AiToolsBlock({
       row[choice] = value;
     }
     setRow(tool, row);
+  };
+  const setCacheTime = (held: AiToolRow, isAutomatic: boolean) => {
+    const row = { ...held };
+    if (isAutomatic) {
+      delete row.is_cache_time_automatic;
+    } else {
+      row.is_cache_time_automatic = false;
+    }
+    setRow(CLAUDE_TOOL, row);
   };
   const setAll = (isOn: boolean) => {
     const next = { ...configs };
@@ -238,6 +250,21 @@ export function AiToolsBlock({
                       />
                     </div>
                   ))}
+                {row.is_enabled && tool === CLAUDE_TOOL && (
+                  <div className="ai_tools_cell ai_tools_cell--switch">
+                    <span className="ai_tools_cell_label">
+                      {t("ui.ai_tools.cache_time")}
+                    </span>
+                    <ToggleSwitch
+                      isOn={row.is_cache_time_automatic !== false}
+                      onChange={(isOn) => {
+                        setCacheTime(row, isOn);
+                      }}
+                      ariaLabel={t("ui.ai_tools.cache_time")}
+                      isDisabled={isDisabled}
+                    />
+                  </div>
+                )}
               </div>
             </div>
           );

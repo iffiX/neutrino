@@ -890,7 +890,7 @@ own code in the same shape, with one tab and no tab bar:
 | Part | Holds |
 | --- | --- |
 | The bar | **All on** and **All off**, ghost buttons at its right, turning every row of the list on or off |
-| The list | one row per tool of [agent/ai_tools.md](agent/ai_tools.md), "The tools", in that order: a switch, the tool's icon, its name, and while the row is on its pickers in two aligned columns, Claude Code's four slots, Codex's model and effort, every other tool's model, DeepSeek Harness none; each picker's first row `ui.gateway_default` |
+| The list | one row per tool of [agent/ai_tools.md](agent/ai_tools.md), "The tools", in that order: a switch, the tool's icon, its name, and while the row is on its pickers in two aligned columns, Claude Code's four slots and the switch `ui.ai_tools.cache_time` under them, Codex's model and effort, every other tool's model, DeepSeek Harness none; each picker's first row `ui.gateway_default` |
 | Its height | eight rows, the rest scrolled inside the list's frame |
 
 | Rule | Reason |

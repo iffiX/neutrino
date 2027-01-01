@@ -43,6 +43,25 @@ def test_every_row_is_kept_off_unless_sent_on_with_only_its_own_choices():
     assert rows_on(cleaned) == ["codex", "dsh"]
 
 
+def test_the_cache_time_s_switch_is_kept_only_while_it_is_off():
+    for sent, kept in ((False, {"is_cache_time_automatic": False}), (True, {})):
+        row = {"is_enabled": True, "is_cache_time_automatic": sent}
+        cleaned = clean_tool_configs({"claude": row, "codex": row})
+        assert cleaned["claude"] == {"is_enabled": True, **kept}
+        assert cleaned["codex"] == {"is_enabled": True}
+
+
+def test_claude_code_asks_for_one_hour_while_accounts_serve_all_four_slots():
+    def has_hour(served, **choices) -> bool:
+        rows = on("claude", claude=choices)
+        return resolved_tool_configs(rows, "m1", served)["claude"]["has_hour_cache"]
+
+    assert has_hour(["m1", "m2"], opus="m2") is True
+    assert has_hour(["m1"], opus="m2") is False
+    assert has_hour([]) is False
+    assert has_hour(["m1"], is_cache_time_automatic=False) is False
+
+
 def test_every_unchosen_model_is_the_default_model_given():
     resolved = resolved_tool_configs(
         on("claude", "codex", "gemini", "opencode", "kimi", claude={"opus": "m2"}),
@@ -50,7 +69,13 @@ def test_every_unchosen_model_is_the_default_model_given():
     )
 
     assert resolved == {
-        "claude": {"default": "m1", "opus": "m2", "sonnet": "m1", "haiku": "m1"},
+        "claude": {
+            "default": "m1",
+            "opus": "m2",
+            "sonnet": "m1",
+            "haiku": "m1",
+            "has_hour_cache": False,
+        },
         "codex": {"model": "m1", "model_reasoning_effort": ""},
         "gemini": {"model": "m1"},
         "opencode": {"model": "m1"},
@@ -144,6 +169,7 @@ def test_the_section_holds_the_length_of_each_model_its_accounts_name(
                 "opus": "lab-mini",
                 "sonnet": "lab-mini",
                 "haiku": "lab-mini",
+                "has_hour_cache": False,
             }
         },
     ]

@@ -233,6 +233,7 @@
   "ui.ai.view_providers": "Провайдеры",
   "ui.ai.waiting_probe": "Ожидание первой проверки.",
   "ui.ai_tools.all_off": "Выключить все",
+  "ui.ai_tools.cache_time": "Время кэша автоматически",
   "ui.ai_tools.all_on": "Включить все",
   "ui.ai_tools.codex_effort": "Глубина рассуждений",
   "ui.ai_tools.coding_agent": "Coding agent",

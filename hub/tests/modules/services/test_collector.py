@@ -589,6 +589,7 @@ def test_the_ai_entry_carries_the_served_names_and_the_default_model():
         "models": ["m1", "m2"],
         "model": "m2",
         "context_lengths": {},
+        "hour_cache_models": [],
     }
 
 
@@ -601,7 +602,9 @@ def test_the_ai_entry_carries_the_length_of_each_served_name():
             ai_model="m2",
             is_ai_healthy=True,
             ai_lengths={"m1": m1, "gone": {"context_length": 4096}},
+            ai_hour_cache_models=["m2"],
         ).render()
     )
 
     assert entries["ai"]["payload"]["context_lengths"] == {"m1": m1}
+    assert entries["ai"]["payload"]["hour_cache_models"] == ["m2"]

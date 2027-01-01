@@ -22,6 +22,7 @@ from neutrino_hub.modules.ai.constants import (
     AI_CONTEXT_LENGTHS_PATH,
     AI_CONTEXT_ORIGIN_ACCOUNT,
     AI_CONTEXT_ORIGIN_PROVIDER,
+    AI_HOUR_CACHE_CHANNEL,
     AI_KNOWN_MODELS_PATH,
     AI_PROVIDER_KIND_CHANNELS,
     AI_PROVIDERS_PATH,
@@ -353,6 +354,27 @@ class AiContextLengthResolver:
             if source.origin == AI_CONTEXT_ORIGIN_PROVIDER and source.id == provider.id
         ]
         return accounts + providers
+
+    def hour_cache_models(self, served) -> list:
+        """The names whose prompt cache a subscription keeps one hour.
+
+        Args:
+            served: The served list.
+
+        Returns:
+            Each name that signed-in Claude accounts serve, and no other
+            account and no Ollama; a stored provider may serve it too.
+        """
+        found = []
+        for name in served:
+            channels = {
+                source.channel
+                for source in self._sources(name)
+                if source.origin == AI_CONTEXT_ORIGIN_ACCOUNT
+            }
+            if name not in self._ollama_names and channels == {AI_HOUR_CACHE_CHANNEL}:
+                found.append(name)
+        return found
 
     def _cloud_length(self, name: str) -> dict:
         """A cloud name's length: its default, the window replaced by a set length."""

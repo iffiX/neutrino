@@ -37,6 +37,10 @@ AI_ACCOUNT_CHANNELS = {
     "xai": "xai",
 }
 
+# The channel of a signed-in Claude account, whose subscription keeps a
+# prompt cache one hour.
+AI_HOUR_CACHE_CHANNEL = "claude"
+
 # The vendor presets of the provider form, shipped in the package.
 AI_VENDORS_PATH = UTILS_DATA_DIR / "ai_vendors.json"
 # The vendor of each kind's own endpoint: its base URL, and the models.dev

@@ -108,6 +108,7 @@ class PublishedServiceCache:
         on_fingerprint_change=None,
         executor=None,
         context_lengths_of=None,
+        hour_cache_models_of=None,
     ):
         """
         Args:
@@ -140,6 +141,9 @@ class PublishedServiceCache:
             context_lengths_of: Returns each served name's context length
                 for the served list it is given, which the ``ai`` entry
                 carries; None gives none.
+            hour_cache_models_of: Returns the names signed-in Claude
+                accounts serve, of the served list it is given; None gives
+                none.
         """
         self._declared_probe = declared_probe
         self._served_models = served_models
@@ -159,6 +163,7 @@ class PublishedServiceCache:
         self._hub_name = hub_name
         self._on_fingerprint_change = on_fingerprint_change
         self._context_lengths_of = context_lengths_of
+        self._hour_cache_models_of = hour_cache_models_of
         self._executor = (
             executor
             if executor is not None
@@ -303,6 +308,11 @@ class PublishedServiceCache:
                 self._context_lengths_of(ai_models)
                 if self._context_lengths_of is not None and ai_models
                 else {}
+            ),
+            ai_hour_cache_models=(
+                self._hour_cache_models_of(ai_models)
+                if self._hour_cache_models_of is not None and ai_models
+                else []
             ),
             is_ai_healthy=is_ai_healthy,
             device_modules=self._device_modules(),

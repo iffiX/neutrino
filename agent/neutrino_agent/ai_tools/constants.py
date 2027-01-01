@@ -179,6 +179,16 @@ AI_TOOLS_CODEX_WINDOW_KEY = "model_context_window"
 AI_TOOLS_CLAUDE_WINDOW_VARIABLE = "CLAUDE_CODE_MAX_CONTEXT_TOKENS"
 AI_TOOLS_CLAUDE_WINDOW_KEY = "max_context_tokens"
 AI_TOOLS_CLAUDE_OWN_PREFIX = "claude-"
+# Claude Code's variable for a prompt cache of one hour, in the same ``env``,
+# the tool's choice that asks for it, and the variables of a person's own
+# that keep it out.
+AI_TOOLS_CLAUDE_HOUR_VARIABLE = "ENABLE_PROMPT_CACHING_1H"
+AI_TOOLS_CLAUDE_HOUR_VALUE = "1"
+AI_TOOLS_CLAUDE_HOUR_KEY = "has_hour_cache"
+AI_TOOLS_CLAUDE_CACHE_VARIABLES = (
+    AI_TOOLS_CLAUDE_HOUR_VARIABLE,
+    "CLAUDE_CODE_PROMPT_CACHE_TTL",
+)
 # The gateway serves the OpenAI API under ``/v1``; these tools add their
 # protocol's own path to the address.
 AI_TOOLS_ENDPOINT_SUFFIX = "/v1"

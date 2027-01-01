@@ -26,6 +26,7 @@ from neutrino_hub.modules.channel.sessions import (
 from neutrino_hub.modules.clients import ai_keys
 from neutrino_hub.modules.cliproxyapi import ops as cliproxyapi_ops
 from neutrino_hub.modules.cliproxyapi.config import CliproxyApiClientKey
+from neutrino_hub.modules.devices.constants import DEVICE_AI_CLAUDE_SLOTS
 from neutrino_hub.modules.devices import desired_state as desired_state_module
 from neutrino_hub.modules.devices.accounts import DeviceAccount, DeviceAccountStore
 from neutrino_hub.modules.devices.desired_state import DesiredStateStore
@@ -603,7 +604,7 @@ def test_the_default_model_fills_the_ai_tools_and_siyuan_and_a_new_pick_moves_th
         (account,) = state["ai_tools"]["accounts"]
         configs = account["tool_configs"]
         return [
-            *configs["claude"].values(),
+            *(configs["claude"][slot] for slot in DEVICE_AI_CLAUDE_SLOTS),
             configs["codex"]["model"],
             configs["gemini"]["model"],
             configs["opencode"]["model"],
@@ -744,6 +745,10 @@ def test_a_changed_length_hands_the_states_on_once_and_tells_the_ai_page(
     monkeypatch.setattr(
         panel, "context_lengths", lambda models=None: computed.pop(0), raising=False
     )
+    hours = [[], [], [], ["m"]]
+    monkeypatch.setattr(
+        panel, "hour_cache_models", lambda models=None: hours.pop(0), raising=False
+    )
     handed = CountedCalls()
     published = CountedCalls()
     monkeypatch.setattr(panel, "hand_on_gateway_change", handed, raising=False)
@@ -755,6 +760,10 @@ def test_a_changed_length_hands_the_states_on_once_and_tells_the_ai_page(
 
     panel.note_context_lengths()
     assert (handed.count, published.count) == (1, 1)
+
+    computed.append({"m": {"context_length": 8192}})
+    panel.note_context_lengths()
+    assert (handed.count, published.count) == (2, 2)
 
 
 def test_a_gateway_change_offers_each_machine_its_state_and_composes_the_list_again(

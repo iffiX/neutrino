@@ -112,6 +112,26 @@ def length(context=0, prompt=0, answer=0) -> dict:
     return {"context_length": context, "input_limit": prompt, "output_limit": answer}
 
 
+# --- the one-hour cache ---
+
+
+def test_the_one_hour_names_are_those_claude_accounts_alone_serve():
+    served = ["claude-opus-4-6", "claude-new-model", "gpt-6.2-astra", "m-key", "gone"]
+    key = provider("key", "anthropic", [{"name": "claude-opus-4-6"}, {"name": "m-key"}])
+    google = {"provider": "antigravity", "name": "g", "models": ["claude-new-model"]}
+    both = {**CATALOG, "accounts": [*CATALOG["accounts"], google]}
+
+    assert resolver(providers=[key]).hour_cache_models(served) == [
+        "claude-opus-4-6",
+        "claude-new-model",
+    ]
+    assert resolver(catalog=both).hour_cache_models(served) == ["claude-opus-4-6"]
+    assert resolver(ollama_names={"claude-new-model"}).hour_cache_models(served) == [
+        "claude-opus-4-6"
+    ]
+    assert resolver(catalog=None).hour_cache_models(served) == []
+
+
 # --- a cloud name's sources ---
 
 

@@ -176,6 +176,7 @@
   "ui.ai_on": "The tools point at the hub",
   "ui.ai_use": "The AI tools use this gateway",
   "ui.ai_tools.coding_agent": "Coding agent",
+  "ui.ai_tools.cache_time": "Automatic cache time",
   "ui.ai_tools.all_on": "All on",
   "ui.ai_tools.all_off": "All off",
   "ui.ai_tools.model": "Model",

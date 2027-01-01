@@ -233,6 +233,7 @@
   "ui.ai.view_providers": "Sağlayıcılar",
   "ui.ai.waiting_probe": "İlk yoklama bekleniyor.",
   "ui.ai_tools.all_off": "Tümü kapalı",
+  "ui.ai_tools.cache_time": "Otomatik önbellek süresi",
   "ui.ai_tools.all_on": "Tümü açık",
   "ui.ai_tools.codex_effort": "Akıl yürütme düzeyi",
   "ui.ai_tools.coding_agent": "Kodlama ajanı",

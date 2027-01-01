@@ -5243,9 +5243,10 @@ function aiToolRow(tool, icon, config, models, refill, onChange) {
   const cells = document.createElement('div');
   cells.className = 'ai_cells';
   if (isOn) {
-    for (const [label, control] of aiToolPickers(tool, config, models, onChange)) {
+    for (const [label, control] of aiToolPickers(tool, config, models, onChange, refill)) {
       const cell = document.createElement('div');
-      cell.className = 'ai_cell';
+      cell.className = control.classList.contains('switch')
+        ? 'ai_cell ai_cell--switch' : 'ai_cell';
       const word = document.createElement('span');
       word.textContent = label;
       cell.appendChild(word);
@@ -5259,9 +5260,10 @@ function aiToolRow(tool, icon, config, models, refill, onChange) {
   return row;
 }
 
-// One tool's pickers: Claude Code's four slots, Codex's model and effort,
+// One tool's pickers: Claude Code's four slots and its cache time's switch,
+// Codex's model and effort,
 // DeepSeek Harness none, every other tool's model.
-function aiToolPickers(tool, config, models, onChange) {
+function aiToolPickers(tool, config, models, onChange, refill) {
   const pick = (knob) => modelSelect('ai_' + tool + '_' + knob, models,
     config[knob] || '', (value) => { config[knob] = value; onChange(); });
   if (tool === 'dsh') return [];
@@ -5270,7 +5272,16 @@ function aiToolPickers(tool, config, models, onChange) {
       default: t('ui.slot_default'), opus: t('ui.slot_opus'),
       sonnet: t('ui.slot_sonnet'), haiku: t('ui.slot_haiku'),
     };
-    return CLAUDE_SLOTS.map((slot) => [slotLabels[slot], pick(slot)]);
+    const pickers = CLAUDE_SLOTS.map((slot) => [slotLabels[slot], pick(slot)]);
+    const isAutomatic = config.is_cache_time_automatic !== false;
+    const flip = flagSwitch('', isAutomatic, true, () => {
+      if (isAutomatic) config.is_cache_time_automatic = false;
+      else delete config.is_cache_time_automatic;
+      refill();
+    });
+    flip.setAttribute('aria-label', t('ui.ai_tools.cache_time'));
+    pickers.push([t('ui.ai_tools.cache_time'), flip]);
+    return pickers;
   }
   const pickers = [[t('ui.ai_tools.model'), pick('model')]];
   if (tool === 'codex') {

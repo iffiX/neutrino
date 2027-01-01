@@ -2184,9 +2184,9 @@ class ChannelAiToolsAccount(BaseModel):
     # The login's own password, sent to a Windows machine alone.
     password: str = ""
     # ``{<tool>: {<choices>}}`` for exactly the tools that are on: Claude
-    # Code's ``{default, opus, sonnet, haiku}``, Codex's ``{model,
-    # model_reasoning_effort}``, every other tool's ``{model}``, every model
-    # filled.
+    # Code's ``{default, opus, sonnet, haiku, has_hour_cache}``, Codex's
+    # ``{model, model_reasoning_effort}``, every other tool's ``{model}``,
+    # every model filled.
     tool_configs: dict = Field(default_factory=dict)
 
 

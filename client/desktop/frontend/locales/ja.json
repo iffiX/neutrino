@@ -176,6 +176,7 @@
   "ui.ai_on": "ツールの接続先はハブです",
   "ui.ai_use": "AIツールでこのゲートウェイを使用",
   "ui.ai_tools.coding_agent": "コーディングエージェント",
+  "ui.ai_tools.cache_time": "キャッシュ時間の自動判定",
   "ui.ai_tools.all_on": "すべてオン",
   "ui.ai_tools.all_off": "すべてオフ",
   "ui.ai_tools.model": "モデル",

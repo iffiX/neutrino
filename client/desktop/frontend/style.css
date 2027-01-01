@@ -430,6 +430,10 @@ a.about_link { color: var(--color-accent); text-decoration: none; cursor: pointe
             gap: 8px 20px; min-height: 34px; }
 .ai_cell { display: grid; grid-template-columns: 104px minmax(0, 1fr);
            align-items: center; }
+.ai_cell--switch { grid-column: 1 / -1; min-height: 34px;
+                   grid-template-columns: minmax(104px, max-content) auto;
+                   justify-content: start; }
+.ai_cell--switch > span { padding-right: 8px; }
 .ai_cell > span { color: var(--color-text-muted); font-size: 12px;
                   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ai_cell .picker_field { padding-block: 7px; }

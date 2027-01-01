@@ -233,6 +233,7 @@
   "ui.ai.view_providers": "Providers",
   "ui.ai.waiting_probe": "Waiting for the first probe.",
   "ui.ai_tools.all_off": "All off",
+  "ui.ai_tools.cache_time": "Automatic cache time",
   "ui.ai_tools.all_on": "All on",
   "ui.ai_tools.codex_effort": "Reasoning effort",
   "ui.ai_tools.coding_agent": "Coding agent",

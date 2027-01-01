@@ -518,6 +518,11 @@ DEVICE_AI_ENABLED_KEY = "is_enabled"
 DEVICE_AI_MODEL_KEY = "model"
 DEVICE_AI_REASONING_EFFORT_KEY = "model_reasoning_effort"
 DEVICE_AI_REASONING_EFFORTS = ("minimal", "low", "medium", "high")
+# Claude Code's switch: whether it keeps its prompt cache one hour where a
+# signed-in Claude account serves it. A row holds it only while it is off.
+DEVICE_AI_CACHE_AUTOMATIC_KEY = "is_cache_time_automatic"
+# What the agent is sent of it: whether Claude Code asks for one hour.
+DEVICE_AI_HOUR_CACHE_KEY = "has_hour_cache"
 DEVICE_AI_OWN_CHOICES = {
     "claude": DEVICE_AI_CLAUDE_SLOTS,
     "codex": (DEVICE_AI_MODEL_KEY, DEVICE_AI_REASONING_EFFORT_KEY),

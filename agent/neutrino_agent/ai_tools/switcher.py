@@ -25,10 +25,12 @@ it while cc-switch lists that provider. OpenCode's provider goes in whole
 as ``--config``. OpenCode's, Copilot CLI's and CodeBuddy Code's top-level
 ``model``, and MiniMax Code's ``defaultModel``, is written after the switch
 when the file names none, and the record keeps it. CodeBuddy Code's
-``settings.json`` also gets ``CODEBUDDY_API_KEY`` in its ``env``. Codex's reasoning effort and its ``model_context_window``
-are settled into ``config.toml`` after the switch, and so is Claude Code's
-``CLAUDE_CODE_MAX_CONTEXT_TOKENS`` into the ``env`` of ``settings.json``
-while a slot names a model whose name does not start with ``claude-``.
+``settings.json`` also gets ``CODEBUDDY_API_KEY`` in its ``env``. Codex's
+reasoning effort and its ``model_context_window`` are settled into
+``config.toml`` after the switch. Claude Code's ``env`` in ``settings.json``
+gets ``CLAUDE_CODE_MAX_CONTEXT_TOKENS`` while a slot names a model whose
+name does not start with ``claude-``, and ``ENABLE_PROMPT_CACHING_1H`` while
+its choices hold ``has_hour_cache``.
 
 Not pure: runs cc-switch as the account and writes the records.
 """
@@ -53,6 +55,10 @@ from neutrino_agent.ai_tools.constants import (
     AI_TOOLS_APP_KEY_FILES,
     AI_TOOLS_APPS,
     AI_TOOLS_BARE_ENDPOINT_APPS,
+    AI_TOOLS_CLAUDE_CACHE_VARIABLES,
+    AI_TOOLS_CLAUDE_HOUR_KEY,
+    AI_TOOLS_CLAUDE_HOUR_VALUE,
+    AI_TOOLS_CLAUDE_HOUR_VARIABLE,
     AI_TOOLS_CLAUDE_OWN_PREFIX,
     AI_TOOLS_CLAUDE_SLOT_FLAGS,
     AI_TOOLS_CLAUDE_WINDOW_KEY,
@@ -436,30 +442,36 @@ def tool_window(app: str, config: dict, lengths: "dict | None") -> int:
     return min(numbers) if numbers else 0
 
 
-def with_claude_window(text: str, window: int) -> str:
-    """Claude Code's settings with ``CLAUDE_CODE_MAX_CONTEXT_TOKENS`` in their ``env``.
+def with_claude_variables(text: str, window: int, has_hour_cache: bool) -> str:
+    """Claude Code's settings with the variables of the hub's models in their ``env``.
 
     Args:
         text: The file as cc-switch left it.
-        window: The tokens; 0 leaves the text as it is.
+        window: ``CLAUDE_CODE_MAX_CONTEXT_TOKENS``; 0 writes none.
+        has_hour_cache: Whether ``ENABLE_PROMPT_CACHING_1H`` is written; a
+            cache time the person set in the ``env`` stays instead.
 
     Returns:
         The file's text, written as JSON with two-space indentation; the
         same text when nothing changes or it does not read as an object.
     """
-    if not window:
-        return text
     try:
         document = json.loads(text or "{}")
     except ValueError:
         return text
     if not isinstance(document, dict):
         return text
-    env = document.get("env")
-    env = dict(env) if isinstance(env, dict) else {}
-    if env.get(AI_TOOLS_CLAUDE_WINDOW_VARIABLE) == str(window):
+    held = document.get("env")
+    held = held if isinstance(held, dict) else {}
+    env = dict(held)
+    if window:
+        env[AI_TOOLS_CLAUDE_WINDOW_VARIABLE] = str(window)
+    if has_hour_cache and not any(
+        name in env for name in AI_TOOLS_CLAUDE_CACHE_VARIABLES
+    ):
+        env[AI_TOOLS_CLAUDE_HOUR_VARIABLE] = AI_TOOLS_CLAUDE_HOUR_VALUE
+    if env == held:
         return text
-    env[AI_TOOLS_CLAUDE_WINDOW_VARIABLE] = str(window)
     document["env"] = env
     ending = "\n" if text.endswith("\n") else ""
     return json.dumps(document, indent=2, ensure_ascii=False) + ending
@@ -506,7 +518,7 @@ def wanted(
     Returns:
         The endpoint, a digest of the key, the flags, Codex's effort and
         ``model_context_window``, Claude Code's ``max_context_tokens``, 0
-        for none, the top-level ``model`` of a tool that gets one,
+        for none, and its ``has_hour_cache``, the top-level ``model`` of a tool that gets one,
         CodeBuddy Code's ``CODEBUDDY_API_KEY`` and OpenCode's ``limit``,
         empty for none; the key itself is never written down.
     """
@@ -526,6 +538,9 @@ def wanted(
         settings[AI_TOOLS_CODEX_WINDOW_KEY] = tool_window(app, config, lengths)
     if app == "claude":
         settings[AI_TOOLS_CLAUDE_WINDOW_KEY] = tool_window(app, config, lengths)
+        settings[AI_TOOLS_CLAUDE_HOUR_KEY] = (
+            config.get(AI_TOOLS_CLAUDE_HOUR_KEY) is True
+        )
     if app in AI_TOOLS_MODEL_FILES:
         settings[AI_TOOLS_MODEL_KEY] = default_model(app, config)
     if app == "codebuddy":
@@ -895,10 +910,12 @@ class AiToolsAccountSwitcher:
                     path,
                     merge_toml_top_level(self._session.read_text(path), values),
                 )
-        if app == "claude" and window:
+        if app == "claude":
             path = self._main_file(app)
             text = self._session.read_text(path)
-            merged = with_claude_window(text, window)
+            merged = with_claude_variables(
+                text, window, settings[AI_TOOLS_CLAUDE_HOUR_KEY]
+            )
             if merged != text:
                 self._session.write_text(path, merged)
         if app in AI_TOOLS_MODEL_FILES:

@@ -303,7 +303,7 @@ class PanelRuntime:
         )
         # The context lengths last handed on, None until the first
         # computation; and the reads of the gateway's catalog they come from.
-        self._context_lengths: "dict | None" = None
+        self._context_lengths: "tuple | None" = None
         self._context_lock = threading.Lock()
         self.model_catalog = PanelModelCatalogSampler(
             on_change=self.note_context_lengths
@@ -343,6 +343,7 @@ class PanelRuntime:
             hub_name=hub_name,
             on_fingerprint_change=self._services_changed,
             context_lengths_of=self.context_lengths,
+            hour_cache_models_of=self.hour_cache_models,
         )
         self.device_catalog = DeviceCatalogCache(services=self.published_services)
         # The hub's own agent packages, seeded by its package and topped up
@@ -1104,6 +1105,7 @@ class PanelRuntime:
             is_hub_machine=self.is_hub_machine(key),
             ai_models=models,
             ai_lengths=self.context_lengths(models),
+            ai_hour_cache_models=self.hour_cache_models(models),
             retry_marks=marks,
             wanted=wanted,
             account_details=self.account_details(key),
@@ -1307,6 +1309,20 @@ class PanelRuntime:
             return {}
         return self._context_resolver().lengths(served)
 
+    def hour_cache_models(self, models: "list | None" = None) -> list:
+        """The served names signed-in Claude accounts serve (hub_components/ai.md, "Claude Code's cache time").
+
+        Args:
+            models: The served list; None reads it.
+
+        Returns:
+            The names, in the served list's order.
+        """
+        served = gateway_models(self.served_models) if models is None else models
+        if not served:
+            return []
+        return self._context_resolver().hour_cache_models(served)
+
     def model_view(self) -> dict:
         """Every served name's context length with where it comes from, and each cloud name's price.
 
@@ -1356,11 +1372,11 @@ class PanelRuntime:
         return view
 
     def note_context_lengths(self) -> None:
-        """Compute the context lengths again, and hand them on where one changed.
+        """Compute the context lengths and the one-hour cache's names again, and hand them on where one changed.
 
         Call from a thread other than a state's compose.
         """
-        lengths = self.context_lengths()
+        lengths = (self.context_lengths(), self.hour_cache_models())
         with self._context_lock:
             is_changed = (
                 self._context_lengths is not None and lengths != self._context_lengths

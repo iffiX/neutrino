@@ -874,6 +874,27 @@ def test_claude_code_gets_no_variable_while_every_slot_names_a_claude_model(tmp_
     assert switcher.read_record("claude")["added"]["max_context_tokens"] == 0
 
 
+def test_claude_code_gets_the_one_hour_variable_while_its_choices_ask_for_it(tmp_path):
+    cc_switch = FakeCcSwitch()
+    switcher, session = switcher_for(tmp_path, cc_switch)
+    hour = {"claude": {"default": "claude-opus-4-6", "has_hour_cache": True}}
+    short = {"claude": {"default": "claude-opus-4-6", "has_hour_cache": False}}
+
+    activate_with(switcher, LENGTHS, hour)
+    assert claude_env(session)["ENABLE_PROMPT_CACHING_1H"] == "1"
+    assert switcher.read_record("claude")["added"]["has_hour_cache"] is True
+    assert activate_with(switcher, LENGTHS, hour) == []
+
+    assert activate_with(switcher, LENGTHS, short) == ["claude"]
+    assert "ENABLE_PROMPT_CACHING_1H" not in claude_env(session)
+
+
+def test_a_cache_time_the_person_set_stays():
+    for name in ("ENABLE_PROMPT_CACHING_1H", "CLAUDE_CODE_PROMPT_CACHE_TTL"):
+        text = json.dumps({"env": {name: "own"}})
+        assert switcher_module.with_claude_variables(text, 0, True) == text
+
+
 def test_the_variable_is_the_smallest_of_the_slots_that_name_no_claude_model():
     lengths = {"a": {"context_length": 100000}, "b": WIDE, "claude-x": SMALL}
     config = {"default": "a", "opus": "claude-x", "sonnet": "b", "haiku": "none"}
@@ -921,7 +942,9 @@ def test_a_record_whose_added_lacks_the_lengths_is_switched_once_more(tmp_path):
 def test_a_length_the_file_did_not_take_fails_the_switch(tmp_path, monkeypatch):
     cc_switch = FakeCcSwitch()
     switcher, _session = switcher_for(tmp_path, cc_switch)
-    monkeypatch.setattr(switcher_module, "with_claude_window", lambda text, n: text)
+    monkeypatch.setattr(
+        switcher_module, "with_claude_variables", lambda text, n, has_hour: text
+    )
 
     with pytest.raises(ToolSwitchError) as caught:
         activate_with(switcher, LENGTHS)

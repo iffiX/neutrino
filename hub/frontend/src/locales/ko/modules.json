@@ -233,6 +233,7 @@
   "ui.ai.view_providers": "제공자",
   "ui.ai.waiting_probe": "첫 확인을 기다리는 중입니다.",
   "ui.ai_tools.all_off": "모두 끄기",
+  "ui.ai_tools.cache_time": "캐시 시간 자동 판단",
   "ui.ai_tools.all_on": "모두 켜기",
   "ui.ai_tools.codex_effort": "추론 강도",
   "ui.ai_tools.coding_agent": "Coding agent",

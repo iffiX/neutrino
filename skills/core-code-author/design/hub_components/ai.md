@@ -540,6 +540,31 @@ the new one.
 | The lengths in the `ai_tools` section, in the `ai` entry and in the three modules' configurations are added fields and keep `PROTOCOL`. An agent or a client that predates them writes no length. | A peer reads tolerantly and ignores a field it does not know ([../protocol.md](../protocol.md), "Versioning"). |
 | `GET /api/hub/ai/model` returns every length with where it comes from, and every cloud name's price, and `POST /api/hub/ai/model/set {lengths, prices}` writes the lengths and prices a person set, a null taking a name back to its default ([../protocol.md](../protocol.md), "`/api/hub/ai`"). The write restarts nothing. | The gateway serves every name the same with any length and any price. What changes is what the tools and apps are sent and what the next record costs. |
 
+## Claude Code's cache time
+
+The vendor keeps a prompt cache 5 minutes, or one hour for a request that asks
+for it. Claude Code asks for one hour by itself only while it is signed in to
+a Claude account and talks to `api.anthropic.com`; through the gateway it asks
+for nothing and gets 5 minutes. With **Automatic cache time**
+(`ui.ai_tools.cache_time`) on, a switch writes `ENABLE_PROMPT_CACHING_1H` `1`
+into the `env` of `settings.json` while signed-in Claude accounts serve all
+four slots' models.
+
+| Rule | Reason |
+| --- | --- |
+| The switch is a field of Claude Code's row, `is_cache_time_automatic`, on by default and held only while it is off. Off, no variable is written and the cache time is Claude Code's own, 5 minutes through the gateway. | An account and a store of an earlier version have no field, and they get the automatic time. |
+| A name counts while every signed-in account that serves it is a Claude login, one at least, and no machine's Ollama serves it. A stored provider may serve it too. | An account goes before every stored provider ("How a request routes"), so the accounts' cache is the one used. An Antigravity login serves `claude-` names from Google. |
+| One slot whose model does not count leaves the variable out. | The variable is one for the four slots. Through a key, one hour costs 2 times the input price to write and 5 minutes 1.25 times, and an endpoint that only speaks the protocol may refuse the field. |
+| While the accounts are limited and a key serves, the requests still ask for one hour. | The gateway passes the client's own cache fields on, and the hub learns of a limit only from a request. |
+| `ENABLE_PROMPT_CACHING_1H` or `CLAUDE_CODE_PROMPT_CACHE_TTL` already in the `env` after cc-switch's `use` stays as it is. | The person set it. |
+| The gateway's `cache-ttl` is not used. | In 8.1.43 it applies to requests of other tools the gateway dresses as Claude Code's, and the real one's cache fields pass unchanged (`applyClaudeCacheControlTTLPolicyDoc`). |
+| The hub computes the names with the context lengths and hands a change on the same way. Claude Code's record holds `has_hour_cache` in its `added`, so a change switches the tool again, and a Claude Code that runs reads it at its next start. | Both come from the same sources: the accounts, the providers and the machines' Ollama. |
+
+On a person's computer the names are `hour_cache_models` in the `ai` entry's
+payload, and the client decides, which alone knows the slots. For a managed
+machine the hub decides and sends `has_hour_cache` in Claude Code's
+`tool_configs`.
+
 ## What each panel surface owns
 
 | Surface | Owns |

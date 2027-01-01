@@ -233,6 +233,7 @@
   "ui.ai.view_providers": "プロバイダー",
   "ui.ai.waiting_probe": "最初の検査を待っています。",
   "ui.ai_tools.all_off": "すべてオフ",
+  "ui.ai_tools.cache_time": "キャッシュ時間の自動判定",
   "ui.ai_tools.all_on": "すべてオン",
   "ui.ai_tools.codex_effort": "推論の強さ",
   "ui.ai_tools.coding_agent": "コーディングエージェント",

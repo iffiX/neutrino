@@ -183,6 +183,7 @@ class ServiceListCollector:
         device_names: "dict | None" = None,
         ai_model: str = "",
         ai_lengths: "dict | None" = None,
+        ai_hour_cache_models: "list | tuple" = (),
     ):
         """
         Args:
@@ -228,6 +229,8 @@ class ServiceListCollector:
             ai_lengths: Each served name's ``{context_length, input_limit,
                 output_limit}``, which the ``ai`` entry carries for each of
                 ``ai_models``; None names none.
+            ai_hour_cache_models: The names signed-in Claude accounts serve,
+                which the ``ai`` entry carries.
         """
         self._hub_host = hub_host
         self._is_ai_served = is_ai_served
@@ -235,6 +238,7 @@ class ServiceListCollector:
         self._ai_models = ai_models
         self._ai_model = ai_model
         self._ai_lengths = dict(ai_lengths or {})
+        self._ai_hour_cache_models = list(ai_hour_cache_models)
         self._is_ai_healthy = is_ai_healthy
         self._device_modules = list(device_modules)
         self._declared_apps = declared_apps
@@ -593,6 +597,7 @@ class ServiceListCollector:
                         for name in self._ai_models
                         if name in self._ai_lengths
                     },
+                    "hour_cache_models": list(self._ai_hour_cache_models),
                 },
                 is_healthy=self._is_ai_healthy,
                 description=SERVICES_AI_DESCRIPTION,

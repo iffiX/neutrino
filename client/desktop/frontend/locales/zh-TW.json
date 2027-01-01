@@ -176,6 +176,7 @@
   "ui.ai_on": "工具已指向中樞",
   "ui.ai_use": "AI 工具使用此閘道",
   "ui.ai_tools.coding_agent": "Coding agent",
+  "ui.ai_tools.cache_time": "自動識別快取時間",
   "ui.ai_tools.all_on": "全開",
   "ui.ai_tools.all_off": "全關",
   "ui.ai_tools.model": "模型",

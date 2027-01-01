@@ -176,6 +176,7 @@
   "ui.ai_on": "工具已指向中枢",
   "ui.ai_use": "AI 工具使用此网关",
   "ui.ai_tools.coding_agent": "Coding agent",
+  "ui.ai_tools.cache_time": "自动识别缓存时间",
   "ui.ai_tools.all_on": "全开",
   "ui.ai_tools.all_off": "全关",
   "ui.ai_tools.model": "模型",
