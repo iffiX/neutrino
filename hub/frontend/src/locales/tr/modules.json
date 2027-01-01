@@ -62,7 +62,7 @@
   "ui.ai.account_delete_title": "Sil: {account}",
   "ui.ai.accounts_empty": "Henüz hesap yok",
   "ui.ai.accounts_empty_hint": "Bir kez oturum açın, tüm makineler paylaşsın.",
-  "ui.ai.accounts_hint": "Hesaplar, sağlayıcıların API anahtarlarından önce kullanılır.",
+  "ui.ai.accounts_hint": "Hesaplar yukarıdan aşağıya kullanılır; biri sınırlanınca sıradakine geçilir. Hepsi sağlayıcıların API anahtarlarından önce gelir.",
   "ui.ai.accounts_title": "Hesaplar",
   "ui.ai.activity": "Etkinlik",
   "ui.ai.add_provider": "Sağlayıcı ekle",

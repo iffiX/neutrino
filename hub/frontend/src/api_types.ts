@@ -792,10 +792,13 @@ export interface CliproxyApiLoginStateView {
   message: string;
 }
 
-/** `GET /api/hub/ai`: the providers in their order, and the vendor
- * presets. */
+/** `GET /api/hub/ai`: the providers, the order the gateway tries them in,
+ * and the vendor presets. */
 export interface AiProvidersResponse {
   providers: AiProviderView[];
+  /** The ids of the stored providers and, as `ollama:<device id>`, of the
+   * machines' Ollama providers, one not running now among them. */
+  order: string[];
   vendors: AiVendorView[];
 }
 

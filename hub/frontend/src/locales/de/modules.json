@@ -62,7 +62,7 @@
   "ui.ai.account_delete_title": "{account} löschen",
   "ui.ai.accounts_empty": "Noch keine Konten",
   "ui.ai.accounts_empty_hint": "Einmal anmelden, und alle Rechner nutzen es gemeinsam.",
-  "ui.ai.accounts_hint": "Konten werden vor den API-Schlüsseln der Anbieter verwendet.",
+  "ui.ai.accounts_hint": "Konten werden von oben nach unten verwendet: Ist eines eingeschränkt, folgt das nächste. Alle kommen vor den API-Schlüsseln der Anbieter.",
   "ui.ai.accounts_title": "Konten",
   "ui.ai.activity": "Aktivität",
   "ui.ai.add_provider": "Anbieter hinzufügen",

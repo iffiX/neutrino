@@ -392,12 +392,12 @@ export function AiPage() {
         <AiJournalPanel isOpen={isJournalOpen} />
       </section>
 
+      <AiAccountsPanel />
+
       <AiProvidersSection
         isServingStale={view.is_serving_stale ?? false}
         onApplied={status.reload}
       />
-
-      <AiAccountsPanel />
 
       <AiModelsPanel range={range} usage={usage.data} />
 

@@ -62,7 +62,7 @@
   "ui.ai.account_delete_title": "删除 {account}",
   "ui.ai.accounts_empty": "还没有账号",
   "ui.ai.accounts_empty_hint": "登录一次，所有系统共用。",
-  "ui.ai.accounts_hint": "账号先于提供方的 API 密钥使用。",
+  "ui.ai.accounts_hint": "从上到下使用，一个受限后换下一个；都先于提供方的 API 密钥。",
   "ui.ai.accounts_title": "账号",
   "ui.ai.activity": "活动",
   "ui.ai.add_provider": "添加提供方",

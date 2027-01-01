@@ -4,6 +4,7 @@ import { DeviceGauge } from "./device_gauge";
 import { DialogLayer } from "./dialog_layer";
 import { ErrorPanel } from "./error_panel";
 import { Icon } from "./icon";
+import { RowGrip } from "./row_grip";
 import { Spinner } from "./spinner";
 import { StatusDot } from "./status_dot";
 import { providerLabel } from "../ai_provider_labels";
@@ -14,8 +15,10 @@ import { formatDuration, formatTimeAgo } from "../format_duration";
 import { t, useLanguage } from "../i18n";
 import { usePolledResource } from "../use_polled_resource";
 import { useConfirm } from "../use_confirm";
+import { movedRow, useRowDrag } from "../use_row_drag";
 import { useTableCards } from "../use_table_cards";
 import type { StatusTone } from "./status_dot";
+import type { RowGripHandlers } from "../use_row_drag";
 import type {
   CliproxyApiAccountView,
   CliproxyApiAccountsResponse,
@@ -38,7 +41,9 @@ import "./confirm_modal.css";
  * one line each while the panel's box holds every column and each line's
  * buttons, and a card each in a narrower box: the service and the label
  * with the limit windows under it, the counts, the status and the updated
- * time at the right, and the buttons at its foot.
+ * time at the right, and the buttons at its foot. The order down the list is
+ * the order the gateway uses them in, a row is dragged by its grip to change
+ * it, and a drop writes at once.
  *
  * A sign-in is one interaction that has to finish, so it happens in a modal:
  * the provider decides how — a redirect the person brings back, or a code they
@@ -120,6 +125,33 @@ export function AiAccountsPanel() {
     }
   };
 
+  const handleMove = async (fromIndex: number, toIndex: number) => {
+    if (resource.data === null) {
+      return;
+    }
+    const moved = movedRow(accounts, fromIndex, toIndex);
+    setData({ ...resource.data, accounts: moved });
+    setIsBusy(true);
+    setError(null);
+    try {
+      setData(
+        await apiPost<CliproxyApiAccountsResponse>(
+          "/hub/ai/gateway/account/order/set",
+          { names: moved.map((account) => account.name) },
+        ),
+      );
+    } catch (cause: unknown) {
+      setError(wordError(cause));
+      reload();
+    } finally {
+      setIsBusy(false);
+    }
+  };
+  const drag = useRowDrag(
+    accounts.map((account) => account.name),
+    (fromIndex, toIndex) => void handleMove(fromIndex, toIndex),
+  );
+
   const askDelete = (account: CliproxyApiAccountView) => {
     confirm.ask({
       title: t("ui.ai.account_delete_title", {
@@ -178,6 +210,7 @@ export function AiAccountsPanel() {
           >
             <table className="ai_accounts">
               <colgroup>
+                <col className="ai_accounts_col--grip" />
                 <col className="ai_accounts_col--service" />
                 <col className="ai_accounts_col--identity" />
                 <col className="ai_accounts_col--windows" />
@@ -191,13 +224,21 @@ export function AiAccountsPanel() {
                   <th />
                   <th />
                   <th />
+                  <th />
                 </tr>
               </thead>
               <tbody>
-                {accounts.map((account) => (
+                {accounts.map((account, index) => (
                   <AccountRow
                     key={account.name}
                     value={account}
+                    rowRef={(node) => {
+                      drag.register(account.name, node);
+                    }}
+                    isReorderable={accounts.length > 1 && !isBusy}
+                    isDragging={drag.isDragging(account.name)}
+                    shiftY={drag.shiftOf(index)}
+                    grip={drag.gripOf(account.name)}
                     isBusy={isBusy}
                     onChanged={setData}
                     onDelete={() => {
@@ -226,6 +267,11 @@ export function AiAccountsPanel() {
 
 interface AccountRowProps {
   value: CliproxyApiAccountView;
+  rowRef: (node: HTMLTableRowElement | null) => void;
+  isReorderable: boolean;
+  isDragging: boolean;
+  shiftY: number;
+  grip: RowGripHandlers;
   isBusy: boolean;
   /** A refresh, a pause or a resume landed, with the list it returned. */
   onChanged: (view: CliproxyApiAccountsResponse) => void;
@@ -234,7 +280,17 @@ interface AccountRowProps {
 
 /** One account: who it is, what it is doing, its windows, and the ways to
  * read its quota, pause it and revoke it. */
-function AccountRow({ value, isBusy, onChanged, onDelete }: AccountRowProps) {
+function AccountRow({
+  value,
+  rowRef,
+  isReorderable,
+  isDragging,
+  shiftY,
+  grip,
+  isBusy,
+  onChanged,
+  onDelete,
+}: AccountRowProps) {
   const [pending, setPending] = useState<"refresh" | "pause" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const health = describeAccount(value);
@@ -256,7 +312,16 @@ function AccountRow({ value, isBusy, onChanged, onDelete }: AccountRowProps) {
   };
 
   return (
-    <tr className="ai_account_row">
+    <tr
+      ref={rowRef}
+      className={`ai_account_row ${isDragging ? "ai_account_row--dragging" : ""}`}
+      style={
+        shiftY === 0 ? undefined : { transform: `translateY(${shiftY}px)` }
+      }
+    >
+      <td className="ai_account_cell--grip">
+        <RowGrip isReorderable={isReorderable} handlers={grip} />
+      </td>
       <td className="ai_account_cell--service">
         <span className="key_card_type">{providerLabel(value.provider)}</span>
       </td>

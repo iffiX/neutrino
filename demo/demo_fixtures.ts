@@ -478,6 +478,12 @@ export const DEMO_AI_VENDORS: AiVendorView[] = [
 ];
 
 export const DEMO_AI_PROVIDERS: AiProvidersResponse = {
+  order: [
+    "provider_deepseek",
+    "provider_kimi",
+    "provider_zhipu",
+    "provider_relay",
+  ],
   providers: [
     {
       id: "provider_deepseek",
@@ -540,29 +546,6 @@ export const DEMO_AI_PROVIDERS: AiProvidersResponse = {
 export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
   accounts: [
     {
-      name: "codex-xiaoming@example.com.json",
-      provider: "codex",
-      label: "",
-      email: "xiaoming@example.com",
-      account_type: "oauth",
-      status: "active",
-      status_message: "",
-      is_disabled: false,
-      is_unavailable: false,
-      next_retry_after: "",
-      plan: "Plus",
-      subscription_ends_at: secondsAgo(-86400 * 23),
-      has_quota_read: true,
-      windows: [
-        quotaWindow("5h", 0.42, 2.4 * 3600, 240, "signal"),
-        quotaWindow("7d", 0.81, 3.2 * 86400, 240, "signal"),
-      ],
-      failed_count: 0,
-      success_count: 214,
-      created_at: secondsAgo(86400 * 9),
-      updated_at: secondsAgo(1800),
-    },
-    {
       name: "claude-xiaoming@example.com.json",
       provider: "claude",
       label: "",
@@ -585,6 +568,52 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
       success_count: 96,
       created_at: secondsAgo(86400 * 18),
       updated_at: secondsAgo(600),
+    },
+    {
+      name: "claude-studio@example.com.json",
+      provider: "claude",
+      label: "",
+      email: "studio@example.com",
+      account_type: "oauth",
+      status: "active",
+      status_message: "",
+      is_disabled: false,
+      is_unavailable: false,
+      next_retry_after: "",
+      plan: "",
+      subscription_ends_at: "",
+      has_quota_read: true,
+      windows: [
+        quotaWindow("5h", 0.18, 3.7 * 3600, 120, "signal"),
+        quotaWindow("7d", 0.22, 5.1 * 86400, 120, "signal"),
+      ],
+      failed_count: 0,
+      success_count: 37,
+      created_at: secondsAgo(86400 * 5),
+      updated_at: secondsAgo(120),
+    },
+    {
+      name: "codex-xiaoming@example.com.json",
+      provider: "codex",
+      label: "",
+      email: "xiaoming@example.com",
+      account_type: "oauth",
+      status: "active",
+      status_message: "",
+      is_disabled: false,
+      is_unavailable: false,
+      next_retry_after: "",
+      plan: "Plus",
+      subscription_ends_at: secondsAgo(-86400 * 23),
+      has_quota_read: true,
+      windows: [
+        quotaWindow("5h", 0.42, 2.4 * 3600, 240, "signal"),
+        quotaWindow("7d", 0.81, 3.2 * 86400, 240, "signal"),
+      ],
+      failed_count: 0,
+      success_count: 214,
+      created_at: secondsAgo(86400 * 9),
+      updated_at: secondsAgo(1800),
     },
     {
       name: "kimi-xiaoming.json",
@@ -618,6 +647,7 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
 export const DEMO_AI_ACCOUNT_MODELS: Record<string, string[]> = {
   "codex-xiaoming@example.com.json": ["gpt-6.2-astra"],
   "claude-xiaoming@example.com.json": ["claude-fable-5-2"],
+  "claude-studio@example.com.json": ["claude-fable-5-2"],
   "kimi-xiaoming.json": ["kimi-k3.1-pro"],
 };
 

@@ -62,7 +62,7 @@
   "ui.ai.account_delete_title": "{account}を削除",
   "ui.ai.accounts_empty": "アカウントはまだありません",
   "ui.ai.accounts_empty_hint": "一度ログインすれば、すべてのマシンで共有されます。",
-  "ui.ai.accounts_hint": "アカウントはプロバイダーのAPIキーより先に使われます。",
+  "ui.ai.accounts_hint": "上から順に使い、制限されたら次のアカウントに切り替えます。どれもプロバイダーのAPIキーより先に使われます。",
   "ui.ai.accounts_title": "アカウント",
   "ui.ai.activity": "アクティビティ",
   "ui.ai.add_provider": "プロバイダーを追加",

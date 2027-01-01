@@ -62,7 +62,7 @@
   "ui.ai.account_delete_title": "Delete {account}",
   "ui.ai.accounts_empty": "No accounts yet",
   "ui.ai.accounts_empty_hint": "Sign in once and every machine shares it.",
-  "ui.ai.accounts_hint": "Accounts serve before the providers' API keys.",
+  "ui.ai.accounts_hint": "Accounts serve from the top, the next one while the one above is limited, and all of them before the providers' API keys.",
   "ui.ai.accounts_title": "Accounts",
   "ui.ai.activity": "Activity",
   "ui.ai.add_provider": "Add provider",

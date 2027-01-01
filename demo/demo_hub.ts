@@ -1161,6 +1161,14 @@ export class DemoHub {
       "/hub/ai/model/set": (_query, body) => this.setAiModel(body),
       "/hub/ai/gateway/account/quota/scan": (_query, body) =>
         this.scanAccountQuota(textField(body, "name")),
+      "/hub/ai/provider/order/set": (_query, body) => {
+        DEMO_AI_PROVIDERS.order = (
+          body as { provider_ids: string[] }
+        ).provider_ids;
+        return DEMO_AI_PROVIDERS;
+      },
+      "/hub/ai/gateway/account/order/set": (_query, body) =>
+        this.orderAccounts((body as { names: string[] }).names),
       "/hub/ai/gateway/account/disable": (_query, body) =>
         this.pauseAccount(textField(body, "name"), true),
       "/hub/ai/gateway/account/enable": (_query, body) =>
@@ -1529,6 +1537,14 @@ export class DemoHub {
     const account = this.aiAccountOf(name);
     account.is_disabled = isPaused;
     account.status = isPaused ? "disabled" : "active";
+    return this.aiAccounts;
+  }
+
+  /** Puts the accounts in the order they are used in. */
+  private orderAccounts(names: string[]): CliproxyApiAccountsResponse {
+    this.aiAccounts.accounts.sort(
+      (one, other) => names.indexOf(one.name) - names.indexOf(other.name),
+    );
     return this.aiAccounts;
   }
 

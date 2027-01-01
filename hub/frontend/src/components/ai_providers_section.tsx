@@ -1,10 +1,10 @@
-import { useRef, useState } from "react";
-import type { PointerEvent as ReactPointerEvent } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import { ApplyBar } from "./apply_bar";
 import { ErrorPanel } from "./error_panel";
 import { Icon } from "./icon";
+import { RowGrip } from "./row_grip";
 import { ToggleSwitch } from "./toggle_switch";
 import { Picker } from "./picker";
 import { VaultPicker } from "./vault_picker";
@@ -14,6 +14,8 @@ import { useApiResource } from "../use_api_resource";
 import { useConfirm } from "../use_confirm";
 import { useDraft } from "../use_draft";
 import { HUB_EVENT_AI_USAGE } from "../use_hub_events";
+import { movedRow, useRowDrag } from "../use_row_drag";
+import type { RowGripHandlers } from "../use_row_drag";
 import type {
   AiOllamaProviderView,
   AiOllamaProvidersResponse,
@@ -36,9 +38,9 @@ import "./ai_providers_section.css";
  * bar commits, because a drag is a rearrangement of the whole list and
  * committing each step of it would restart the gateway. The records
  * themselves — adding, editing and deleting a provider — write where they are
- * entered, the way every other record list in the panel does. After them
- * come the read-only rows of the providers the hub generates from each
- * machine's Ollama.
+ * entered, the way every other record list in the panel does. The providers
+ * the hub generates from each machine's Ollama are rows of the same order,
+ * with nothing to edit.
  */
 
 const AI_PATH = "/hub/ai";
@@ -86,25 +88,47 @@ interface VendorMatch {
   endpoint: AiVendorEndpointView;
 }
 
-/** One drag in flight, measured from the list as it stood when it started. */
-interface ProviderDragState {
-  providerId: string;
-  pointerId: number;
-  fromIndex: number;
-  toIndex: number;
-  startY: number;
-  deltaY: number;
-  /** How far a passed-over row travels: the dragged row plus the list gap. */
-  stepY: number;
-  /** Every row's centre before the drag, in viewport coordinates. */
-  centersY: number[];
-  minDeltaY: number;
-  maxDeltaY: number;
-}
-
-/** What the list starts from: the providers as stored, in their order. */
+/** What the list starts from: the providers as stored. */
 function providersOf(response: AiProvidersResponse): AiProviderView[] {
   return response.providers;
+}
+
+/** The order the gateway tries the providers in, as stored. */
+function orderOf(response: AiProvidersResponse): string[] {
+  return response.order;
+}
+
+/** The id of a machine's Ollama provider in the order. */
+const OLLAMA_ID_PREFIX = "ollama:";
+
+function ollamaId(provider: AiOllamaProviderView): string {
+  return OLLAMA_ID_PREFIX + provider.device_id;
+}
+
+/**
+ * The rows' ids in the order they are drawn: an Ollama provider the order
+ * lacks at the top, and a stored one it lacks at the end.
+ */
+function rowIds(
+  order: string[],
+  providers: AiProviderView[],
+  ollamaProviders: AiOllamaProviderView[],
+): string[] {
+  const stored = providers.map((provider) => provider.id);
+  const generated = ollamaProviders.map(ollamaId);
+  return [
+    ...generated.filter((id) => !order.includes(id)),
+    ...order.filter((id) => stored.includes(id) || generated.includes(id)),
+    ...stored.filter((id) => !order.includes(id)),
+  ];
+}
+
+/** The order after a drop: the drawn rows as moved, and each id with no row
+ * now at the place it held. */
+function orderAfter(order: string[], moved: string[]): string[] {
+  const rows = [...moved];
+  const kept = order.map((id) => (moved.includes(id) ? rows.shift() : id));
+  return [...kept, ...rows].filter((id) => id !== undefined);
 }
 
 interface AiProvidersSectionProps {
@@ -130,13 +154,17 @@ export function AiProvidersSection({
   const saved = resource.data?.providers ?? [];
   const draft = providersDraft.draft ?? [];
   const setDraft = providersDraft.setDraft;
+  const orderDraft = useDraft(resource.data, orderOf);
+  const order = orderDraft.draft ?? [];
+  const rows = rowIds(order, draft, ollamaProviders);
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [applyError, setApplyError] = useState<string | null>(null);
   const [applyNotice, setApplyNotice] = useState<string | null>(null);
-  const [drag, setDrag] = useState<ProviderDragState | null>(null);
-  const rowNodes = useRef(new Map<string, HTMLDivElement>());
+  const drag = useRowDrag(rows, (fromIndex, toIndex) => {
+    orderDraft.setDraft(orderAfter(order, movedRow(rows, fromIndex, toIndex)));
+  });
 
   const changedProviders = draft.filter(
     (provider) =>
@@ -144,13 +172,13 @@ export function AiProvidersSection({
       provider.is_enabled,
   );
   const isOrderDirty =
-    draft.map((provider) => provider.id).join("\n") !==
-    saved.map((provider) => provider.id).join("\n");
+    rows.join("\n") !==
+    rowIds(resource.data?.order ?? [], draft, ollamaProviders).join("\n");
   const hasDrafts = isOrderDirty || changedProviders.length > 0;
 
   // A row under the edit form is not a row to drag, and one provider has
   // nowhere to go.
-  const isReorderable = draft.length > 1 && editingId === null;
+  const isReorderable = rows.length > 1 && editingId === null;
 
   const foldSaved = (change: (list: AiProviderView[]) => AiProviderView[]) => {
     if (resource.data !== null) {
@@ -179,7 +207,7 @@ export function AiProvidersSection({
       list.filter((provider) => provider.id !== providerId);
     foldSaved(drop);
     setDraft(drop);
-    setDrag(null);
+    drag.cancel();
   };
 
   const handleToggle = (providerId: string, isEnabled: boolean) => {
@@ -190,76 +218,6 @@ export function AiProvidersSection({
           : provider,
       ),
     );
-  };
-
-  const handleGripDown = (
-    providerId: string,
-    event: ReactPointerEvent<HTMLSpanElement>,
-  ) => {
-    const fromIndex = draft.findIndex((provider) => provider.id === providerId);
-    if (!isReorderable || fromIndex < 0 || drag !== null) {
-      return;
-    }
-    const rects: DOMRect[] = [];
-    for (const provider of draft) {
-      const node = rowNodes.current.get(provider.id);
-      if (node === undefined) {
-        return;
-      }
-      rects.push(node.getBoundingClientRect());
-    }
-    const first = rects[0];
-    const last = rects[rects.length - 1];
-    const dragged = rects[fromIndex];
-    if (first === undefined || last === undefined || dragged === undefined) {
-      return;
-    }
-    const second = rects[1];
-    const gap = second === undefined ? 0 : second.top - first.bottom;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    setDrag({
-      providerId,
-      pointerId: event.pointerId,
-      fromIndex,
-      toIndex: fromIndex,
-      startY: event.clientY,
-      deltaY: 0,
-      stepY: dragged.height + gap,
-      centersY: rects.map((rect) => rect.top + rect.height / 2),
-      minDeltaY: first.top - dragged.top,
-      maxDeltaY: last.bottom - dragged.bottom,
-    });
-  };
-
-  const handleGripMove = (event: ReactPointerEvent<HTMLSpanElement>) => {
-    if (drag === null || event.pointerId !== drag.pointerId) {
-      return;
-    }
-    const deltaY = Math.min(
-      Math.max(event.clientY - drag.startY, drag.minDeltaY),
-      drag.maxDeltaY,
-    );
-    const centerY = (drag.centersY[drag.fromIndex] ?? 0) + deltaY;
-    setDrag({ ...drag, deltaY, toIndex: nearestIndex(drag.centersY, centerY) });
-  };
-
-  const handleGripUp = (event: ReactPointerEvent<HTMLSpanElement>) => {
-    if (drag === null || event.pointerId !== drag.pointerId) {
-      return;
-    }
-    if (drag.toIndex !== drag.fromIndex) {
-      setDraft((current) =>
-        moveProvider(current, drag.fromIndex, drag.toIndex),
-      );
-    }
-    setDrag(null);
-  };
-
-  const handleGripCancel = (event: ReactPointerEvent<HTMLSpanElement>) => {
-    if (drag !== null && event.pointerId === drag.pointerId) {
-      setDrag(null);
-    }
   };
 
   const handleApply = async () => {
@@ -275,7 +233,7 @@ export function AiProvidersSection({
       }
       if (isOrderDirty) {
         await apiPost("/hub/ai/provider/order/set", {
-          provider_ids: draft.map((provider) => provider.id),
+          provider_ids: orderAfter(order, rows),
         });
       }
       const result = await apiPost<ApplyResult>(AI_GATEWAY_APPLY_PATH);
@@ -291,7 +249,8 @@ export function AiProvidersSection({
 
   const handleReset = () => {
     providersDraft.reset();
-    setDrag(null);
+    orderDraft.reset();
+    drag.cancel();
     setApplyError(null);
     setApplyNotice(null);
   };
@@ -341,8 +300,29 @@ export function AiProvidersSection({
         </div>
       ) : (
         <div className="ai_providers_list">
-          {draft.map((provider, index) =>
-            editingId === provider.id ? (
+          {rows.map((rowId, index) => {
+            const dragged = {
+              rowRef: (node: HTMLDivElement | null) => {
+                drag.register(rowId, node);
+              },
+              isReorderable,
+              isDragging: drag.isDragging(rowId),
+              shiftY: drag.shiftOf(index),
+              grip: drag.gripOf(rowId),
+            };
+            const generated = ollamaProviders.find(
+              (item) => ollamaId(item) === rowId,
+            );
+            if (generated !== undefined) {
+              return (
+                <OllamaProviderRow key={rowId} value={generated} {...dragged} />
+              );
+            }
+            const provider = draft.find((item) => item.id === rowId);
+            if (provider === undefined) {
+              return null;
+            }
+            return editingId === provider.id ? (
               <ProviderForm
                 key={provider.id}
                 vendors={vendors}
@@ -356,18 +336,7 @@ export function AiProvidersSection({
               <ProviderRow
                 key={provider.id}
                 value={provider}
-                rowRef={(node) => {
-                  registerRow(rowNodes.current, provider.id, node);
-                }}
-                isReorderable={isReorderable}
-                isDragging={drag?.providerId === provider.id}
-                shiftY={rowShiftY(drag, index)}
-                onGripDown={(event) => {
-                  handleGripDown(provider.id, event);
-                }}
-                onGripMove={handleGripMove}
-                onGripUp={handleGripUp}
-                onGripCancel={handleGripCancel}
+                {...dragged}
                 onToggle={(isEnabled) => {
                   handleToggle(provider.id, isEnabled);
                 }}
@@ -376,11 +345,8 @@ export function AiProvidersSection({
                 }}
                 onDeleted={handleDeleted}
               />
-            ),
-          )}
-          {ollamaProviders.map((provider) => (
-            <OllamaProviderRow key={provider.device_id} value={provider} />
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -621,16 +587,17 @@ function ProviderForm({
   );
 }
 
-interface ProviderRowProps {
-  value: AiProviderView;
+/** What the drag hands each row of the list. */
+interface DraggedRowProps {
   rowRef: (node: HTMLDivElement | null) => void;
   isReorderable: boolean;
   isDragging: boolean;
   shiftY: number;
-  onGripDown: (event: ReactPointerEvent<HTMLSpanElement>) => void;
-  onGripMove: (event: ReactPointerEvent<HTMLSpanElement>) => void;
-  onGripUp: (event: ReactPointerEvent<HTMLSpanElement>) => void;
-  onGripCancel: (event: ReactPointerEvent<HTMLSpanElement>) => void;
+  grip: RowGripHandlers;
+}
+
+interface ProviderRowProps extends DraggedRowProps {
+  value: AiProviderView;
   onToggle: (isEnabled: boolean) => void;
   onEdit: () => void;
   onDeleted: (providerId: string) => void;
@@ -642,10 +609,7 @@ function ProviderRow({
   isReorderable,
   isDragging,
   shiftY,
-  onGripDown,
-  onGripMove,
-  onGripUp,
-  onGripCancel,
+  grip,
   onToggle,
   onEdit,
   onDeleted,
@@ -693,16 +657,7 @@ function ProviderRow({
       }
     >
       <div className="ai_provider_line">
-        <span
-          className={`ai_provider_grip ${isReorderable ? "" : "ai_provider_grip--idle"}`}
-          title={isReorderable ? t("ui.ai.reorder") : undefined}
-          onPointerDown={isReorderable ? onGripDown : undefined}
-          onPointerMove={onGripMove}
-          onPointerUp={onGripUp}
-          onPointerCancel={onGripCancel}
-        >
-          <GripGlyph />
-        </span>
+        <RowGrip isReorderable={isReorderable} handlers={grip} />
 
         <span className="ai_provider_name">{value.name}</span>
         <span className="key_card_type">{value.kind}</span>
@@ -760,19 +715,33 @@ function ollamaModelsPath(deviceId: string): string {
   return `/agents/${encodeURIComponent(deviceId)}?module=ollama&configure=1`;
 }
 
-interface OllamaProviderRowProps {
+interface OllamaProviderRowProps extends DraggedRowProps {
   value: AiOllamaProviderView;
 }
 
 /** A provider the hub generates from one machine's Ollama: its machine, its
  * models, and a link to the machine's Models panel. */
-function OllamaProviderRow({ value }: OllamaProviderRowProps) {
+function OllamaProviderRow({
+  value,
+  rowRef,
+  isReorderable,
+  isDragging,
+  shiftY,
+  grip,
+}: OllamaProviderRowProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const models = value.models.join(", ");
   return (
-    <div className="ai_provider_row">
+    <div
+      ref={rowRef}
+      className={`ai_provider_row ${isDragging ? "ai_provider_row--dragging" : ""}`}
+      style={
+        shiftY === 0 ? undefined : { transform: `translateY(${shiftY}px)` }
+      }
+    >
       <div className="ai_provider_line">
+        <RowGrip isReorderable={isReorderable} handlers={grip} />
         <span className="ai_provider_name">
           {t("ui.ai.ollama_provider", { machine: value.name })}
         </span>
@@ -790,100 +759,6 @@ function OllamaProviderRow({ value }: OllamaProviderRowProps) {
       </div>
     </div>
   );
-}
-
-/** Six dots: the grip a pointer presses to carry a row up or down the list. */
-function GripGlyph() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width={14}
-      height={14}
-      fill="currentColor"
-      aria-hidden="true"
-      focusable="false"
-    >
-      <circle cx="9" cy="5" r="1.7" />
-      <circle cx="15" cy="5" r="1.7" />
-      <circle cx="9" cy="12" r="1.7" />
-      <circle cx="15" cy="12" r="1.7" />
-      <circle cx="9" cy="19" r="1.7" />
-      <circle cx="15" cy="19" r="1.7" />
-    </svg>
-  );
-}
-
-function registerRow(
-  nodes: Map<string, HTMLDivElement>,
-  providerId: string,
-  node: HTMLDivElement | null,
-): void {
-  if (node === null) {
-    nodes.delete(providerId);
-  } else {
-    nodes.set(providerId, node);
-  }
-}
-
-/**
- * The slot the dragged row has reached: the one whose centre it is nearest,
- * so a row trades places once it is more than half way over its neighbour.
- */
-function nearestIndex(centersY: number[], centerY: number): number {
-  let nearest = 0;
-  let shortest = Number.POSITIVE_INFINITY;
-  centersY.forEach((slotCenterY, index) => {
-    const distance = Math.abs(centerY - slotCenterY);
-    if (distance < shortest) {
-      shortest = distance;
-      nearest = index;
-    }
-  });
-  return nearest;
-}
-
-/**
- * Where one row sits while a drag is in flight.
- *
- * The dragged row follows the pointer; every row it has passed over travels
- * one step the other way, which is what opens the slot it will land in.
- */
-function rowShiftY(drag: ProviderDragState | null, index: number): number {
-  if (drag === null) {
-    return 0;
-  }
-  if (index === drag.fromIndex) {
-    return drag.deltaY;
-  }
-  if (
-    drag.fromIndex < drag.toIndex &&
-    index > drag.fromIndex &&
-    index <= drag.toIndex
-  ) {
-    return -drag.stepY;
-  }
-  if (
-    drag.fromIndex > drag.toIndex &&
-    index >= drag.toIndex &&
-    index < drag.fromIndex
-  ) {
-    return drag.stepY;
-  }
-  return 0;
-}
-
-function moveProvider(
-  list: AiProviderView[],
-  fromIndex: number,
-  toIndex: number,
-): AiProviderView[] {
-  const reordered = [...list];
-  const [moved] = reordered.splice(fromIndex, 1);
-  if (moved === undefined) {
-    return list;
-  }
-  reordered.splice(toIndex, 0, moved);
-  return reordered;
 }
 
 /** A base URL compared without a trailing slash and with its host in any

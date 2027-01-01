@@ -62,7 +62,7 @@
   "ui.ai.account_delete_title": "刪除 {account}",
   "ui.ai.accounts_empty": "還沒有帳號",
   "ui.ai.accounts_empty_hint": "登入一次，所有系統共用。",
-  "ui.ai.accounts_hint": "帳號先於提供者的 API 金鑰使用。",
+  "ui.ai.accounts_hint": "從上到下使用，一個受限後換下一個；都先於提供者的 API 金鑰。",
   "ui.ai.accounts_title": "帳號",
   "ui.ai.activity": "活動",
   "ui.ai.add_provider": "新增提供者",

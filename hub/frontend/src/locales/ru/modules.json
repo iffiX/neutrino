@@ -62,7 +62,7 @@
   "ui.ai.account_delete_title": "Удалить {account}",
   "ui.ai.accounts_empty": "Аккаунтов пока нет",
   "ui.ai.accounts_empty_hint": "Войдите один раз, и аккаунт будет общим для всех машин.",
-  "ui.ai.accounts_hint": "Аккаунты используются раньше API-ключей провайдеров.",
+  "ui.ai.accounts_hint": "Аккаунты используются сверху вниз: пока один ограничен, работает следующий. Все они идут раньше API-ключей провайдеров.",
   "ui.ai.accounts_title": "Аккаунты",
   "ui.ai.activity": "Активность",
   "ui.ai.add_provider": "Добавить провайдера",
