@@ -24,7 +24,6 @@
     "forget_password_arm": "もう一度押すと削除",
     "job": {
       "deleting": "削除中…",
-      "downloading": "ダウンロード中…",
       "renaming": "名前を変更中…",
       "uploading": "アップロード中…"
     },

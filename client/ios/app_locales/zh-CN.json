@@ -24,7 +24,6 @@
     "forget_password_arm": "再按一次以忘掉",
     "job": {
       "deleting": "删除中…",
-      "downloading": "下载中…",
       "renaming": "重命名中…",
       "uploading": "上传中…"
     },

@@ -24,7 +24,6 @@
     "forget_password_arm": "Zum Entfernen erneut drücken",
     "job": {
       "deleting": "Wird gelöscht…",
-      "downloading": "Wird heruntergeladen…",
       "renaming": "Wird umbenannt…",
       "uploading": "Wird hochgeladen…"
     },

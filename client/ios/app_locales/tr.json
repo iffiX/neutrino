@@ -24,7 +24,6 @@
     "forget_password_arm": "Unutmak için yeniden basın",
     "job": {
       "deleting": "Siliniyor…",
-      "downloading": "İndiriliyor…",
       "renaming": "Yeniden adlandırılıyor…",
       "uploading": "Yükleniyor…"
     },

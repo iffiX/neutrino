@@ -24,7 +24,6 @@
     "forget_password_arm": "한 번 더 누르면 지우기",
     "job": {
       "deleting": "삭제 중…",
-      "downloading": "다운로드 중…",
       "renaming": "이름 바꾸는 중…",
       "uploading": "업로드 중…"
     },

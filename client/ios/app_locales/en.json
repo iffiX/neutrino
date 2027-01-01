@@ -24,7 +24,6 @@
     "forget_password_arm": "Press again to forget",
     "job": {
       "deleting": "Deleting…",
-      "downloading": "Downloading…",
       "renaming": "Renaming…",
       "uploading": "Uploading…"
     },
