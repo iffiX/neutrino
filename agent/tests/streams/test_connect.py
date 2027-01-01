@@ -256,15 +256,18 @@ def test_a_hub_container_s_local_ports_are_never_served():
     assert published_ports({"podman": podman}, desired, None) == {9000: "127.0.0.1"}
 
 
-def test_ollama_s_port_is_published_while_its_row_reads_present():
-    for state in ("installed", "stopped", "running"):
-        ollama = {"state": state, "details": {"port": 11434, "found": ""}}
-        assert published_ports({"ollama": ollama}, {}, {}) == {11434: "127.0.0.1"}
-    for state in ("absent", "installing", "failed"):
-        ollama = {"state": state, "details": {"port": 11434}}
+def test_an_engine_s_port_is_published_whatever_its_module_is_called():
+    serving = {"state": "running", "details": {"engine": {"port": 18080, "models": []}}}
+    other = {"state": "running", "details": {"engine": {"port": 11436, "models": []}}}
+
+    assert published_ports({"made_up": serving, "ollama": other}, {}, {}) == {
+        18080: "127.0.0.1",
+        11436: "127.0.0.1",
+    }
+    assert published_ports({"made_up": serving}, {}, {}, "udp") == {}
+
+
+def test_a_module_with_no_engine_publishes_no_engine_port():
+    for details in ({}, {"port": 11434}, {"engine": None}, {"engine": {"port": "x"}}):
+        ollama = {"state": "running", "details": details}
         assert published_ports({"ollama": ollama}, {}, {}) == {}
-    assert (
-        published_ports({"ollama": {"state": "running", "details": {}}}, {}, {}) == {}
-    )
-    found = {"state": "installed", "details": {"port": 11434, "found": "app"}}
-    assert published_ports({"ollama": found}, {}, {}, "udp") == {}

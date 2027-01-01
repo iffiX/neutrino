@@ -4,7 +4,7 @@ One provider is one endpoint and one credential reference: ``secret_id``
 names a ``token`` the Credentials page holds, the gateway's own renderer
 resolves it, and a device's Dev Setup is pointed at what the providers
 serve. No key material passes through these routes in either direction.
-The providers the hub generates from each machine's Ollama are read here
+The providers the hub generates from the machines' engines are read here
 and written by nobody. Each served name's context length and each cloud
 name's price are read here, and the lengths and prices a person set are
 written here.
@@ -37,9 +37,10 @@ from neutrino_hub.modules.ai.registry import (
 )
 from neutrino_hub.modules.ai.vendors import endpoint_of, load_vendors, vendor_endpoints
 from neutrino_hub.modules.clients.ai_keys import gateway_models
-from neutrino_hub.modules.cliproxyapi.ops import read_ollama_providers
-from neutrino_hub.modules.cliproxyapi.renderer import ollama_provider_id
+from neutrino_hub.modules.cliproxyapi.ops import serving_engines
+from neutrino_hub.modules.cliproxyapi.renderer import engine_provider_id
 from neutrino_hub.modules.credentials.vault import SecretVault
+from neutrino_hub.modules.devices.module_table import engine_module_names
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.shell_bridge import device_name
@@ -47,8 +48,8 @@ from neutrino_hub.utils.json_file import CONFIG_WRITE_LOCK
 from neutrino_hub.web.models import (
     AiModelUpdate,
     AiModelView,
-    AiOllamaProviderListView,
-    AiOllamaProviderView,
+    AiEngineProviderListView,
+    AiEngineProviderView,
     AiProviderCreate,
     AiProviderListView,
     AiProviderModelView,
@@ -74,37 +75,37 @@ def list_providers() -> AiProviderListView:
 
     Returns:
         The providers, in served order, each with the vendor and endpoint
-        its base URL names; the order they and the machines' Ollama serve
+        its base URL names; the order they and the machines' engines serve
         in; and the presets, in the table's order.
     """
     return _provider_list(AiProviderRegistry())
 
 
-@router.get("/ollama", response_model=AiOllamaProviderListView)
-def list_ollama_providers(runtime=Depends(get_runtime)) -> AiOllamaProviderListView:
-    """Read the providers the hub generates from each machine's Ollama.
+@router.get("/engine", response_model=AiEngineProviderListView)
+def list_engine_providers(runtime=Depends(get_runtime)) -> AiEngineProviderListView:
+    """Read the providers the hub generates from the machines' engines.
 
     Args:
         runtime: The shared runtime, for the hostname each machine reports.
 
     Returns:
-        One row per machine whose Ollama feeds the gateway, by the machine's
-        name.
+        One row per engine that feeds the gateway, by the machine's name.
     """
     registry = DeviceRegistry()
     rows = []
-    for provider in read_ollama_providers():
-        device = registry.get(provider["device_id"])
-        name = (device_name(runtime, device) if device is not None else "") or provider[
-            "device_id"
-        ]
+    for engine in serving_engines():
+        device = registry.get(engine["device_id"])
+        name = device_name(runtime, device) if device is not None else ""
         rows.append(
-            AiOllamaProviderView(
-                device_id=provider["device_id"], name=name, models=provider["models"]
+            AiEngineProviderView(
+                module=engine["module"],
+                device_id=engine["device_id"],
+                name=name or engine["device_id"],
+                models=engine["models"],
             )
         )
-    return AiOllamaProviderListView(
-        providers=sorted(rows, key=operator.attrgetter("name", "device_id"))
+    return AiEngineProviderListView(
+        providers=sorted(rows, key=operator.attrgetter("name", "device_id", "module"))
     )
 
 
@@ -117,7 +118,7 @@ def read_models(runtime=Depends(get_runtime)) -> AiModelView:
             lengths come from.
 
     Returns:
-        The cloud names and then the Ollama names, each by name.
+        The cloud names and then the engine names, each by name.
     """
     return AiModelView(**runtime.model_view())
 
@@ -148,10 +149,9 @@ def update_models(request: AiModelUpdate, runtime=Depends(get_runtime)) -> AiMod
             no cloud name the gateway serves.
     """
     served = gateway_models(runtime.served_models)
-    ollama = {
-        name for provider in read_ollama_providers() for name in provider["models"]
+    cloud = set(served) - {
+        name for engine in serving_engines() for name in engine["models"]
     }
-    cloud = set(served) - ollama
     for model, length in request.lengths.items():
         if length is None:
             continue
@@ -214,7 +214,7 @@ def reorder_providers(request: AiProviderOrderUpdate) -> AiProviderListView:
 
     Args:
         request: Every stored provider id exactly once, in the new order,
-            with the ids of machines' Ollama among them.
+            with the ids of machines' engines among them.
 
     Returns:
         The providers, in the order now served.
@@ -227,7 +227,7 @@ def reorder_providers(request: AiProviderOrderUpdate) -> AiProviderListView:
     registry = AiProviderRegistry()
     stored_ids = [record.id for record in registry.list_records()]
     missing = set(stored_ids) - set(request.provider_ids)
-    unknown = set(request.provider_ids) - set(stored_ids) - _ollama_ids()
+    unknown = set(request.provider_ids) - set(stored_ids) - _engine_ids()
     is_repeated = len(set(request.provider_ids)) < len(request.provider_ids)
     if missing or unknown or is_repeated:
         raise HTTPException(
@@ -414,14 +414,20 @@ def _require_stored_token(secret_id: str) -> None:
 
 
 def _generated_ids() -> list:
-    """The ids of the providers generated from the machines' Ollama now."""
-    return [ollama_provider_id(held["device_id"]) for held in read_ollama_providers()]
+    """The ids of the machines' engines that serve now."""
+    return [
+        engine_provider_id(engine["module"], engine["device_id"])
+        for engine in serving_engines()
+    ]
 
 
-def _ollama_ids() -> set:
-    """Every id of a machine's Ollama the order may hold, one not running now among them."""
-    devices = DeviceRegistry().all_stored()
-    return {ollama_provider_id(device.id) for device in devices} | set(_generated_ids())
+def _engine_ids() -> set:
+    """Every id of a machine's engine the order may hold, one that does not serve now among them."""
+    return {
+        engine_provider_id(module, device.id)
+        for device in DeviceRegistry().all_stored()
+        for module in engine_module_names()
+    } | set(_generated_ids())
 
 
 def _provider_list(registry: AiProviderRegistry) -> AiProviderListView:
@@ -436,7 +442,7 @@ def _provider_list(registry: AiProviderRegistry) -> AiProviderListView:
     vendors = load_vendors()
     endpoints = vendor_endpoints(vendors)
     records = registry.list_records()
-    known = {record.id for record in records} | _ollama_ids()
+    known = {record.id for record in records} | _engine_ids()
     order = registry.serving_order(_generated_ids())
     return AiProviderListView(
         providers=[_provider_view(record, endpoints) for record in records],

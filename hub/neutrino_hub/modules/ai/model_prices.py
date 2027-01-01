@@ -522,8 +522,8 @@ class AiRecordPricer:
         providers: dict,
         accounts: dict,
         endpoints: list,
-        ollama_providers=(),
-        ollama_names=(),
+        engine_providers=(),
+        engine_names=(),
     ):
         """
         Args:
@@ -533,9 +533,9 @@ class AiRecordPricer:
             accounts: Each account's login, as the gateway names its
                 provider, by token file.
             endpoints: Every vendor endpoint.
-            ollama_providers: The gateway's provider names of the providers
-                generated from each machine's Ollama, as a record names them.
-            ollama_names: The names a generated Ollama provider lists.
+            engine_providers: The gateway's provider names of the machines'
+                engines, as a record names them.
+            engine_names: The names the machines' engines serve.
         """
         self._table = table
         self._set_prices = {
@@ -544,8 +544,8 @@ class AiRecordPricer:
         self._providers = providers
         self._accounts = accounts
         self._endpoints = endpoints
-        self._ollama_providers = {str(name).lower() for name in ollama_providers}
-        self._ollama_names = {str(name).lower() for name in ollama_names}
+        self._engine_providers = {str(name).lower() for name in engine_providers}
+        self._engine_names = {str(name).lower() for name in engine_names}
 
     def charge(self, record: dict, upstream_id: str) -> AiRecordCharge:
         """What one record adds to its cell.
@@ -556,11 +556,11 @@ class AiRecordPricer:
                 was served by, empty when neither is known.
 
         Returns:
-            Nothing for a generated Ollama provider's record; else its cost,
+            Nothing for a record a machine's engine served; else its cost,
             or its API value for an account or a plan endpoint, or a count
             among the requests with no price.
         """
-        if str(record.get("provider", "")).lower() in self._ollama_providers:
+        if str(record.get("provider", "")).lower() in self._engine_providers:
             return AiRecordCharge(kind=AI_CHARGE_NONE)
         model = str(record.get("model", "") or "")
         served = str(record.get("alias", "") or "") or model
@@ -600,7 +600,7 @@ class AiRecordPricer:
         """The four prices and the currency a record is priced at, None for no price."""
         base = self._table.price(price_provider, model)
         held = None
-        if served.lower() not in self._ollama_names:
+        if served.lower() not in self._engine_names:
             held = self._set_prices.get(served.lower())
         if held is not None:
             return {

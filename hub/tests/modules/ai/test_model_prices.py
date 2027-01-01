@@ -366,8 +366,8 @@ def pricer(set_prices=None) -> AiRecordPricer:
             "ai.json": "kimi-ai",
         },
         endpoints=vendor_endpoints(load_vendors()),
-        ollama_providers=["openai-compatible-ollama-dev"],
-        ollama_names=["qwen2.5:7b"],
+        engine_providers=["openai-compatible-ollama-dev"],
+        engine_names=["qwen2.5:7b"],
     )
 
 
@@ -406,7 +406,7 @@ def test_devins_names_have_no_price():
     assert charge.kind == "unpriced"
 
 
-def test_an_ollama_record_has_no_price_and_no_count():
+def test_an_engine_record_has_no_price_and_no_count():
     charge = pricer().charge(
         record("qwen2.5:7b", provider="openai-compatible-ollama-dev"), ""
     )

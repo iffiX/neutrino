@@ -437,7 +437,7 @@ def test_a_poll_prices_each_record_at_the_prices_in_force_at_that_poll(
     collector, monkeypatch, tmp_path
 ):
     from neutrino_hub.modules.ai import model_prices
-    from neutrino_hub.modules.cliproxyapi.ops import write_ollama_providers
+    from neutrino_hub.modules.cliproxyapi.ops import write_engines
 
     monkeypatch.setattr("neutrino_hub.utils.json_file.UTILS_CONFIG_DIR", tmp_path)
     monkeypatch.setattr(
@@ -451,8 +451,21 @@ def test_a_poll_prices_each_record_at_the_prices_in_force_at_that_poll(
             },
         },
     )
-    write_ollama_providers(
-        [{"device_id": "dev-1", "address": "127.0.0.1:1", "models": ["qwen2.5:7b"]}]
+    write_engines(
+        [
+            {
+                "module": "ollama",
+                "device_id": "dev-1",
+                "address": "127.0.0.1:1",
+                "models": [
+                    {
+                        "name": "qwen2.5:7b",
+                        "setting_context_length": 65536,
+                        "trained_context_length": 32768,
+                    }
+                ],
+            }
+        ]
     )
     answer = [
         priced("deepseek-v4-pro"),

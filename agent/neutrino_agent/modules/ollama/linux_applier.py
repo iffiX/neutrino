@@ -45,7 +45,6 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_PERSON_DROP_IN_PARTS,
     OLLAMA_PERSON_UNIT,
     OLLAMA_PERSON_UNIT_PATHS,
-    OLLAMA_PORT,
     OLLAMA_PROGRAM_DIR_NAME,
     OLLAMA_SERVE_ARGUMENTS,
 )
@@ -67,18 +66,19 @@ except ImportError:  # Windows has no account database module.
     pwd = None
 
 
-def service_environment(data_dir: str) -> dict:
+def service_environment(data_dir: str, port: int) -> dict:
     """The variables the server starts with, by name. Pure.
 
     Args:
         data_dir: The data directory, the server's home.
+        port: The port the server listens on.
 
     Returns:
         ``HOME``, ``OLLAMA_HOST``, ``OLLAMA_MODELS`` and ``OLLAMA_NO_CLOUD``.
     """
     return {
         "HOME": data_dir,
-        "OLLAMA_HOST": f"{OLLAMA_HOST}:{OLLAMA_PORT}",
+        "OLLAMA_HOST": f"{OLLAMA_HOST}:{port}",
         "OLLAMA_MODELS": os.path.join(data_dir, OLLAMA_MODELS_DIR_NAME),
         **OLLAMA_ENVIRONMENT,
     }
@@ -99,19 +99,22 @@ def environment_lines(environment: dict) -> str:
     )
 
 
-def render_unit(program: str, data_dir: str, environment: "dict | None" = None) -> str:
+def render_unit(
+    program: str, data_dir: str, port: int, environment: "dict | None" = None
+) -> str:
     """The server's systemd unit. Pure.
 
     Args:
         program: The ``ollama`` program.
         data_dir: The data directory.
+        port: The port the server listens on.
         environment: The settings' variables, beside the module's own.
 
     Returns:
         The unit's text.
     """
     environment = environment_lines(
-        {**(environment or {}), **service_environment(data_dir)}
+        {**(environment or {}), **service_environment(data_dir, port)}
     )
     command = " ".join(shlex.quote(part) for part in (program, *OLLAMA_SERVE_ARGUMENTS))
     return (
@@ -368,11 +371,16 @@ class OllamaLinuxApplier:
         return is_given
 
     def apply(
-        self, *, environment: "dict | None" = None, is_started: bool = True
+        self,
+        *,
+        port: int,
+        environment: "dict | None" = None,
+        is_started: bool = True,
     ) -> str:
         """Write the unit and run the server on it; with ``is_started`` false, write it alone.
 
         Args:
+            port: The port the server listens on.
             environment: The settings' variables.
             is_started: Whether the unit is enabled and started.
 
@@ -393,7 +401,7 @@ class OllamaLinuxApplier:
             pass
         is_changed = write_if_changed(
             self._unit_path,
-            render_unit(self.program_path, self.data_dir, environment),
+            render_unit(self.program_path, self.data_dir, port, environment),
             0o644,
         )
         if is_changed:

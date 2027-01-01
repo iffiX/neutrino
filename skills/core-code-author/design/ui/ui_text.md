@@ -355,7 +355,7 @@ language is chosen" maps a tag. `<app>` is the link's `app.title`.
 
 The **Access** panel, the **Models** panel, the **Activity** panel's
 cost, range and Models table, the **Gateway port** field, the hints of the **Providers** and **Accounts** panels, the account
-rows' status, quota and buttons, and the Ollama rows of the **Providers**
+rows' status, quota and buttons, and the engine rows of the **Providers**
 panel of the AI page
 ([hub_components/ai.md](../hub_components/ai.md), "What each panel surface
 owns"). `ui.ai.endpoint`'s line shows `http://127.0.0.1:<port>`, since the
@@ -405,8 +405,8 @@ gateway listens on the hub's loopback alone.
 | `ui.ai.access_apply`, the Access panel's apply bar | Apply access settings | 应用接入配置 |
 | `ui.ai.access_apply_warning`, shown only while an installed Ayakaleaf follows the gateway default ([ui_behavior.md](ui_behavior.md), "The Access panel of the AI page") | An Ayakaleaf on the gateway default restarts. | 用网关默认的 Ayakaleaf 会重启。 |
 | `code.model_not_served` | The gateway does not serve {model}. | 网关不提供 {model}。 |
-| `ui.ai.ollama_provider`, the name of a provider generated from a machine's Ollama ([ui_behavior.md](ui_behavior.md), "The Ollama rows of the Providers panel") | from {machine}'s Ollama | 来自 {machine} 的 Ollama |
-| `ui.ai.ollama_models`, that row's link to the machine's Ollama tab, with its **Models** panel open | Manage | 管理 |
+| `ui.ai.engine_provider`, the name of a provider generated from a machine's engine, `engine` the module's title ([ui_behavior.md](ui_behavior.md), "The engine rows of the Providers panel") | from {machine}'s {engine} | 来自 {machine} 的 {engine} |
+| `ui.ai.engine_models`, that row's link to the machine's tab of the engine, with its panel open | Manage | 管理 |
 | `ui.ai.models_title`, the Models panel ([ui_behavior.md](ui_behavior.md), "The Models panel of the AI page") | Models | 模型 |
 | `ui.ai.context_col_model`, `ui.ai.context_col_source`, `ui.ai.context_col_tokens`, its head row | Model, From, Context | 模型、来源、上下文 |
 | `ui.ai.context_setting`, a machine's Ollama setting under an Ollama name | setting {length} | 设置 {length} |
@@ -941,7 +941,6 @@ other times.
 | `ui.ollama.pull_progress` | {done} of {total}, {speed}/s | {done} / {total}，{speed}/s |
 | `ui.ollama.pull_preparing` | preparing | 准备中 |
 | `ui.ollama.cancel` | Cancel | 取消 |
-| `ui.services.description_ollama_module`, the Services page's provenance line of the `api` entry | published by the Ollama module on {host} | 由 {host} 上的 Ollama 模块发布 |
 | `code.ollama_unreachable` | Ollama on this machine did not answer: {detail} | 这个系统上的 Ollama 没有响应：{detail} |
 | `code.ollama_not_running` | Ollama is not running on this machine. | 这个系统上的 Ollama 没有运行。 |
 | `code.ollama_model_name_invalid` | {name} is not a model name. | {name} 不是模型名称。 |

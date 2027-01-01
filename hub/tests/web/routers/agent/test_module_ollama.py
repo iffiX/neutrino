@@ -1,7 +1,7 @@
 """The Ollama block: the module's row, its models through the hub's forward, and its pulls.
 
-What these pin: the view lists no model while the machine reports the
-server not running or the machine is offline, and the models with their
+What these pin: the view lists no model while the machine reports no
+engine or the machine is offline, and the models with their
 total size through Ollama's API while it runs, a model in memory with the
 context length ``/api/ps`` names, and says
 ``ollama_unreachable`` when the call fails; a pull is refused for a name
@@ -35,6 +35,7 @@ MODEL = {
     "modified_at": "2026-11-14T08:00:00Z",
     "details": {"parameter_size": "494.03M", "quantization_level": "Q4_K_M"},
 }
+ENGINE = {"port": 11434, "models": []}
 
 
 @pytest.fixture
@@ -57,10 +58,10 @@ def view(client, device=DEVICE) -> dict:
 def test_no_model_is_listed_while_the_server_does_not_run(api):
     client, runtime, server = api
     server.models = [MODEL]
-    runtime.report(DEVICE, "ollama", state="stopped", is_running=False, port=11434)
+    runtime.report(DEVICE, "ollama", state="stopped")
     held = view(client)
     assert (held["state"], held["is_running"], held["models"]) == ("stopped", False, [])
-    runtime.report(OFFLINE, "ollama", state="running", is_running=True, port=11434)
+    runtime.report(OFFLINE, "ollama", state="running", engine=ENGINE)
     assert view(client, OFFLINE)["models"] == []
 
 
@@ -74,8 +75,7 @@ def test_the_models_and_their_total_are_listed_while_it_runs(api):
         DEVICE,
         "ollama",
         state="running",
-        is_running=True,
-        port=11434,
+        engine=ENGINE,
         version="0.40.16",
     )
     held = view(client)
@@ -93,7 +93,7 @@ def test_the_models_and_their_total_are_listed_while_it_runs(api):
 def test_a_call_that_does_not_reach_ollama_says_so(api):
     client, runtime, server = api
     runtime.ollama_address = lambda device_id: "127.0.0.1:9"
-    runtime.report(DEVICE, "ollama", state="running", is_running=True, port=11434)
+    runtime.report(DEVICE, "ollama", state="running", engine=ENGINE)
     held = view(client)
     assert held["code"] == "ollama_unreachable"
     assert held["models"] == []
@@ -101,7 +101,7 @@ def test_a_call_that_does_not_reach_ollama_says_so(api):
 
 def test_a_pull_is_refused_for_a_bad_name_and_a_server_that_does_not_run(api):
     client, runtime, server = api
-    runtime.report(DEVICE, "ollama", state="stopped", is_running=False, port=11434)
+    runtime.report(DEVICE, "ollama", state="stopped")
     answer = client.post(f"{BASE}/model/add", json={"device_id": DEVICE, "name": "a b"})
     assert answer.status_code == 400
     assert answer.json()["detail"]["code"] == "ollama_model_name_invalid"
@@ -122,7 +122,7 @@ def test_a_pull_is_queued_and_shown_until_it_lands(api):
         {"status": "success"},
     ]
     server.gate.clear()
-    runtime.report(DEVICE, "ollama", state="running", is_running=True, port=11434)
+    runtime.report(DEVICE, "ollama", state="running", engine=ENGINE)
     answer = client.post(
         f"{BASE}/model/add", json={"device_id": DEVICE, "name": "qwen2.5:0.5b"}
     )
@@ -139,7 +139,7 @@ def test_a_pull_is_queued_and_shown_until_it_lands(api):
 
 def test_a_cancel_of_no_such_pull_answers_404(api):
     client, runtime, server = api
-    runtime.report(DEVICE, "ollama", state="running", is_running=True, port=11434)
+    runtime.report(DEVICE, "ollama", state="running", engine=ENGINE)
     answer = client.post(
         f"{BASE}/pull/remove", json={"device_id": DEVICE, "name": "a:1"}
     )
@@ -151,7 +151,7 @@ def test_a_remove_and_an_unload_change_the_next_view(api):
     client, runtime, server = api
     server.models = [MODEL]
     server.loaded = [{"name": "qwen2.5:0.5b", "size": 7, "size_vram": 0}]
-    runtime.report(DEVICE, "ollama", state="running", is_running=True, port=11434)
+    runtime.report(DEVICE, "ollama", state="running", engine=ENGINE)
     answer = client.post(
         f"{BASE}/loaded/remove", json={"device_id": DEVICE, "name": "qwen2.5:0.5b"}
     )
@@ -168,23 +168,13 @@ def test_a_remove_and_an_unload_change_the_next_view(api):
     assert answer.json()["detail"]["code"] == "ollama_model_unknown"
 
 
-def test_a_remove_reads_the_machines_models_again_for_the_gateway(api):
-    client, runtime, server = api
-    server.models = [MODEL]
-    runtime.report(DEVICE, "ollama", state="running", is_running=True, port=11434)
-    client.post(
-        f"{BASE}/model/remove", json={"device_id": DEVICE, "name": "qwen2.5:0.5b"}
-    )
-    assert runtime.ollama_gateway.refreshed == [DEVICE]
-
-
 def _stored(runtime) -> dict:
     return runtime.desired_states.read(DEVICE, "ollama")
 
 
 def test_the_view_carries_the_default_settings_and_the_machine_s_resources(api):
     client, runtime, server = api
-    runtime.report(DEVICE, "ollama", state="running", is_running=True, port=11434)
+    runtime.report(DEVICE, "ollama", state="running", engine=ENGINE)
     held = view(client)
     assert (held["keep_alive"], held["context_length"], held["gpus"]) == (
         "30m",
@@ -211,7 +201,7 @@ def test_the_view_carries_the_default_settings_and_the_machine_s_resources(api):
 def test_set_stores_the_settings_beside_the_kept_models(api):
     client, runtime, server = api
     runtime.desired_states.write(DEVICE, "ollama", {"kept_models": ["a:1"]})
-    runtime.report(DEVICE, "ollama", state="running", is_running=True, port=11434)
+    runtime.report(DEVICE, "ollama", state="running", engine=ENGINE)
     gpus = [
         {"vendor": "nvidia", "is_used": True},
         {"vendor": "nvidia", "is_used": False},
@@ -239,6 +229,7 @@ def test_set_stores_the_settings_beside_the_kept_models(api):
         "gpus": gpus,
     }
     assert runtime.agent_sessions.validations[-1][2] == {
+        "engine_key": "",
         "keep_alive": "1h",
         "context_length": 32768,
         "gpus": gpus,
@@ -260,6 +251,7 @@ def test_set_stores_the_settings_beside_the_kept_models(api):
         "context_length": 262144,
     }
     assert runtime.agent_sessions.validations[-1][2] == {
+        "engine_key": "",
         "keep_alive": "-1",
         "context_length": 262144,
     }
@@ -307,7 +299,7 @@ def test_set_refuses_a_context_length_outside_its_bounds(api, context_length):
 def test_a_load_keeps_a_pulled_model_and_starts_its_load(api):
     client, runtime, server = api
     server.models = [MODEL]
-    runtime.report(DEVICE, "ollama", state="running", is_running=True, port=11434)
+    runtime.report(DEVICE, "ollama", state="running", engine=ENGINE)
     runtime.ollama_kept.in_flight[DEVICE] = {"qwen2.5:0.5b"}
     answer = client.post(
         f"{BASE}/loaded/add", json={"device_id": DEVICE, "name": "qwen2.5:0.5b"}
@@ -322,7 +314,7 @@ def test_a_load_keeps_a_pulled_model_and_starts_its_load(api):
     )
     assert answer.status_code == 404
     assert answer.json()["detail"]["code"] == "ollama_model_unknown"
-    runtime.report(DEVICE, "ollama", state="stopped", is_running=False, port=11434)
+    runtime.report(DEVICE, "ollama", state="stopped")
     answer = client.post(
         f"{BASE}/loaded/add", json={"device_id": DEVICE, "name": "qwen2.5:0.5b"}
     )
@@ -335,7 +327,7 @@ def test_an_unload_and_a_remove_take_the_name_off(api):
     runtime.desired_states.write(
         DEVICE, "ollama", {"keep_alive": "5m", "kept_models": ["qwen2.5:0.5b", "a:1"]}
     )
-    runtime.report(DEVICE, "ollama", state="running", is_running=True, port=11434)
+    runtime.report(DEVICE, "ollama", state="running", engine=ENGINE)
     client.post(f"{BASE}/loaded/remove", json={"device_id": DEVICE, "name": "a:1"})
     assert _stored(runtime) == {"keep_alive": "5m", "kept_models": ["qwen2.5:0.5b"]}
     client.post(

@@ -3,8 +3,8 @@
 The module's configuration is its settings, ``{keep_alive, context_length,
 gpus}``, which the hub keeps in ``config/devices/<id>/ollama.json`` beside
 ``kept_models``, the models a person loaded (agent/modules/ollama.md, "The
-settings are the hub's"). The models are read and changed through Ollama's own API at its
-port on the machine, which the hub reaches through a forward of its
+settings are the hub's"). The models are read and changed through Ollama's own API at the
+port its machine reports, which the hub reaches through a forward of its
 transport on its own loopback; a pull is a background task of the hub's
 that outlives the page, and a kept model is loaded again whenever the
 server lost it (agent/modules/ollama.md, "The model list is the hub's,
@@ -23,6 +23,7 @@ from neutrino_hub.modules.devices.desired_state import (
     is_context_length,
     ollama_settings,
 )
+from neutrino_hub.modules.devices.engine_providers import reported_engine
 from neutrino_hub.modules.devices.ollama_models import (
     CODE_UNREACHABLE,
     OllamaApiClient,
@@ -74,7 +75,7 @@ def device_view(
         when the models could not be read.
     """
     fields = context.fields()
-    is_running = context.is_online and bool(context.details.get("is_running"))
+    is_running = context.is_online and reported_engine(context.details) is not None
     models = []
     if is_running:
         try:
@@ -137,7 +138,7 @@ def running_context(runtime: PanelRuntime, device_id: str) -> DeviceModuleContex
     """
     context = device_context(runtime, MODULE, device_id)
     require_online(context)
-    if not context.details.get("is_running"):
+    if reported_engine(context.details) is None:
         raise _refusal(status.HTTP_409_CONFLICT, CODE_NOT_RUNNING)
     return context
 
@@ -240,7 +241,6 @@ def remove_model(
     context = running_context(runtime, request.device_id)
     _call(runtime, context, "delete", request.name)
     _keep(runtime, context, request.name, is_kept=False)
-    runtime.ollama_gateway.refresh(context.key)
     return device_view(runtime, context)
 
 

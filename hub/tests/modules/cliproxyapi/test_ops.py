@@ -12,7 +12,10 @@ from neutrino_hub.modules.cliproxyapi.config import CliproxyApiClientKey
 from neutrino_hub.modules.cliproxyapi.constants import CLIPROXYAPI_GENERATED_NAME
 from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiConfigApplier
 from neutrino_hub.modules.ai.registry import AiProviderRegistry
-from neutrino_hub.modules.credentials.vault import SecretVault
+from neutrino_hub.modules.credentials.vault import SecretVault, unseal_bytes
+from neutrino_hub.modules.devices.desired_state import DesiredStateStore
+from neutrino_hub.modules.devices.engine_providers import ensure_engine_key
+from neutrino_hub.modules.devices.module_table import module_row
 from tests.conftest import unlock_vault
 
 UNREACHABLE = (False, {"code": "gateway_unreachable", "params": {}}, [])
@@ -312,35 +315,42 @@ def test_a_signed_in_account_or_a_keyed_provider_turned_on_is_a_credential(box):
     assert ops.has_credentials() is True
 
 
-def _store_ollama_providers(box, providers) -> None:
-    path = box / "state" / "cliproxyapi" / "ollama_providers.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"providers": providers}), encoding="utf-8")
+def _engine(device_id, address, *names, module="ollama") -> dict:
+    return {
+        "module": module,
+        "device_id": device_id,
+        "address": address,
+        "models": [
+            {"name": name, "setting_context_length": 0, "trained_context_length": 0}
+            for name in names
+        ],
+    }
 
 
-def test_a_stored_ollama_provider_with_a_model_is_a_credential(box):
-    _store_ollama_providers(box, [])
+def test_an_engine_that_serves_a_model_is_a_credential(box):
+    ops.write_engines([_engine("d1", "", "a:1"), _engine("d2", "127.0.0.1:1")])
     assert ops.has_credentials() is False
 
-    _store_ollama_providers(
-        box, [{"device_id": "d", "address": "127.0.0.1:1", "models": ["a:1"]}]
-    )
+    ops.write_engines([_engine("d1", "127.0.0.1:1", "a:1")])
     assert ops.has_credentials() is True
 
 
-def test_every_render_carries_the_stored_ollama_providers(box):
-    _store_ollama_providers(
-        box,
+def test_every_render_carries_the_serving_engines_each_with_its_key(box):
+    store = DesiredStateStore()
+    assert ensure_engine_key(store, "d1", "ollama") is True
+    sealed = module_row("ollama").sealed_fields[0]
+    key = unseal_bytes(store.read("d1", "ollama")[sealed.key], sealed.aad).decode()
+    ops.write_engines(
         [
-            {"device_id": "d1", "address": "127.0.0.1:40001", "models": ["a:1"]},
-            {"device_id": "", "address": "127.0.0.1:40002", "models": ["b:1"]},
-            {"device_id": "d3", "address": "nowhere", "models": ["c:1"]},
-            {"device_id": "d4", "address": "127.0.0.1:40004", "models": [3, ""]},
-        ],
+            _engine("d1", "127.0.0.1:40001", "a:1"),
+            _engine("d2", "", "b:1"),
+            _engine("d3", "127.0.0.1:40003"),
+            _engine("d4", "127.0.0.1:40004", "a:1"),
+        ]
     )
 
-    assert [held["device_id"] for held in ops.read_ollama_providers()] == ["d1"]
     CliproxyApiConfigApplier().apply()
+
     entries = _rendered(box)["openai-compatibility"]
     assert entries == [
         {
@@ -348,17 +358,48 @@ def test_every_render_carries_the_stored_ollama_providers(box):
             "base-url": "http://127.0.0.1:40001/v1",
             "models": [{"name": "a:1", "alias": "a:1"}],
             "priority": -1,
-        }
+            "api-key-entries": [{"api-key": key}],
+        },
+        {
+            "name": "ollama-d4",
+            "base-url": "http://127.0.0.1:40004/v1",
+            "models": [{"name": "a:1", "alias": "a:1"}],
+            "priority": -2,
+        },
     ]
     assert "ollama-d1" in CliproxyApiConfigApplier().render_with_stored_key()
 
 
-def test_a_stored_list_written_reads_back(box):
-    providers = [{"device_id": "d1", "address": "127.0.0.1:40001", "models": ["a:1"]}]
-    ops.write_ollama_providers(providers)
-    path = box / "state" / "cliproxyapi" / "ollama_providers.json"
+def test_the_stored_engines_read_back_without_an_entry_of_another_shape(box):
+    engines = [_engine("d1", "127.0.0.1:40001", "a:1"), _engine("d2", "", "b:1")]
+    path = box / "state" / "cliproxyapi" / "engine_providers.json"
+    ops.write_engines(engines)
     assert path.stat().st_mode & 0o777 == 0o600
-    assert ops.read_ollama_providers() == providers
+    assert ops.read_engines() == engines
+
+    broken = [
+        _engine("", "127.0.0.1:40002", "b:1"),
+        _engine("d3", "nowhere", "c:1"),
+        {**_engine("d4", ""), "models": [3]},
+        {**_engine("d5", ""), "module": 1},
+        "d6",
+    ]
+    ops.write_engines([*broken, *engines])
+    assert ops.read_engines() == engines
+    path.write_text("[]", encoding="utf-8")
+    assert ops.read_engines() == []
+
+
+def test_the_two_files_of_an_earlier_version_are_deleted(box):
+    state = box / "state" / "cliproxyapi"
+    state.mkdir(parents=True, exist_ok=True)
+    for name in ("ollama_providers.json", "ollama_lengths.json"):
+        (state / name).write_text("{}", encoding="utf-8")
+
+    ops.remove_retired_engine_files()
+    ops.remove_retired_engine_files()
+
+    assert not list(state.glob("ollama_*"))
 
 
 def test_a_failed_or_empty_probe_leaves_the_last_list_that_held_a_name(

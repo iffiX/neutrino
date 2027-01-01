@@ -75,7 +75,9 @@ def _applier(tmp_path, launchd):
 
 
 def test_the_job_runs_ollama_serve_as_the_account_with_the_environment():
-    job = plistlib.loads(render_plist(program="/s/ollama/ollama/ollama", data_dir="/d"))
+    job = plistlib.loads(
+        render_plist(program="/s/ollama/ollama/ollama", data_dir="/d", port=11434)
+    )
     assert job["Label"] == "com.neutrino.ollama"
     assert job["UserName"] == "neutrino_ollama"
     assert job["ProgramArguments"] == ["/s/ollama/ollama/ollama", "serve"]
@@ -89,20 +91,20 @@ def test_the_job_runs_ollama_serve_as_the_account_with_the_environment():
 def test_an_apply_loads_the_job_and_reloads_it_only_on_a_change(tmp_path):
     launchd = FakeLaunchd()
     applier = _applier(tmp_path, launchd)
-    assert applier.apply(is_started=False) == "written"
+    assert applier.apply(port=11434, is_started=False) == "written"
     assert not launchd.is_loaded
-    assert applier.apply(is_started=True) == "started"
+    assert applier.apply(port=11434, is_started=True) == "started"
     assert ["launchctl", "enable", "system/com.neutrino.ollama"] in launchd.commands
-    assert applier.apply(is_started=True) == "unchanged"
+    assert applier.apply(port=11434, is_started=True) == "unchanged"
     (tmp_path / "LaunchDaemons" / "com.neutrino.ollama.plist").write_text("old")
-    assert applier.apply(is_started=True) == "restarted"
+    assert applier.apply(port=11434, is_started=True) == "restarted"
     assert applier.is_active() is True
 
 
 def test_a_stop_disables_and_an_uninstall_keeps_the_data_and_the_account(tmp_path):
     launchd = FakeLaunchd()
     applier = _applier(tmp_path, launchd)
-    applier.apply(is_started=True)
+    applier.apply(port=11434, is_started=True)
     applier.stop()
     assert ["launchctl", "disable", "system/com.neutrino.ollama"] in launchd.commands
     assert not launchd.is_loaded
@@ -195,6 +197,7 @@ def test_each_report_ends_an_app_opened_by_hand_on_the_mac(tmp_path):
 def test_the_default_context_length_joins_the_job():
     job = plistlib.loads(
         render_plist(
+            port=11434,
             program="/s/ollama",
             data_dir="/d",
             environment=OllamaConfig.from_dict({}).environment("darwin"),
@@ -207,6 +210,7 @@ def test_the_default_context_length_joins_the_job():
 def test_the_settings_variables_join_the_job_and_reload_it(tmp_path):
     job = plistlib.loads(
         render_plist(
+            port=11434,
             program="/s/ollama",
             data_dir="/d",
             environment={"OLLAMA_KEEP_ALIVE": "1h"},
@@ -216,9 +220,15 @@ def test_the_settings_variables_join_the_job_and_reload_it(tmp_path):
     assert job["EnvironmentVariables"]["OLLAMA_HOST"] == "127.0.0.1:11434"
     launchd = FakeLaunchd()
     applier = _applier(tmp_path, launchd)
-    applier.apply(environment={"OLLAMA_KEEP_ALIVE": "30m"}, is_started=True)
-    assert applier.apply(environment={"OLLAMA_KEEP_ALIVE": "30m"}) == "unchanged"
-    assert applier.apply(environment={"OLLAMA_KEEP_ALIVE": "5m"}) == "restarted"
+    applier.apply(port=11434, environment={"OLLAMA_KEEP_ALIVE": "30m"}, is_started=True)
+    assert (
+        applier.apply(port=11434, environment={"OLLAMA_KEEP_ALIVE": "30m"})
+        == "unchanged"
+    )
+    assert (
+        applier.apply(port=11434, environment={"OLLAMA_KEEP_ALIVE": "5m"})
+        == "restarted"
+    )
 
 
 def _app(tmp_path, version="0.6.1"):

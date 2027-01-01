@@ -95,7 +95,9 @@ def _applier(tmp_path, system, monkeypatch, *, packages=None, platform=None):
 
 
 def test_the_unit_runs_ollama_serve_with_the_module_s_environment(tmp_path):
-    text = render_unit("/var/lib/neutrino/agent/ollama/ollama/bin/ollama", "/data")
+    text = render_unit(
+        "/var/lib/neutrino/agent/ollama/ollama/bin/ollama", "/data", 11434
+    )
     assert "User=neutrino_ollama\n" in text
     assert "ExecStart=/var/lib/neutrino/agent/ollama/ollama/bin/ollama serve\n" in text
     assert "Environment=HOME=/data\n" in text
@@ -112,14 +114,14 @@ def test_an_apply_writes_the_unit_starts_it_and_restarts_only_on_a_change(
 ):
     system = FakeSystem()
     applier = _applier(tmp_path, system, monkeypatch)
-    assert applier.apply(is_started=False) == "written"
+    assert applier.apply(port=11434, is_started=False) == "written"
     assert [
         "systemctl",
         "enable",
         "--now",
         "neutrino_ollama.service",
     ] not in system.commands
-    assert applier.apply(is_started=True) == "started"
+    assert applier.apply(port=11434, is_started=True) == "started"
     assert system.commands[-1] == [
         "systemctl",
         "enable",
@@ -128,17 +130,17 @@ def test_an_apply_writes_the_unit_starts_it_and_restarts_only_on_a_change(
     ]
     system.units["neutrino_ollama.service"] = "active"
     system.commands.clear()
-    assert applier.apply(is_started=True) == "unchanged"
+    assert applier.apply(port=11434, is_started=True) == "unchanged"
     assert system.commands == []
     (tmp_path / "systemd" / "neutrino_ollama.service").write_text("old")
-    assert applier.apply(is_started=True) == "restarted"
+    assert applier.apply(port=11434, is_started=True) == "restarted"
     assert system.commands[-1] == ["systemctl", "restart", "neutrino_ollama.service"]
 
 
 def test_a_stop_disables_and_an_uninstall_keeps_the_data(tmp_path, monkeypatch):
     system = FakeSystem()
     applier = _applier(tmp_path, system, monkeypatch)
-    applier.apply(is_started=True)
+    applier.apply(port=11434, is_started=True)
     applier.stop()
     assert system.commands[-1] == [
         "systemctl",
@@ -192,23 +194,31 @@ def test_the_settings_variables_go_into_the_unit_and_restart_it(tmp_path, monkey
     text = render_unit(
         "/p/ollama",
         "/data",
+        11434,
         environment={"OLLAMA_KEEP_ALIVE": "-1", "CUDA_VISIBLE_DEVICES": "0,2"},
     )
     assert "Environment=OLLAMA_KEEP_ALIVE=-1\n" in text
     assert "Environment=CUDA_VISIBLE_DEVICES=0,2\n" in text
     system = FakeSystem()
     applier = _applier(tmp_path, system, monkeypatch)
-    applier.apply(environment={"OLLAMA_KEEP_ALIVE": "30m"}, is_started=True)
+    applier.apply(port=11434, environment={"OLLAMA_KEEP_ALIVE": "30m"}, is_started=True)
     system.units["neutrino_ollama.service"] = "active"
-    assert applier.apply(environment={"OLLAMA_KEEP_ALIVE": "30m"}) == "unchanged"
-    assert applier.apply(environment={"OLLAMA_KEEP_ALIVE": "5m"}) == "restarted"
+    assert (
+        applier.apply(port=11434, environment={"OLLAMA_KEEP_ALIVE": "30m"})
+        == "unchanged"
+    )
+    assert (
+        applier.apply(port=11434, environment={"OLLAMA_KEEP_ALIVE": "5m"})
+        == "restarted"
+    )
     unit = (tmp_path / "systemd" / "neutrino_ollama.service").read_text()
     assert "Environment=OLLAMA_KEEP_ALIVE=5m\n" in unit
 
 
 def test_the_default_context_length_reaches_the_unit():
     environment = OllamaConfig.from_dict({}).environment("linux")
-    text = render_unit("/p/ollama", "/data", environment=environment)
+    text = render_unit("/p/ollama", "/data", 11436, environment=environment)
+    assert "Environment=OLLAMA_HOST=127.0.0.1:11436\n" in text
     assert "Environment=OLLAMA_CONTEXT_LENGTH=65536\n" in text
     assert "Environment=OLLAMA_KEEP_ALIVE=30m\n" in text
 

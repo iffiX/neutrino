@@ -325,6 +325,23 @@ and kept sealed under the vault's data key in
 `config/devices/<id>/<module>.json`, and the state carries them opened. SiYuan's and DeepSeek Harness's gateway key per enabled account is generated while the account's `siyuan` or `dsh` row is on, and voided when the account is disabled or its row turns off ([modules/siyuan.md](modules/siyuan.md), "The gateway", [modules/dsh.md](modules/dsh.md), "The gateway"). A command line program generates no secret. A row that names `has_launcher`, CodeBuddy Code's and Kimi Code's, joins the command line programs in each enabled account's `programs` ([../protocol.md](../protocol.md), "The account layer in the state"). The panel draws all twenty-three with one `instances_panel.tsx`
 ([ui_behavior.md](../ui/ui_behavior.md), "The machine page").
 
+## An engine of the AI gateway
+
+A local engine serves language models on its machine, and the hub makes them
+providers of its AI gateway. This section is the whole contract of one; what
+the hub does with it is in
+[../hub_components/ai.md](../hub_components/ai.md), "Every machine's engines".
+
+| Rule | Reason |
+| --- | --- |
+| The module's row in the hub's table is marked `is_engine` and holds the sealed field `engine_key_sealed`. Nothing else in the hub or in the agent's `connect` stream names the module. | One more engine is one more row, a manifest and a runner. |
+| The module's `details` carry `engine`, `{port, models}`, while its own server answers on loopback, and leave it out otherwise. `models` is every model that answers a chat, `{name, setting_context_length, trained_context_length}` each: the name a request asks for, the length the engine loads the model at, and the length it was trained for, 0 for a number the engine does not name. | The report is the one thing the hub reads. A model that answers no chat, such as an embedding model, fails every request of a tool given its name. |
+| The list in a report is at most one report old after a model is added or removed, and a read of it that fails keeps the last one. Before the first good read the row names no engine. | A person who pulls a model looks for it at once. An engine busy loading a model can miss one answer, and its models do not leave the tools for it. |
+| A person's own copy, reported as a `conflict`, has no engine, and a model of it reaches no one. | The hub serves what the module runs. The person removes the copy to use the module. |
+| The server listens on `127.0.0.1` alone. The agent picks its port at the first `configure`, the first free one from the module's own base port up, and keeps it in the module's record, which root alone reads. It is picked again only when another program holds the kept one while the server is stopped. | Two programs want the same well-known port on one machine, and a port that stays lets a person's own tool keep its address. |
+| The module's configuration carries `engine_key`, the key the hub made for this engine on this machine, empty where the hub has none. An engine that takes a key is started with it, where no command line shows it. An engine that takes none ignores it. | Every account of a machine reaches its loopback. The gateway sends the key in every request, so an engine with a key answers the hub alone. |
+| The agent publishes the engine's port to the hub's transport while the row names it ([../agent.md](../agent.md), "The connect stream"), and the module publishes no entry: it has no app, no local name and no App share, and its card shows no `network_app` chip. | The models reach people through the gateway, where each person has a key, a permission and a meter. An engine's own API has none of the three. |
+
 ## Guest accounts of an App share
 
 A module whose manifest names `web_share: {guest_login: guest_account}`

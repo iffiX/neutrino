@@ -32,9 +32,12 @@ from neutrino_hub.modules.cliproxyapi.management_key import read_management_key
 from neutrino_hub.modules.cliproxyapi.ops import (
     load_config,
     load_module_keys,
-    read_ollama_providers,
+    serving_engines,
 )
-from neutrino_hub.modules.cliproxyapi.renderer import ollama_entry_name
+from neutrino_hub.modules.cliproxyapi.renderer import (
+    engine_entry_name,
+    engine_provider_id,
+)
 from neutrino_hub.modules.cliproxyapi.usage_store import CliproxyApiUsageStore
 from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
@@ -146,7 +149,7 @@ class PanelUsageCollector:
             key_names={key.id: key.name for key in keys},
             provider_ids=self._provider_ids,
             account_ids=self._account_ids,
-            ollama_ids=_ollama_ids(),
+            engine_ids=_engine_ids(),
             pricer=self._pricer(),
         )
 
@@ -158,20 +161,15 @@ class PanelUsageCollector:
             }
         except ValueError:
             providers = {}
-        generated = read_ollama_providers()
         return AiRecordPricer(
             table=AiPriceTable(prices_in_force()["providers"]),
             set_prices=read_set_prices(),
             providers=providers,
             accounts=self._account_logins,
             endpoints=vendor_endpoints(load_vendors()),
-            ollama_providers=[
-                CLIPROXYAPI_COMPATIBLE_PROVIDER_PREFIX
-                + ollama_entry_name(provider["device_id"])
-                for provider in generated
-            ],
-            ollama_names=[
-                name for provider in generated for name in provider["models"]
+            engine_providers=_engine_ids(),
+            engine_names=[
+                name for engine in serving_engines() for name in engine["models"]
             ],
         )
 
@@ -269,12 +267,12 @@ class PanelUsageCollector:
         return is_answered, list(names)
 
 
-def _ollama_ids() -> dict[str, str]:
-    """Each generated Ollama entry's provider name in the usage records, lowercased, to its device id."""
+def _engine_ids() -> dict[str, str]:
+    """Each serving engine's provider name in the usage records, lowercased, to its id in the serving order."""
     return {
         (
             CLIPROXYAPI_COMPATIBLE_PROVIDER_PREFIX
-            + ollama_entry_name(provider["device_id"])
-        ).lower(): provider["device_id"]
-        for provider in read_ollama_providers()
+            + engine_entry_name(engine["module"], engine["device_id"])
+        ).lower(): engine_provider_id(engine["module"], engine["device_id"])
+        for engine in serving_engines()
     }

@@ -574,7 +574,7 @@ final class ScreenshotTests: XCTestCase {
         let apps = [
             ("Gitea", "nmxrel", 820_000_000), ("Hermes WebUI", "nmxwin", 214_000_000),
             ("Postgres", "nmxrel", 96_000_000),
-            ("SiYuan", "nmxrel", 48_000_000), ("ComfyUI", "nmxwin", 31_000_000), ("Ollama", "nmxwin", 18_500_000),
+            ("SiYuan", "nmxrel", 48_000_000), ("ComfyUI", "nmxwin", 31_000_000), ("Gitea", "nmxwin", 18_500_000),
             ("code-server", "nmxrel", 6_400_000), ("CloudCLI", "nmxrel", 2_100_000), ("Codeg", "nmxwin", 840_000),
             ("AstrBot", "nmxrel", 120_000),
         ]

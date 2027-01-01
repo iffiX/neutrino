@@ -336,7 +336,6 @@
   "ui.services.description_declared": "수동으로 선언",
   "ui.services.description_device_share": "{device}에서 공유",
   "ui.services.description_gitea_module": "{host}의 Gitea 모듈에서 게시",
-  "ui.services.description_ollama_module": "{host}의 Ollama 모듈에서 게시",
   "ui.services.description_comfyui_module": "{host}의 ComfyUI 모듈에서 게시",
   "ui.services.description_hermes_webui_module": "{host}의 Hermes WebUI 모듈에서 게시",
   "ui.services.description_astrbot_module": "{host}의 AstrBot 모듈에서 게시",

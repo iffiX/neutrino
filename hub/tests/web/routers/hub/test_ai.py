@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from neutrino_hub.modules.ai.context_lengths import read_set_lengths
 from neutrino_hub.modules.ai.model_prices import read_set_prices
-from neutrino_hub.modules.cliproxyapi.ops import write_ollama_providers
+from neutrino_hub.modules.cliproxyapi.ops import write_engines
 from neutrino_hub.modules.credentials.vault import SecretVault
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub.web.dependencies import get_runtime, require_session
@@ -194,15 +194,24 @@ def test_an_order_that_is_not_a_permutation_is_refused(client):
     assert [p["id"] for p in listed] == [stored["id"]]
 
 
-def test_the_machines_ollama_and_the_providers_are_one_order(client):
+def engine(device_id, address, model, *, module="ollama") -> dict:
+    return {
+        "module": module,
+        "device_id": device_id,
+        "address": address,
+        "models": [
+            {"name": model, "setting_context_length": 0, "trained_context_length": 0}
+        ],
+    }
+
+
+def test_the_machines_engines_and_the_providers_are_one_order(client):
     relay = client.post(
         "/api/hub/ai/provider/add",
         json={"name": "relay", "kind": "custom", "base_url": ""},
     ).json()["id"]
     first, second = (DeviceRegistry().create(name).id for name in ("one", "two"))
-    write_ollama_providers(
-        [{"device_id": first, "address": "127.0.0.1:40001", "models": ["a:1"]}]
-    )
+    write_engines([engine(first, "127.0.0.1:40001", "a:1")])
     # A machine the order lacks comes before the stored providers.
     assert client.get("/api/hub/ai").json()["order"] == [f"ollama:{first}", relay]
 
@@ -211,17 +220,15 @@ def test_the_machines_ollama_and_the_providers_are_one_order(client):
     assert saved.status_code == 200
     assert saved.json()["order"] == wanted
 
-    # A machine with no Ollama now keeps its place; a new one goes to the
+    # A machine with no engine now keeps its place; a new one goes to the
     # top, a new provider to the end.
-    write_ollama_providers([])
+    write_engines([])
     added = client.post(
         "/api/hub/ai/provider/add",
         json={"name": "late", "kind": "custom", "base_url": ""},
     ).json()["id"]
     third = DeviceRegistry().create("three").id
-    write_ollama_providers(
-        [{"device_id": third, "address": "127.0.0.1:40003", "models": ["a:1"]}]
-    )
+    write_engines([engine(third, "127.0.0.1:40003", "a:1")])
     assert client.get("/api/hub/ai").json()["order"] == [
         f"ollama:{third}",
         *wanted,
@@ -258,22 +265,32 @@ def test_provider_refusals(client):
     assert client.post("/api/hub/ai/provider/remove", json=absent).status_code == 404
 
 
-def test_each_machines_ollama_is_listed_by_the_machines_name(client):
-    assert client.get("/api/hub/ai/ollama").json() == {"providers": []}
+def test_each_machines_engine_is_listed_by_the_machines_name(client):
+    assert client.get("/api/hub/ai/engine").json() == {"providers": []}
     named = DeviceRegistry().create("zeta").id
     unnamed = DeviceRegistry().create(None).id
     client.hostnames[unnamed] = "alpha-host"
-    write_ollama_providers(
+    write_engines(
         [
-            {"device_id": named, "address": "127.0.0.1:40001", "models": ["a:1"]},
-            {"device_id": unnamed, "address": "127.0.0.1:40002", "models": ["b:1"]},
+            engine(named, "127.0.0.1:40001", "a:1"),
+            engine(unnamed, "127.0.0.1:40002", "b:1"),
         ]
     )
 
-    assert client.get("/api/hub/ai/ollama").json() == {
+    assert client.get("/api/hub/ai/engine").json() == {
         "providers": [
-            {"device_id": unnamed, "name": "alpha-host", "models": ["b:1"]},
-            {"device_id": named, "name": "zeta", "models": ["a:1"]},
+            {
+                "module": "ollama",
+                "device_id": unnamed,
+                "name": "alpha-host",
+                "models": ["b:1"],
+            },
+            {
+                "module": "ollama",
+                "device_id": named,
+                "name": "zeta",
+                "models": ["a:1"],
+            },
         ]
     }
 
@@ -309,11 +326,12 @@ class ContextRuntime:
                 }
                 for name in ("gpt-x", "lab-mini")
             ],
-            "ollama": [
+            "engine": [
                 {
                     "model": "qwen2.5:0.5b",
                     "machines": [
                         {
+                            "module": "ollama",
                             "device_id": "dev",
                             "name": "argon",
                             "setting_context_length": 65536,
@@ -339,9 +357,7 @@ def context_client(monkeypatch, tmp_path):
 
     monkeypatch.setattr("neutrino_hub.utils.json_file.UTILS_CONFIG_DIR", tmp_path)
     unlock_vault(monkeypatch, tmp_path)
-    write_ollama_providers(
-        [{"device_id": "dev", "address": "127.0.0.1:1", "models": ["qwen2.5:0.5b"]}]
-    )
+    write_engines([engine("dev", "127.0.0.1:1", "qwen2.5:0.5b")])
     monkeypatch.setattr(
         ai_router,
         "gateway_models",
@@ -362,7 +378,7 @@ def stored_lengths(tmp_path) -> dict:
     return json.loads((tmp_path / "ai/context_lengths.json").read_text())["lengths"]
 
 
-def test_the_model_view_names_each_cloud_name_s_sources_and_each_ollama_name_s_machines(
+def test_the_model_view_names_each_cloud_name_s_sources_and_each_engine_name_s_machines(
     context_client,
 ):
     view = context_client.get("/api/hub/ai/model").json()
@@ -371,7 +387,7 @@ def test_the_model_view_names_each_cloud_name_s_sources_and_each_ollama_name_s_m
     assert view["cloud"][0]["sources"] == [
         {"origin": "provider", "id": "p1", "name": "relay", "price": None}
     ]
-    assert view["ollama"][0]["machines"][0]["name"] == "argon"
+    assert view["engine"][0]["machines"][0]["name"] == "argon"
 
 
 def test_a_set_length_is_stored_and_a_null_takes_its_name_back(
@@ -637,8 +653,8 @@ def priced_client(monkeypatch, tmp_path):
         },
         providers=providers,
         set_lengths={},
-        ollama_machines=[],
-        ollama_names=set(),
+        engine_machines=[],
+        engine_names=set(),
     )
     monkeypatch.setattr(
         runtime_module,

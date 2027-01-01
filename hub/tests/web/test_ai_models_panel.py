@@ -9,8 +9,8 @@ dialog holds the length and the prices, and its **Save** writes
 written as null, and is disabled with nothing changed; a length outside the
 hub's least and most set length shows ``code.context_length_invalid``, and
 a price number out of range or a pair half empty shows ``code.price_invalid``;
-an Ollama row has no **Configure**, and its machines link to the machine
-page's Ollama tab with its panels open; every row shows its requests,
+an engine's row has no **Configure**, and its machines link to the machine
+page's tab of that engine with its panels open; every row shows its requests,
 tokens, actual cost and equivalent cost from the page's usage read, which
 **Details** takes too; and the panel stands after Accounts and before
 Access.
@@ -124,7 +124,7 @@ def test_the_panel_reads_the_models_again_at_each_ai_usage_and_config_event():
 
 
 def test_a_cloud_row_holds_the_name_the_sources_the_length_and_configure():
-    row = part("{cloud.map((row) => (", "{ollama.map(")
+    row = part("{cloud.map((row) => (", "{engine.map(")
 
     assert '<span className="ai_models_model mono" title={row.model}>' in row
     assert "<SourceChips sources={row.sources} />" in row
@@ -204,13 +204,13 @@ def test_a_price_out_of_range_or_half_empty_shows_the_refusal():
     assert "if (input === null || output === null) { return undefined; }" in source
 
 
-def test_an_ollama_row_has_details_and_no_configure():
-    ollama_row = part("{ollama.map((row) => (", "{configured !== null")
+def test_an_engine_row_has_details_and_no_configure():
+    engine_row = part("{engine.map((row) => (", "{configured !== null")
 
-    assert "{detailsButton(row.model)}" in ollama_row
-    assert "model_configure" not in ollama_row
-    assert "<input" not in ollama_row
-    assert "price" not in ollama_row
+    assert "{detailsButton(row.model)}" in engine_row
+    assert "model_configure" not in engine_row
+    assert "<input" not in engine_row
+    assert "price" not in engine_row
 
 
 def test_details_stands_in_one_column_on_every_row():
@@ -260,8 +260,8 @@ def test_the_details_dialog_reads_the_activity_range_and_edits_nothing():
     assert "<DialogFrame" in dialog
     assert "hasHeadClose" not in dialog
     assert "apiPost" not in dialog
-    assert 'const OLLAMA_UPSTREAM_PREFIX = "ollama:";' in panel_source()
-    assert "OLLAMA_UPSTREAM_PREFIX + machine.device_id" in dialog
+    assert "return `${machine.module}:${machine.device_id}`;" in panel_source()
+    assert "counters={upstreams.get(engineId(machine))}" in dialog
     assert "counters={upstreams.get(source.id)}" in dialog
 
 
@@ -311,10 +311,10 @@ def test_every_row_shows_its_use_over_the_activity_range():
     assert "actualCostOf(counters)" in box and "equivalentCostOf(counters)" in box
 
 
-def test_an_ollama_machine_links_to_its_ollama_tab_with_its_panels_open():
+def test_an_engine_machine_links_to_its_engine_s_tab_with_its_panels_open():
     assert (
-        "return `/agents/${encodeURIComponent(deviceId)}?module=ollama&configure=1`;"
-        in panel_source()
+        "return `/agents/${encodeURIComponent(machine.device_id)}"
+        "?module=${machine.module}&configure=1`;" in panel_source()
     )
 
 

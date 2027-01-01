@@ -36,7 +36,6 @@ from neutrino_hub.modules.ai.constants import (
 )
 from neutrino_hub.modules.ai.model_prices import AiRecordCharge
 from neutrino_hub.modules.cliproxyapi.constants import (
-    CLIPROXYAPI_OLLAMA_UPSTREAM_PREFIX,
     CLIPROXYAPI_USAGE_HOURS_KEPT,
     CLIPROXYAPI_USAGE_MINUTES_KEPT,
     CLIPROXYAPI_USAGE_RELATIVE,
@@ -93,7 +92,7 @@ class CliproxyApiUsageStore:
         key_names: dict[str, str],
         provider_ids: dict[str, str],
         account_ids: dict[str, str] | None = None,
-        ollama_ids: dict[str, str] | None = None,
+        engine_ids: dict[str, str] | None = None,
         pricer=None,
         now: datetime | None = None,
     ) -> int:
@@ -109,9 +108,9 @@ class CliproxyApiUsageStore:
             account_ids: Credential handle (the record's ``auth_index``) to
                 account id, resolved from the gateway's auth files; None where
                 the gateway could not be asked.
-            ollama_ids: The gateway's provider name of each generated Ollama
-                entry (the record's ``provider``), lowercased, to its
-                machine's device id; None for none.
+            engine_ids: The gateway's provider name of each engine's entry
+                (the record's ``provider``), lowercased, to its id in the
+                serving order; None for none.
             pricer: Prices each record, an
                 :class:`neutrino_hub.modules.ai.model_prices.AiRecordPricer`;
                 None counts every record among the requests with no price.
@@ -130,7 +129,7 @@ class CliproxyApiUsageStore:
                 key_ids=key_ids,
                 provider_ids=provider_ids,
                 account_ids=account_ids or {},
-                ollama_ids=ollama_ids or {},
+                engine_ids=engine_ids or {},
                 pricer=pricer,
             ):
                 folded += 1
@@ -429,7 +428,7 @@ class CliproxyApiUsageStore:
         key_ids: dict[str, str],
         provider_ids: dict[str, str],
         account_ids: dict[str, str],
-        ollama_ids: dict[str, str],
+        engine_ids: dict[str, str],
         pricer,
     ) -> bool:
         if not isinstance(record, dict):
@@ -442,12 +441,12 @@ class CliproxyApiUsageStore:
         # account is named by the credential handle instead: its ``source`` is
         # the account's email, which a login need not carry, and which the
         # gateway then fills with the client's own key.
-        # A generated Ollama entry has no key and no credential. Its provider
-        # name maps to its machine.
+        # A machine's engine is named by its entry: its key is none of the
+        # stored providers', and it has no credential.
         provider_id = (
             provider_ids.get(str(record.get("source", "")), "")
             or account_ids.get(str(record.get("auth_index", "")), "")
-            or _ollama_upstream(record, ollama_ids)
+            or engine_ids.get(str(record.get("provider", "")).lower(), "")
         )
         counters = self._record_counters(record)
         charge = (
@@ -697,12 +696,6 @@ def _cell_parts(cell_key: str) -> tuple:
     while len(parts) < 3:
         parts.append("")
     return tuple(parts)
-
-
-def _ollama_upstream(record: dict, ollama_ids: dict[str, str]) -> str:
-    """The upstream of a machine's Ollama a record names by its provider, empty for none."""
-    device_id = ollama_ids.get(str(record.get("provider", "")).lower(), "")
-    return CLIPROXYAPI_OLLAMA_UPSTREAM_PREFIX + device_id if device_id else ""
 
 
 def _add_charge(counters: dict, charge: AiRecordCharge) -> None:

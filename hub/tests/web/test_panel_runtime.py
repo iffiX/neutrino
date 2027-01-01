@@ -805,7 +805,7 @@ def test_a_write_of_a_file_the_lengths_come_from_computes_them_again(monkeypatch
     panel._publish_config_write("devices/dev-1/siyuan.json")
     assert not noted.wait(0.2)
 
-    panel._publish_config_write("devices/dev-1/ollama.json")
+    panel._publish_config_write("devices/dev-1/modules.json")
     assert noted.wait(5)
 
 
@@ -816,23 +816,32 @@ def test_the_lengths_come_from_the_stored_files_an_offline_machine_among_them(
     a stored provider aliases a table name; the second machine's
     uninstall takes it out of the pool."""
     from neutrino_hub.modules.ai.registry import AiProviderRegistry
-    from neutrino_hub.modules.devices.ollama_lengths import write_ollama_lengths
 
     monkeypatch.setattr("neutrino_hub.utils.json_file.UTILS_CONFIG_DIR", tmp_path)
     monkeypatch.setattr(desired_state_module, "UTILS_CONFIG_DIR", tmp_path)
     unlock_vault(monkeypatch, tmp_path)
     store = DesiredStateStore()
-    for key, setting in (("one", 65536), ("two", 16384)):
+    for key in ("one", "two"):
         store.set_want(key, "ollama", "running")
-        store.write(key, "ollama", {"context_length": setting})
-    shown = {
-        "digest": "d",
-        "trained_context_length": 32768,
-        "modelfile_context_length": 0,
-    }
-    write_ollama_lengths({"one": {"qwen": dict(shown)}, "two": {"qwen": dict(shown)}})
-    cliproxyapi_ops.write_ollama_providers(
-        [{"device_id": "one", "address": "127.0.0.1:1", "models": ["qwen"]}]
+    cliproxyapi_ops.write_engines(
+        [
+            {
+                "module": "ollama",
+                "device_id": key,
+                "address": address,
+                "models": [
+                    {
+                        "name": "qwen",
+                        "setting_context_length": setting,
+                        "trained_context_length": 32768,
+                    }
+                ],
+            }
+            for key, address, setting in (
+                ("one", "127.0.0.1:1", 65536),
+                ("two", "", 16384),
+            )
+        ]
     )
     AiProviderRegistry().add(
         name="lab",

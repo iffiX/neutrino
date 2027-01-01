@@ -42,7 +42,7 @@ from neutrino_hub.modules.channel.port_guard import ChannelPortGuard
 from neutrino_hub.modules.channel.tickets import ChannelTicketRegistry
 from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiServedModelCache
 from neutrino_hub.modules.cliproxyapi.model_catalog import read_model_catalog
-from neutrino_hub.modules.cliproxyapi.ops import read_ollama_providers
+from neutrino_hub.modules.cliproxyapi.ops import read_engines, serving_engines
 from neutrino_hub.modules.ai.constants import AI_CONTEXT_ORIGIN_ACCOUNT
 from neutrino_hub.modules.ai.context_lengths import (
     AiContextLengthResolver,
@@ -66,19 +66,16 @@ from neutrino_hub.modules.clients.ai_keys import apply_keys, gateway_models
 from neutrino_hub.modules.devices.desired_state import (
     DesiredStateStore,
     machine_apps,
-    ollama_settings,
 )
-from neutrino_hub.modules.devices.ollama_lengths import (
-    ollama_wants,
+from neutrino_hub.modules.devices.engine_providers import (
+    EngineProviderTable,
     pool_machines,
-    read_ollama_lengths,
 )
 from neutrino_hub.modules.devices.constants import (
-    DEVICE_OLLAMA_CONTEXT_LENGTH_KEY,
     DEVICE_OLLAMA_KEPT_MODELS_KEY,
     DEVICE_OLLAMA_MODULE,
-    DEVICE_OLLAMA_PORT,
 )
+from neutrino_hub.modules.devices.module_table import engine_module_names
 from neutrino_hub.modules.devices.module_releases import (
     ModuleReleaseStore,
     reported_newest_run,
@@ -86,7 +83,6 @@ from neutrino_hub.modules.devices.module_releases import (
 from neutrino_hub.modules.devices.retry_marks import DeviceRetryMarks
 from neutrino_hub.modules.services.apps import app_slugs, machine_slugs
 from neutrino_hub.modules.services.constants import SERVICES_MACHINE_SLUG_FALLBACK
-from neutrino_hub.modules.devices.ollama_gateway import OllamaGatewayProviderTable
 from neutrino_hub.modules.devices.ollama_kept_models import OllamaKeptModelController
 from neutrino_hub.modules.devices.ollama_models import OllamaPullQueue
 from neutrino_hub.modules.devices.registry import DeviceRegistry
@@ -286,10 +282,10 @@ class PanelRuntime:
             handler=ChannelControlHandler(self),
         )
         # The forwards of the hub's transport on its loopback, each to a
-        # port a machine publishes, and every machine's Ollama pulls, which
-        # reach Ollama's API through them. The gateway's providers generated
-        # from each machine's Ollama follow both, and the models a person
-        # loaded are loaded again through them.
+        # port a machine publishes. The gateway's providers generated from the
+        # machines' engines reach each engine through one, every machine's
+        # Ollama pulls reach Ollama's API, and the models a person loaded are
+        # loaded again through it.
         self.hub_forwards = HubForwardTable(channel=self.channel)
         # The listeners the Services page's Open starts, each in front of
         # one web entry, on the loopback.
@@ -297,10 +293,7 @@ class PanelRuntime:
             hub_forwards=self.hub_forwards,
             tls_context_of=served_context,
         )
-        self.ollama_gateway = OllamaGatewayProviderTable(
-            on_change=self._ollama_providers_changed,
-            on_lengths_change=self.note_context_lengths,
-        )
+        self.engine_providers = EngineProviderTable(on_change=self._engines_changed)
         # The context lengths last handed on, None until the first
         # computation; and the reads of the gateway's catalog they come from.
         self._context_lengths: "tuple | None" = None
@@ -310,9 +303,7 @@ class PanelRuntime:
         )
         # The daily read of the models.dev price list.
         self.model_prices = PanelModelPriceSampler()
-        self.ollama_pulls = OllamaPullQueue(
-            address_of=self.ollama_address, on_pulled=self.ollama_gateway.refresh
-        )
+        self.ollama_pulls = OllamaPullQueue(address_of=self.ollama_address)
         self.ollama_kept = OllamaKeptModelController(kept_of=self._ollama_kept_models)
         # The scope each client's socket arrived from, settled at its hello;
         # its list and its gateway URL are resolved for it.
@@ -1272,8 +1263,12 @@ class PanelRuntime:
         Raises:
             AgentOfflineError: When the transport is not reached.
             StreamRefusedError: With the transport's code.
+            ConnectionError: When the machine's Ollama does not serve.
         """
-        return self.hub_forwards.address(device_id, DEVICE_OLLAMA_PORT)
+        port = self.engine_providers.port(DEVICE_OLLAMA_MODULE, device_id)
+        if not port:
+            raise ConnectionError("Ollama does not serve")
+        return self.hub_forwards.address(device_id, port)
 
     def _ollama_kept_models(self, device_id: str) -> list:
         """The models one machine keeps in memory, as its ``ollama.json`` names them.
@@ -1289,8 +1284,8 @@ class PanelRuntime:
         )
         return list(held) if isinstance(held, list) else []
 
-    def _ollama_providers_changed(self) -> None:
-        """Hand the gateway the changed Ollama providers in place, tell the AI page, and compute the context lengths again."""
+    def _engines_changed(self) -> None:
+        """Hand the gateway the machines' changed engines in place, tell the AI page, and compute the context lengths again."""
         apply_keys()
         self.publish_ai_usage()
         self.note_context_lengths()
@@ -1327,7 +1322,7 @@ class PanelRuntime:
         """Every served name's context length with where it comes from, and each cloud name's price.
 
         Returns:
-            ``{cloud, ollama}``, as ``GET /api/hub/ai/model`` answers: each
+            ``{cloud, engine}``, as ``GET /api/hub/ai/model`` answers: each
             cloud name with ``price``, the one a person set, and
             ``default_price``, the models.dev price of its first source in
             serving order that has one; each source of a name with
@@ -1339,8 +1334,8 @@ class PanelRuntime:
         table = AiPriceTable(prices_in_force()["providers"])
         endpoints = vendor_endpoints(load_vendors())
         records = {record.id: record for record in resolver.providers()}
-        for entry in view["cloud"] + view["ollama"]:
-            # An Ollama name's records take no price a person set.
+        for entry in view["cloud"] + view["engine"]:
+            # An engine name's records take no price a person set.
             is_cloud = entry in view["cloud"]
             held = set_prices.get(entry["model"]) if is_cloud else None
             priced = [
@@ -1409,29 +1404,18 @@ class PanelRuntime:
             ]
         except ValueError:
             providers = []
-        generated = read_ollama_providers()
-        stored = read_ollama_lengths()
-        names = self.device_names()
-        machines = pool_machines(
-            stored,
-            generated,
-            names=names,
-            settings={
-                key: ollama_settings(
-                    self.desired_states.read(key, DEVICE_OLLAMA_MODULE)
-                )[DEVICE_OLLAMA_CONTEXT_LENGTH_KEY]
-                for key in names
-            },
-            wants=ollama_wants(self.desired_states, names),
-        )
         return AiContextLengthResolver(
             known_models=load_known_models(),
             catalog=read_model_catalog(),
             providers=providers,
             set_lengths=read_set_lengths(),
-            ollama_machines=machines,
-            ollama_names={
-                name for provider in generated for name in provider["models"]
+            engine_machines=pool_machines(
+                read_engines(),
+                names=self.device_names(),
+                want_of=self.desired_states.want_of,
+            ),
+            engine_names={
+                name for engine in serving_engines() for name in engine["models"]
             },
         )
 
@@ -1458,9 +1442,9 @@ class PanelRuntime:
         self.device_scope.pop(key, None)
         self.device_last_error.pop(key, None)
         self.device_shares.withdraw(key)
-        self.hub_forwards.stop(key, DEVICE_OLLAMA_PORT)
-        self.ollama_gateway.drop(key)
-        self.ollama_gateway.forget_lengths(key)
+        for module in engine_module_names():
+            self.hub_forwards.stop(key, self.engine_providers.port(module, key))
+        self.engine_providers.forget(key)
         self.ollama_kept.drop(key)
         self.agent_sessions.refuse_from_thread(key, CHANNEL_CODE_BINDING_UNKNOWN)
         self.published_services.schedule_refresh()

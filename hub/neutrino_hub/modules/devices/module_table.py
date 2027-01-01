@@ -64,6 +64,9 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_DSH_SECRET_AAD,
     DEVICE_DSH_SECRET_BYTES,
     DEVICE_DSH_SECRET_KEY,
+    DEVICE_ENGINE_KEY_AAD,
+    DEVICE_ENGINE_KEY_BYTES,
+    DEVICE_ENGINE_KEY_KEY,
     DEVICE_GEMINI_CLI_MODULE,
     DEVICE_GITEA_MODULE,
     DEVICE_GROK_BUILD_DESKTOP_MODULE,
@@ -140,14 +143,12 @@ from neutrino_hub.modules.services.constants import (
     SERVICES_DESCRIPTION_GITEA_MODULE,
     SERVICES_DESCRIPTION_HERMES_WEBUI_MODULE,
     SERVICES_DESCRIPTION_KIMI_CODE_MODULE,
-    SERVICES_DESCRIPTION_OLLAMA_MODULE,
     SERVICES_DESCRIPTION_SAMBA_MODULE,
     SERVICES_DESCRIPTION_SIYUAN_MODULE,
     SERVICES_DESCRIPTION_SSH_SERVER_MODULE,
     SERVICES_DESCRIPTION_VSCODE_MODULE,
     SERVICES_GITEA_TITLE,
     SERVICES_HERMES_WEBUI_TITLE,
-    SERVICES_OLLAMA_TITLE,
     SERVICES_SSH_SERVER_TITLE,
     SERVICES_TYPE_FILE,
     SERVICES_TYPE_PORT,
@@ -227,6 +228,9 @@ class DeviceModuleRow:
         has_launcher: Whether a program run as an account also puts its
             command first on each enabled account's ``PATH``, as every
             command line program does.
+        is_engine: Whether the module is a local engine of the AI gateway:
+            the models its machine reports are a provider of the gateway,
+            reached with the key the row seals, and it publishes no entry.
         entry_types: The types of the entries the module publishes, empty
             for a module that publishes none of its own.
     """
@@ -248,6 +252,7 @@ class DeviceModuleRow:
     config_head: tuple = ()
     is_gateway_used: bool = False
     has_launcher: bool = False
+    is_engine: bool = False
     entry_types: tuple = ()
 
     @property
@@ -349,9 +354,15 @@ DEVICE_MODULE_ROWS = (
         DEVICE_OLLAMA_MODULE,
         DEVICE_MODULE_KIND_SERVICE_ACCOUNT,
         kind_chip=DEVICE_KIND_SYSTEM_SERVICE,
-        description_code=SERVICES_DESCRIPTION_OLLAMA_MODULE,
-        entry_title=SERVICES_OLLAMA_TITLE,
-        entry_types=(SERVICES_TYPE_PORT,),
+        sealed_fields=(
+            SealedField(
+                key=DEVICE_ENGINE_KEY_KEY,
+                opened_key="engine_key",
+                aad=DEVICE_ENGINE_KEY_AAD,
+                secret_bytes=DEVICE_ENGINE_KEY_BYTES,
+            ),
+        ),
+        is_engine=True,
     ),
     _row(
         DEVICE_COMFYUI_MODULE,
@@ -854,6 +865,15 @@ def account_program_rows() -> tuple:
         The rows.
     """
     return rows_of_kind(DEVICE_MODULE_KIND_ACCOUNT_PROGRAM)
+
+
+def engine_module_names() -> tuple:
+    """The names of the local engines of the AI gateway, in the table's order.
+
+    Returns:
+        The names.
+    """
+    return tuple(row.name for row in DEVICE_MODULE_ROWS if row.is_engine)
 
 
 def gateway_module_names() -> tuple:

@@ -886,7 +886,7 @@ protocol:
 | the file share reports a share | 445, the SMB port |
 | the desktop is shared | the RustDesk direct port the `desktop` section reports |
 | the Gitea module reports its URL | that URL's port, and `ssh_listen_port`, its own SSH server's |
-| the Ollama module reads `installed`, `stopped` or `running` and its details name its port, the module's own server or a person's ([modules/ollama.md](agent/modules/ollama.md)) | 11434 |
+| a module's details name an `engine` ([agent/module_template.md](agent/module_template.md), "An engine of the AI gateway") | the engine's port |
 | a VS Code, VSCodium, code-server, CloudCLI, Codeg, DeepSeek Harness, CodeBuddy Code, Kimi Code, OpenIDEA or SiYuan instance is configured | the instance's port |
 | the ComfyUI module is configured ([modules/comfyui.md](agent/modules/comfyui.md)) | its forwarder's port |
 | an instance of the SSH server runs | the instance's port |
@@ -929,7 +929,7 @@ connection"), and each also answers the agent's dial on loopback:
 | Samba on Linux | every address; `hosts allow` names the networks the hub composed and `127.0.0.1` |
 | the file share on Windows and macOS | the system's SMB server on every address; the fence blocks every network outside the composed ones and leaves `127.0.0.0/8` and `::1` out of what it blocks |
 | Gitea | `127.0.0.1` alone (`HTTP_ADDR = 127.0.0.1`, `SSH_LISTEN_HOST = 127.0.0.1`) on every system, and the module opens no port in any firewall ([modules/gitea.md](agent/modules/gitea.md)) |
-| Ollama | `127.0.0.1:11434` alone (`OLLAMA_HOST`), and the module opens no port in any firewall ([modules/ollama.md](agent/modules/ollama.md)) |
+| Ollama | `127.0.0.1` alone (`OLLAMA_HOST`), at the port the agent takes for it, and the module opens no port in any firewall ([modules/ollama.md](agent/modules/ollama.md)) |
 | ComfyUI and its forwarder | `127.0.0.1` alone, ComfyUI at the port the agent takes for it and the forwarder in front of it, and the module opens no port in any firewall ([modules/comfyui.md](agent/modules/comfyui.md)) |
 | the SSH server's instances | `127.0.0.1` alone ([modules/ssh_server.md](agent/modules/ssh_server.md)) |
 | RustDesk's direct port | every address, as RustDesk opens it; the share is declared once the port answers on `127.0.0.1` |

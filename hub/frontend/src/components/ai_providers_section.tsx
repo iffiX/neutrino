@@ -10,6 +10,7 @@ import { Picker } from "./picker";
 import { VaultPicker } from "./vault_picker";
 import { apiPost, describeApplied, describeError } from "../api_client";
 import { hasWord, t, useLanguage } from "../i18n";
+import { moduleTitle } from "../module_title";
 import { useApiResource } from "../use_api_resource";
 import { useConfirm } from "../use_confirm";
 import { useDraft } from "../use_draft";
@@ -17,8 +18,8 @@ import { HUB_EVENT_AI_USAGE } from "../use_hub_events";
 import { movedRow, useRowDrag } from "../use_row_drag";
 import type { RowGripHandlers } from "../use_row_drag";
 import type {
-  AiOllamaProviderView,
-  AiOllamaProvidersResponse,
+  AiEngineProviderView,
+  AiEngineProvidersResponse,
   AiProviderKind,
   AiProviderModel,
   AiProviderView,
@@ -39,15 +40,15 @@ import "./ai_providers_section.css";
  * committing each step of it would restart the gateway. The records
  * themselves — adding, editing and deleting a provider — write where they are
  * entered, the way every other record list in the panel does. The providers
- * the hub generates from each machine's Ollama are rows of the same order,
+ * the hub generates from the machines' engines are rows of the same order,
  * with nothing to edit.
  */
 
 const AI_PATH = "/hub/ai";
-const AI_OLLAMA_PATH = "/hub/ai/ollama";
-// What moves the Ollama rows: the hub saying the gateway's providers or its
+const AI_ENGINE_PATH = "/hub/ai/engine";
+// What moves the engine rows: the hub saying the gateway's providers or its
 // served list changed.
-const OLLAMA_INVALIDATE_ON = [{ type: HUB_EVENT_AI_USAGE }];
+const ENGINE_INVALIDATE_ON = [{ type: HUB_EVENT_AI_USAGE }];
 const AI_GATEWAY_APPLY_PATH = "/hub/ai/gateway/apply";
 
 const PROVIDER_KINDS: AiProviderKind[] = [
@@ -107,24 +108,22 @@ function orderOf(response: AiProvidersResponse): string[] {
   return response.order;
 }
 
-/** The id of a machine's Ollama provider in the order. */
-const OLLAMA_ID_PREFIX = "ollama:";
-
-function ollamaId(provider: AiOllamaProviderView): string {
-  return OLLAMA_ID_PREFIX + provider.device_id;
+/** The id of a machine's engine in the order. */
+function engineId(provider: AiEngineProviderView): string {
+  return `${provider.module}:${provider.device_id}`;
 }
 
 /**
- * The rows' ids in the order they are drawn: an Ollama provider the order
+ * The rows' ids in the order they are drawn: an engine the order
  * lacks at the top, and a stored one it lacks at the end.
  */
 function rowIds(
   order: string[],
   providers: AiProviderView[],
-  ollamaProviders: AiOllamaProviderView[],
+  engineProviders: AiEngineProviderView[],
 ): string[] {
   const stored = providers.map((provider) => provider.id);
-  const generated = ollamaProviders.map(ollamaId);
+  const generated = engineProviders.map(engineId);
   return [
     ...generated.filter((id) => !order.includes(id)),
     ...order.filter((id) => stored.includes(id) || generated.includes(id)),
@@ -154,10 +153,10 @@ export function AiProvidersSection({
   // Redrawn when the panel's language changes.
   useLanguage();
   const resource = useApiResource<AiProvidersResponse>(AI_PATH);
-  const ollama = useApiResource<AiOllamaProvidersResponse>(AI_OLLAMA_PATH, {
-    invalidateOn: OLLAMA_INVALIDATE_ON,
+  const engines = useApiResource<AiEngineProvidersResponse>(AI_ENGINE_PATH, {
+    invalidateOn: ENGINE_INVALIDATE_ON,
   });
-  const ollamaProviders = ollama.data?.providers ?? [];
+  const engineProviders = engines.data?.providers ?? [];
   const vendors = resource.data?.vendors ?? [];
   const providersDraft = useDraft(resource.data, providersOf);
   const saved = resource.data?.providers ?? [];
@@ -165,7 +164,7 @@ export function AiProvidersSection({
   const setDraft = providersDraft.setDraft;
   const orderDraft = useDraft(resource.data, orderOf);
   const order = orderDraft.draft ?? [];
-  const rows = rowIds(order, draft, ollamaProviders);
+  const rows = rowIds(order, draft, engineProviders);
   const [isAdding, setIsAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
@@ -182,7 +181,7 @@ export function AiProvidersSection({
   );
   const isOrderDirty =
     rows.join("\n") !==
-    rowIds(resource.data?.order ?? [], draft, ollamaProviders).join("\n");
+    rowIds(resource.data?.order ?? [], draft, engineProviders).join("\n");
   const hasDrafts = isOrderDirty || changedProviders.length > 0;
 
   // A row under the edit form is not a row to drag, and one provider has
@@ -299,7 +298,7 @@ export function AiProvidersSection({
         />
       )}
 
-      {draft.length === 0 && ollamaProviders.length === 0 && !isAdding ? (
+      {draft.length === 0 && engineProviders.length === 0 && !isAdding ? (
         <div className="keys_empty">
           <Icon name="nodes" size={22} />
           <span className="keys_empty_title">{t("ui.ai.providers_empty")}</span>
@@ -319,12 +318,12 @@ export function AiProvidersSection({
               shiftY: drag.shiftOf(index),
               grip: drag.gripOf(rowId),
             };
-            const generated = ollamaProviders.find(
-              (item) => ollamaId(item) === rowId,
+            const generated = engineProviders.find(
+              (item) => engineId(item) === rowId,
             );
             if (generated !== undefined) {
               return (
-                <OllamaProviderRow key={rowId} value={generated} {...dragged} />
+                <EngineProviderRow key={rowId} value={generated} {...dragged} />
               );
             }
             const provider = draft.find((item) => item.id === rowId);
@@ -719,25 +718,25 @@ function ProviderRow({
   );
 }
 
-/** The machine page on its Ollama tab, with its Models panel open. */
-function ollamaModelsPath(deviceId: string): string {
-  return `/agents/${encodeURIComponent(deviceId)}?module=ollama&configure=1`;
+/** The machine page on the engine's tab, with its Models panel open. */
+function engineModelsPath(provider: AiEngineProviderView): string {
+  return `/agents/${encodeURIComponent(provider.device_id)}?module=${provider.module}&configure=1`;
 }
 
-interface OllamaProviderRowProps extends DraggedRowProps {
-  value: AiOllamaProviderView;
+interface EngineProviderRowProps extends DraggedRowProps {
+  value: AiEngineProviderView;
 }
 
-/** A provider the hub generates from one machine's Ollama: its machine, its
+/** A provider the hub generates from one machine's engine: its machine, its
  * models, and a link to the machine's Models panel. */
-function OllamaProviderRow({
+function EngineProviderRow({
   value,
   rowRef,
   isReorderable,
   isDragging,
   shiftY,
   grip,
-}: OllamaProviderRowProps) {
+}: EngineProviderRowProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const models = value.models.join(", ");
@@ -752,17 +751,20 @@ function OllamaProviderRow({
       <div className="ai_provider_line">
         <RowGrip isReorderable={isReorderable} handlers={grip} />
         <span className="ai_provider_name">
-          {t("ui.ai.ollama_provider", { machine: value.name })}
+          {t("ui.ai.engine_provider", {
+            machine: value.name,
+            engine: moduleTitle(value.module, value.module),
+          })}
         </span>
         <span className="ai_provider_models mono" title={models}>
           {models}
         </span>
         <div className="ai_provider_actions">
           <Link
-            to={ollamaModelsPath(value.device_id)}
+            to={engineModelsPath(value)}
             className="button button--ghost button--small"
           >
-            {t("ui.ai.ollama_models")}
+            {t("ui.ai.engine_models")}
           </Link>
         </div>
       </div>

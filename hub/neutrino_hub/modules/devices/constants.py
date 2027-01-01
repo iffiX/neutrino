@@ -366,14 +366,20 @@ DEVICE_DIR_FILES = (
 DEVICE_ENABLED_ACCOUNTS_KEY = "accounts"
 DEVICE_DISABLED_ACCOUNTS_KEY = "disabled"
 
+# A local engine's key, sealed in its module's file, which the gateway sends
+# it; and how long after a new control connection to the transport a machine
+# that has not reported has its engines taken out of the gateway.
+DEVICE_ENGINE_KEY_KEY = "engine_key_sealed"  # scan: allow
+DEVICE_ENGINE_KEY_AAD = b"device_engine:key"
+DEVICE_ENGINE_KEY_BYTES = 32
+DEVICE_ENGINE_OFFLINE_AFTER_S = 30.0
 # The module whose configuration is the hub's own secrets and nothing the
 # machine can be read for.
 DEVICE_GITEA_MODULE = "gitea"
 # Ollama: its configuration is its settings, and the hub reads and changes
-# its models through Ollama's own API at its port on the machine, reached by
-# a forward of the hub's transport on the hub's loopback.
+# its models through Ollama's own API at the port its machine reports, reached
+# by a forward of the hub's transport on the hub's loopback.
 DEVICE_OLLAMA_MODULE = "ollama"
-DEVICE_OLLAMA_PORT = 11434
 # The settings: how long a model a request loaded stays in memory, as
 # ``OLLAMA_KEEP_ALIVE`` spells it with ``-1`` for never, and its default;
 # the most tokens a loaded model holds, its least and most value and its
@@ -403,9 +409,6 @@ DEVICE_OLLAMA_CALL_TIMEOUT_S = 10.0
 DEVICE_OLLAMA_PULL_READ_TIMEOUT_S = 300.0
 # The seconds a pull's speed is measured over.
 DEVICE_OLLAMA_SPEED_WINDOW_S = 5.0
-# How often the gateway's Ollama providers read every followed machine's
-# ``/api/tags`` again.
-DEVICE_OLLAMA_GATEWAY_READ_INTERVAL_S = 30.0
 # The states of a pull in the queue.
 DEVICE_OLLAMA_PULL_QUEUED = "queued"
 DEVICE_OLLAMA_PULL_RUNNING = "running"

@@ -105,7 +105,7 @@ class AiProviderRegistry:
     """Reads and edits the stored AI providers."""
 
     def __init__(self):
-        # The stored order: ids of stored providers and of machines' Ollama.
+        # The stored order: ids of stored providers and of machines' engines.
         self._order: list = []
         self._records = self._read()
         self._vault = SecretVault()
@@ -122,21 +122,20 @@ class AiProviderRegistry:
         """
         return list(self._records)
 
-    def serving_order(self, ollama_ids) -> list[str]:
+    def serving_order(self, engine_ids) -> list[str]:
         """Every provider's id in the order the gateway serves them.
 
         Args:
-            ollama_ids: The ids of the providers generated from the machines'
-                Ollama now.
+            engine_ids: The ids of the machines' engines that serve now.
 
         Returns:
-            The Ollama ids the stored order lacks, then the stored order, a
+            The engines the stored order lacks, then the stored order, a
             machine with no provider now among it, then the stored providers
             it lacks.
         """
         stored = [record.id for record in self._records]
         return [
-            *(entry for entry in ollama_ids if entry not in self._order),
+            *(entry for entry in engine_ids if entry not in self._order),
             *self._order,
             *(entry for entry in stored if entry not in self._order),
         ]
@@ -253,7 +252,7 @@ class AiProviderRegistry:
 
         Args:
             provider_ids: Every stored id exactly once, in the new order, with
-                the ids of machines' Ollama among them.
+                the ids of machines' engines among them.
 
         Returns:
             The records, reordered.

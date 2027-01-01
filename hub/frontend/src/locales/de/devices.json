@@ -336,7 +336,6 @@
   "ui.services.description_declared": "von Hand deklariert",
   "ui.services.description_device_share": "freigegeben von {device}",
   "ui.services.description_gitea_module": "veröffentlicht vom Modul Gitea auf {host}",
-  "ui.services.description_ollama_module": "veröffentlicht vom Modul Ollama auf {host}",
   "ui.services.description_comfyui_module": "veröffentlicht vom Modul ComfyUI auf {host}",
   "ui.services.description_hermes_webui_module": "veröffentlicht vom Modul Hermes WebUI auf {host}",
   "ui.services.description_astrbot_module": "veröffentlicht vom Modul AstrBot auf {host}",

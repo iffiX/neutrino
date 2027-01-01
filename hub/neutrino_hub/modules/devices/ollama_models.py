@@ -345,7 +345,6 @@ class OllamaPullQueue:
         address_of,
         client_class=OllamaApiClient,
         clock=time.monotonic,
-        on_pulled=None,
     ):
         """
         Args:
@@ -354,10 +353,8 @@ class OllamaPullQueue:
                 it cannot be reached.
             client_class: Makes the client for an address.
             clock: The monotonic clock a pull's speed is measured on.
-            on_pulled: Called with the device id after a pull succeeds.
         """
         self._address_of = address_of
-        self._on_pulled = on_pulled
         self._client_class = client_class
         self._clock = clock
         self._lock = threading.Lock()
@@ -510,8 +507,6 @@ class OllamaPullQueue:
             queue = self._queues.get(device_id, [])
             if pull in queue:
                 queue.remove(pull)
-        if self._on_pulled is not None:
-            self._on_pulled(device_id)
 
     def _fail(self, device_id: str, pull: OllamaPull, error: Exception) -> None:
         """Drop the machine's connection, and mark the pull failed while the queue holds it."""

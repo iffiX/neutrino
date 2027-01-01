@@ -336,7 +336,6 @@
   "ui.services.description_declared": "объявлено вручную",
   "ui.services.description_device_share": "общий доступ с машины {device}",
   "ui.services.description_gitea_module": "опубликовано модулем Gitea на {host}",
-  "ui.services.description_ollama_module": "опубликовано модулем Ollama на {host}",
   "ui.services.description_comfyui_module": "опубликовано модулем ComfyUI на {host}",
   "ui.services.description_hermes_webui_module": "опубликовано модулем Hermes WebUI на {host}",
   "ui.services.description_astrbot_module": "опубликовано модулем AstrBot на {host}",

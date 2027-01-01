@@ -776,7 +776,7 @@ class AiProviderListView(BaseModel):
     """The AI page's provider section, and the vendor presets of its form.
 
     ``order`` is the order the gateway tries the providers in: the ids of the
-    stored ones and, as ``ollama:<device id>``, of the machines' Ollama.
+    stored ones and, as ``<module>:<device id>``, of the machines' engines.
     """
 
     providers: list[AiProviderView]
@@ -784,18 +784,19 @@ class AiProviderListView(BaseModel):
     vendors: list[AiVendorView] = Field(default_factory=list)
 
 
-class AiOllamaProviderView(BaseModel):
-    """A provider the hub generates from one machine's Ollama, read-only."""
+class AiEngineProviderView(BaseModel):
+    """A provider the hub generates from one machine's engine, read-only."""
 
+    module: str
     device_id: str
     name: str
     models: list[str]
 
 
-class AiOllamaProviderListView(BaseModel):
-    """The providers generated from each machine's Ollama, by the machine's name."""
+class AiEngineProviderListView(BaseModel):
+    """The providers generated from the machines' engines, by the machine's name."""
 
-    providers: list[AiOllamaProviderView]
+    providers: list[AiEngineProviderView]
 
 
 class AiModelPriceView(BaseModel):
@@ -844,20 +845,21 @@ class AiCloudModelView(BaseModel):
     default_price: AiModelDefaultPriceView | None = None
 
 
-class AiOllamaModelMachineView(BaseModel):
-    """One machine of an Ollama name's pool."""
+class AiEngineModelMachineView(BaseModel):
+    """One machine's engine of an engine name's pool."""
 
+    module: str
     device_id: str
     name: str
     setting_context_length: int
     trained_context_length: int
 
 
-class AiOllamaModelView(BaseModel):
-    """An Ollama name's context length, computed from its pool and its cloud sources."""
+class AiEngineModelView(BaseModel):
+    """An engine name's context length, computed from its pool and its cloud sources."""
 
     model: str
-    machines: list[AiOllamaModelMachineView]
+    machines: list[AiEngineModelMachineView]
     sources: list[AiModelSourceView]
     cloud_context_length: int
     context_length: int
@@ -867,7 +869,7 @@ class AiModelView(BaseModel):
     """The context length of every name the gateway serves, and each cloud name's price."""
 
     cloud: list[AiCloudModelView]
-    ollama: list[AiOllamaModelView]
+    engine: list[AiEngineModelView]
 
 
 class AiModelPriceSet(BaseModel):
@@ -896,7 +898,7 @@ class AiProviderCreate(BaseModel):
 
 
 class AiProviderOrderUpdate(BaseModel):
-    """The serving order being saved, the machines' Ollama among the providers."""
+    """The serving order being saved, the machines' engines among the providers."""
 
     provider_ids: list[str]
 
@@ -1033,7 +1035,7 @@ class CliproxyApiUsageModelUpstream(CliproxyApiUsageTotals):
     """One upstream's usage of a served name over the range.
 
     ``upstream`` is a stored provider's id, an account's token file,
-    ``ollama:<device id>`` for a machine's Ollama, or ``""`` for records of
+    ``<module>:<device id>`` for a machine's engine, or ``""`` for records of
     no known upstream.
     """
 

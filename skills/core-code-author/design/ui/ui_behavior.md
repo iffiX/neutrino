@@ -1082,8 +1082,8 @@ machine with no default").
 
 An address with `?module=<name>&configure=1` opens the page on that tab with
 its panel open, as **Configure** opens it; picking another tab takes
-`configure` out of the address. The Ollama rows of the AI page link there
-("The Ollama rows of the Providers panel").
+`configure` out of the address. The engine rows of the AI page link there
+("The engine rows of the Providers panel").
 
 The chips are `badge`s between the title and the state, in the table's
 order, each plain but the obsolete chip, which wears the warn tone
@@ -1572,8 +1572,8 @@ bar, each press acting at once, as the Containers tab's rows do:
 | A pull is the hub's task: leaving the page leaves it running, and the page draws the queue the view carries when it comes back. A further **Pull** waits behind the running one. | A model is gigabytes, and a page is closed long before. |
 | Nothing for models is on a client. | The panel is where a machine's software is managed. |
 
-The tab holds no link to Ollama: a client forwards its `api` entry, and a
-tool there reaches the API at the forward's address.
+The tab holds no link to Ollama: its models reach a person through the AI
+gateway.
 
 The ComfyUI tab ([agent/modules/comfyui.md](../agent/modules/comfyui.md))
 draws its state, its log and its buttons, and the version line shows the
@@ -1725,28 +1725,28 @@ provider form in place ("Inline forms"). Its fields, in order:
 | The **Vendor** and **Plan and region** pickers show the endpoint whose base URL equals the field's, and **Custom** while none does: a base URL edited to another address turns the picker to **Custom**. | The record stores no vendor, and the price lookup reads the vendor from the base URL the same way, so what the form shows is what the prices follow. |
 | An **Edit** opens on the vendor and endpoint its base URL names. | The same rule as above, on the stored record. |
 
-## The Ollama rows of the Providers panel
+## The engine rows of the Providers panel
 
 The **Providers** panel of the AI page lists, among the stored providers,
-one row for each provider the hub generates from a machine's
-Ollama ([hub_components/ai.md](../hub_components/ai.md), "Every machine's
-Ollama"). The rows stand in the order the gateway tries them in, the view's
-`order`. The Ollama rows come from `GET /api/hub/ai/ollama`,
+one row for each provider the hub generates from a machine's local
+engine ([hub_components/ai.md](../hub_components/ai.md), "Every machine's
+engines"). The rows stand in the order the gateway tries them in, the view's
+`order`. The engine rows come from `GET /api/hub/ai/engine`,
 read again at each `ai_usage` event.
 
 | Part | Idiom |
 | --- | --- |
-| The name | `ui.ai.ollama_provider {machine}`, in the place of a stored row's name |
-| The models | the names the machine's Ollama lists, joined by commas, faint and cut with an ellipsis, in the place of a stored row's endpoint, with the whole list as its title |
-| **Manage** | `ui.ai.ollama_models`, a ghost `button--small` link at the row's right to `/agents/<device id>?module=ollama&configure=1`, the machine page on its Ollama tab with **Models** open ("The machine page") |
+| The name | `ui.ai.engine_provider {machine, engine}`, `engine` the module's title, in the place of a stored row's name |
+| The models | the names the engine serves, joined by commas, faint and cut with an ellipsis, in the place of a stored row's endpoint, with the whole list as its title |
+| **Manage** | `ui.ai.engine_models`, a ghost `button--small` link at the row's right to `/agents/<device id>?module=<module>&configure=1`, the machine page on the engine's tab with its panel open ("The machine page") |
 
 | Rule | Reason |
 | --- | --- |
-| A row has a grip as a stored row has, and no switch, no **Edit** and no **Delete**. | The hub generates the row from the machine's Ollama, and its models change on the machine's Models panel. Its place is the person's. |
-| A drag moves any row to any place. The order is a draft of the panel: the apply bar lights, and the gateway restarts at **Apply**. A machine the order lacks is at the top, and one with no row now keeps its place. | The list is the one serving order ([hub_components/ai.md](../hub_components/ai.md), "How a request routes"). |
-| Every row, a stored one and an Ollama one, is drawn with the grip at its left, which a pointer drags. The dragged row follows the pointer, and each row it passes moves one step the other way. The grips are gone while the list has one row or a row's form is open. | One list has one way to be ordered, and the accounts are dragged the same way ("The Accounts panel of the AI page"). |
+| A row has a grip as a stored row has, and no switch, no **Edit** and no **Delete**. | The hub generates the row from the machine's engine, and its models change on the engine's tab. Its place is the person's. |
+| A drag moves any row to any place. The order is a draft of the panel: the apply bar lights, and the gateway restarts at **Apply**. An engine the order lacks is at the top, and one with no row now keeps its place. | The list is the one serving order ([hub_components/ai.md](../hub_components/ai.md), "How a request routes"). |
+| Every row, a stored one and an engine's, is drawn with the grip at its left, which a pointer drags. The dragged row follows the pointer, and each row it passes moves one step the other way. The grips are gone while the list has one row or a row's form is open. | One list has one way to be ordered, and the accounts are dragged the same way ("The Accounts panel of the AI page"). |
 | The panel's empty state shows while it has neither a stored provider nor a generated one. | A generated row is a provider the gateway serves. |
-| A row goes when its machine goes offline, its Ollama stops or holds no model, and comes back with them, at the event the change publishes. | The page draws the gateway as it serves now ("Nothing asks for a refresh"). |
+| A row goes when its machine goes offline, its engine stops or holds no model, and comes back with them, at the event the change publishes. | The page draws the gateway as it serves now ("Nothing asks for a refresh"). |
 
 ## Account sign-in on the AI page
 
@@ -1819,11 +1819,11 @@ tables draw.
 | The head row | `ui.ai.context_col_model`, `ui.ai.context_col_source`, `ui.ai.context_col_tokens`, `ui.usage.header_requests`, `ui.usage.header_tokens`, `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, faint, over the one grid every row shares, as the Agents table's columns are: the name as wide as the longest, from 12 to 36 characters, the sources at their own width, the length and the four use columns sharing the room the row has evenly, each at least 96 px, with 24 px between columns, each head right-aligned over its numbers, and the buttons at the right end; the chips wrap before the name gets narrower than 12 characters |
 | **Model** | the served name, mono, cut with an ellipsis, with the whole name as its title |
 | **From** of a cloud name | one chip per source, its accounts and then its providers: an account's chip is the service name the **Accounts** panel shows for its login kind, a provider's its name |
-| **From** of an Ollama name | the chip `ui.module_title.ollama`, then one chip per account or stored provider that also serves the name, as a cloud name's |
-| **Context** | the name's length, mono, right-aligned in tabular figures and read-only: a cloud name's set length or else its default, an Ollama name's computed length |
+| **From** of an engine name | one chip per engine that serves it, `ui.module_title.<module>`, then one chip per account or stored provider that also serves the name, as a cloud name's |
+| **Context** | the name's length, mono, right-aligned in tabular figures and read-only: a cloud name's set length or else its default, an engine name's computed length |
 | **Requests**, **Tokens** | the name's requests and its input plus output tokens over the range, mono and right-aligned in tabular figures, 0 while the range has no row for it |
 | **Actual cost**, **Equivalent cost** | the name's two amounts over the range, mono and right-aligned in tabular figures, as the **Activity** tables' cells write them, and `—` faint while the range has no row for it |
-| **Configure** | `ui.ai.model_configure`, a ghost `button--small` on a cloud row that opens the name's dialog; an Ollama row leaves its place empty |
+| **Configure** | `ui.ai.model_configure`, a ghost `button--small` on a cloud row that opens the name's dialog; an engine's row leaves its place empty |
 | **Details** | `ui.ai.model_details`, a ghost `button--small` after **Configure** on every row, in one column, that opens the name's **Details** dialog |
 | The empty state | `ui.ai.context_empty`, one line, while the gateway serves no name |
 
@@ -1838,9 +1838,9 @@ draw.
 | The title | `ui.ai.model_details_title {model}`, with Close at the head's right |
 | The range | `ui.ai.details_range_day`, `ui.ai.details_range_week`, `ui.ai.details_range_month` or `ui.ai.details_range_year`, faint, under the head |
 | The figures | in large type, the name's `ui.usage.header_requests`, `ui.usage.header_tokens`, `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, and on a cloud name `ui.ai.details_price` with the price in force, its input and output joined by ` / `, and `ui.ai.price_unit`; each amount as the **Activity** tables' cells write one, `—` for none |
-| A source's box | one box per source, the accounts, then the stored providers, then each machine of an Ollama name's pool by its name: the source's name and its kind as a chip, `ui.ai.source_account`, `ui.ai.source_provider` or `ui.module_title.ollama`; then its requests, its tokens, its actual cost and its equivalent cost from its row of `upstreams`, 0 and `—` without one |
+| A source's box | one box per source, the accounts, then the stored providers, then each machine of an engine name's pool by its name: the source's name and its kind as a chip, `ui.ai.source_account`, `ui.ai.source_provider` or `ui.module_title.<module>`; then its requests, its tokens, its actual cost and its equivalent cost from its row of `upstreams`, 0 and `—` without one |
 | A cloud source's prices | `ui.ai.price_input` and `ui.ai.price_output` with the source's `price` from `GET /api/hub/ai/model`, each with its currency's sign, and `ui.ai.no_price` while the source has none |
-| A machine's lengths | in place of the prices: the machine's name as a link to `/agents/<device id>?module=ollama&configure=1`, the machine page on its Ollama tab with its panels open, `ui.ai.context_setting {length}` with the model's setting, the `num_ctx` its Modelfile sets or else the machine's, and `ui.ai.context_trained {length}`, each bright while it equals the name's length and faint otherwise; `ui.ai.context_trained` is left out while the view's `trained_context_length` is 0 |
+| A machine's lengths | in place of the prices: the machine's name as a link to `/agents/<device id>?module=<module>&configure=1`, the machine page on the engine's tab with its panels open, `ui.ai.context_setting {length}` with the length the engine loads the model at, and `ui.ai.context_trained {length}`, each bright while it equals the name's length and faint otherwise; `ui.ai.context_trained` is left out while the view's `trained_context_length` is 0 |
 
 The dialog a cloud row's **Configure** opens:
 

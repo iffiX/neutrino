@@ -211,7 +211,7 @@ export const DEMO_MODULES: DemoModuleSpec[] = [
     version: "0.40.16",
     isCarried: false,
     kind: "system_service",
-    capabilities: ["network_app"],
+    capabilities: [],
     components: [],
     isObsolete: false,
     requires: [],

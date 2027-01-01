@@ -371,8 +371,8 @@ def pricer(*, set_prices=None, prices=None):
         },
         accounts={"claude-person.json": "claude"},
         endpoints=vendor_endpoints(load_vendors()),
-        ollama_providers=["openai-compatible-ollama-dev-1"],
-        ollama_names=["qwen2.5:7b"],
+        engine_providers=["openai-compatible-ollama-dev-1"],
+        engine_names=["qwen2.5:7b"],
     )
 
 
@@ -388,7 +388,7 @@ def fold(tmp_path, records, *, subject_pricer=None):
             "upstream-key-c": "p3",
         },
         account_ids={"idx-claude": "claude-person.json"},
-        ollama_ids={"openai-compatible-ollama-dev-1": "dev-1"},
+        engine_ids={"openai-compatible-ollama-dev-1": "ollama:dev-1"},
         pricer=subject_pricer or pricer(),
         now=NOW,
     )

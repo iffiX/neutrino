@@ -41,7 +41,7 @@ from neutrino_hub.web.web_share_access import WebShareGuestSessions
 from tests.conftest import (
     StubDesiredStates,
     StubHubForwards,
-    StubOllamaGateway,
+    StubEngineProviders,
     StubOllamaKeptModels,
     StubPublishedServices,
 )
@@ -94,7 +94,7 @@ class FakeRuntime:
         self.device_shares = DeviceShareRegistry()
         self.published_services = StubPublishedServices()
         self.hub_forwards = StubHubForwards()
-        self.ollama_gateway = StubOllamaGateway()
+        self.engine_providers = StubEngineProviders()
         self.ollama_kept = StubOllamaKeptModels()
         self.desired_states = StubDesiredStates()
         self.module_releases = ModuleReleaseStore(path=None)

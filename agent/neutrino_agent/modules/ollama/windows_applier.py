@@ -44,7 +44,6 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_MODELS_DIR_NAME,
     OLLAMA_NAME,
     OLLAMA_OWN_DIR_NAME,
-    OLLAMA_PORT,
     OLLAMA_PROGRAM_DIR_NAME,
     OLLAMA_SERVE_ARGUMENTS,
     OLLAMA_WINDOWS_ACCOUNT,
@@ -92,7 +91,12 @@ TASK_RUNNING = "Running"
 
 
 def render_script(
-    *, program: str, data_dir: str, log: str, environment: "dict | None" = None
+    *,
+    program: str,
+    data_dir: str,
+    log: str,
+    port: int,
+    environment: "dict | None" = None,
 ) -> str:
     """The script the task runs. Pure.
 
@@ -100,6 +104,7 @@ def render_script(
         program: ``ollama.exe``.
         data_dir: The data directory.
         log: The file the server's output is appended to.
+        port: The port it listens on.
         environment: The settings' variables, beside the module's own.
 
     Returns:
@@ -108,7 +113,7 @@ def render_script(
     """
     environment = {
         **(environment or {}),
-        "OLLAMA_HOST": f"{OLLAMA_HOST}:{OLLAMA_PORT}",
+        "OLLAMA_HOST": f"{OLLAMA_HOST}:{port}",
         "OLLAMA_MODELS": ntpath.join(data_dir, OLLAMA_MODELS_DIR_NAME),
         **OLLAMA_ENVIRONMENT,
     }
@@ -403,7 +408,11 @@ class OllamaWindowsApplier:
         return True
 
     def apply(
-        self, *, environment: "dict | None" = None, is_started: bool = True
+        self,
+        *,
+        port: int,
+        environment: "dict | None" = None,
+        is_started: bool = True,
     ) -> str:
         """Write the script and register the task under the account's login; with ``is_started``, run it.
 
@@ -413,6 +422,7 @@ class OllamaWindowsApplier:
         start.
 
         Args:
+            port: The port the server listens on.
             environment: The settings' variables.
             is_started: Whether the task is enabled and started.
 
@@ -429,6 +439,7 @@ class OllamaWindowsApplier:
             program=self.program_path,
             data_dir=self.data_dir,
             log=self.log_path,
+            port=port,
             environment=environment,
         )
         write_if_changed(self.script_path, script, 0o644)

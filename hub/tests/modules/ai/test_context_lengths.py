@@ -4,7 +4,7 @@ What these pin: a source's numbers from the table, else the stored catalog
 read, else 200000; an account's from its row's numbers through an account;
 an alias by its upstream name; a name matched whole and without case; the
 smallest over the sources; a set length replacing the window alone; an
-Ollama name's the smallest over its pool of the setting and the trained
+engine name's the smallest over its pool of the setting and the trained
 length, the Modelfile's ``num_ctx`` in place of the machine's setting and the
 setting alone for a model not read; a name a cloud source also serves taking
 the smaller of the two with no set length applied; and
@@ -18,7 +18,7 @@ from pathlib import Path
 from neutrino_hub.modules.ai import context_lengths
 from neutrino_hub.modules.ai.context_lengths import (
     AiContextLengthResolver,
-    AiOllamaPoolMachine,
+    AiEnginePoolMachine,
     is_context_length_input,
     load_known_models,
     one_number,
@@ -101,8 +101,8 @@ def resolver(**overrides) -> AiContextLengthResolver:
         "catalog": CATALOG,
         "providers": [],
         "set_lengths": {},
-        "ollama_machines": [],
-        "ollama_names": set(),
+        "engine_machines": [],
+        "engine_names": set(),
     }
     arguments.update(overrides)
     return AiContextLengthResolver(**arguments)
@@ -126,8 +126,8 @@ def test_the_one_hour_names_are_those_claude_accounts_alone_serve():
         "claude-new-model",
     ]
     assert resolver(catalog=both).hour_cache_models(served) == ["claude-opus-4-6"]
-    # A machine's Ollama serves after every account, as a provider does.
-    assert resolver(ollama_names={"claude-new-model"}).hour_cache_models(served) == [
+    # A machine's engine serves after every account, as a provider does.
+    assert resolver(engine_names={"claude-new-model"}).hour_cache_models(served) == [
         "claude-opus-4-6",
         "claude-new-model",
     ]
@@ -341,96 +341,82 @@ def test_the_cloud_view_names_its_sources_its_set_length_and_its_default():
     ]
 
 
-# --- an Ollama name's pool ---
+# --- an engine name's pool ---
 
 
-def machine(device_id, setting, models) -> AiOllamaPoolMachine:
-    return AiOllamaPoolMachine(
-        device_id=device_id, name=device_id, setting=setting, models=models
+def machine(device_id, models, *, module="ollama", name="") -> AiEnginePoolMachine:
+    return AiEnginePoolMachine(
+        module=module, device_id=device_id, name=name or device_id, models=models
     )
 
 
-def shown(trained=0, modelfile=0) -> dict:
-    return {
-        "digest": "d",
-        "trained_context_length": trained,
-        "modelfile_context_length": modelfile,
-    }
+def held(setting=0, trained=0) -> dict:
+    return {"setting_context_length": setting, "trained_context_length": trained}
 
 
-def test_an_ollama_name_takes_the_smallest_over_its_pool_of_setting_and_trained():
+def test_an_engine_name_takes_the_smallest_over_its_pool_of_setting_and_trained():
     found = resolver(
-        ollama_machines=[
-            machine("a", 65536, {"qwen": shown(trained=32768)}),
-            machine("b", 16384, {"qwen": shown(trained=32768)}),
-            machine("c", 4096, {"other": shown(trained=8192)}),
+        engine_machines=[
+            machine("a", {"qwen": held(65536, 32768)}),
+            machine("b", {"qwen": held(16384, 32768)}, module="lab_engine"),
+            machine("c", {"other": held(4096, 8192)}),
         ],
-        ollama_names={"qwen"},
+        engine_names={"qwen"},
     ).lengths(["qwen"])
 
     assert found["qwen"] == length(16384)
 
 
-def test_a_modelfile_num_ctx_takes_the_machine_s_setting_s_place():
+def test_a_length_the_machine_does_not_name_is_passed_over():
     found = resolver(
-        ollama_machines=[machine("a", 65536, {"qwen-8k": shown(32768, 8192)})],
-        ollama_names={"qwen-8k"},
-    ).lengths(["qwen-8k"])
+        engine_machines=[
+            machine("a", {"set": held(65536), "trained": held(0, 8192), "none": held()})
+        ],
+        engine_names={"set", "trained", "none"},
+    ).lengths(["set", "trained", "none"])
 
-    assert found["qwen-8k"] == length(8192)
-
-
-def test_a_model_not_read_counts_with_its_setting_alone():
-    found = resolver(
-        ollama_machines=[machine("a", 65536, {"qwen": {}})],
-        ollama_names={"qwen"},
-    ).lengths(["qwen"])
-
-    assert found["qwen"] == length(65536)
+    assert found == {"set": length(65536), "trained": length(8192)}
 
 
 def test_a_name_a_cloud_source_also_serves_takes_the_smaller_and_no_set_length():
     found = resolver(
-        ollama_machines=[machine("a", 65536, {"gpt-6.2-astra": shown(trained=32768)})],
-        ollama_names={"gpt-6.2-astra"},
+        engine_machines=[machine("a", {"gpt-6.2-astra": held(65536, 32768)})],
+        engine_names={"gpt-6.2-astra"},
         set_lengths={"gpt-6.2-astra": 4096},
     ).lengths(["gpt-6.2-astra"])
 
     assert found["gpt-6.2-astra"] == length(32768, 0, 128000)
 
 
-def test_the_ollama_view_names_each_machine_its_sources_and_the_cloud_default():
+def test_the_engine_view_names_each_machine_its_sources_and_the_cloud_default():
     view = resolver(
-        ollama_machines=[
-            AiOllamaPoolMachine(
-                device_id="b",
+        engine_machines=[
+            machine(
+                "b",
+                {"gpt-6.2-astra": held(16384)},
+                module="lab_engine",
                 name="beta",
-                setting=16384,
-                models={"gpt-6.2-astra": {}},
             ),
-            AiOllamaPoolMachine(
-                device_id="a",
-                name="alpha",
-                setting=65536,
-                models={"gpt-6.2-astra": shown(32768, 8192)},
-            ),
+            machine("a", {"gpt-6.2-astra": held(8192, 32768)}, name="alpha"),
         ],
-        ollama_names={"gpt-6.2-astra"},
+        engine_names={"gpt-6.2-astra"},
     ).view(["gpt-6.2-astra"])
 
     assert view == {
         "cloud": [],
-        "ollama": [
+        "engine": [
             {
                 "model": "gpt-6.2-astra",
                 "machines": [
                     {
+                        "module": "ollama",
                         "device_id": "a",
                         "name": "alpha",
                         "setting_context_length": 8192,
                         "trained_context_length": 32768,
                     },
                     {
+                        "module": "lab_engine",
                         "device_id": "b",
                         "name": "beta",
                         "setting_context_length": 16384,
@@ -473,16 +459,15 @@ def test_set_lengths_are_stored_by_name_and_read_back(monkeypatch, tmp_path):
 def test_the_files_the_lengths_come_from_are_named():
     assert is_context_length_input("ai/providers.json")
     assert is_context_length_input("ai/context_lengths.json")
-    assert is_context_length_input("devices/dev-1/ollama.json")
     assert is_context_length_input("devices/dev-1/modules.json")
-    assert not is_context_length_input("devices/dev-1/siyuan.json")
+    assert not is_context_length_input("devices/dev-1/ollama.json")
     assert not is_context_length_input("cliproxyapi/cliproxyapi.json")
 
 
 def test_the_shipped_table_holds_exactly_the_rows_of_the_page():
     page = AI_PAGE.read_text(encoding="utf-8")
     section = page.split("### The table of known models", 1)[1]
-    section = section.split("### An Ollama name", 1)[0]
+    section = section.split("### An engine name", 1)[0]
     rows = []
     for line in section.splitlines():
         if not line.startswith("| `"):

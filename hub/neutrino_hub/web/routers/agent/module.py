@@ -59,7 +59,6 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_HERMES_WEBUI_MODULE,
     DEVICE_METHOD_AGENT,
     DEVICE_METHOD_CONTAINER,
-    DEVICE_OLLAMA_MODULE,
     DEVICE_PODMAN_MACHINE_KEY,
     DEVICE_PODMAN_MODULE,
     DEVICE_SAMBA_MODULE,
@@ -73,6 +72,7 @@ from neutrino_hub.modules.devices.auto_update import (
     auto_update_device,
     is_auto_update,
 )
+from neutrino_hub.modules.devices.engine_providers import ensure_engine_key
 from neutrino_hub.modules.devices.module_releases import (
     is_locked,
     is_persons_package,
@@ -98,6 +98,7 @@ from neutrino_hub.modules.devices.machine_memory import memory_need
 from neutrino_hub.modules.devices.module_table import (
     account_layer_names,
     command_line_program_names,
+    engine_module_names,
     gateway_instance_names,
     gateway_module_names,
 )
@@ -947,8 +948,8 @@ def uninstall_module(
             not report.
 
     Note:
-        A container module's gateway key is voided, and Ollama's models
-        leave the context lengths' pools.
+        A container module's gateway key is voided, and an engine's models
+        leave the context lengths.
     """
     reported = {
         path["id"]
@@ -965,8 +966,6 @@ def uninstall_module(
         runtime, request, CHANNEL_MODULE_STATE_ABSENT, delete=list(request.delete)
     )
     end_device_shares(runtime, request.device_id, request.module)
-    if request.module == DEVICE_OLLAMA_MODULE:
-        runtime.ollama_gateway.forget_lengths(request.device_id)
     return listed
 
 
@@ -1842,6 +1841,8 @@ def _set_want(
                     platform,
                     machine_gpus(runtime.device_metrics.get(key)),
                 )
+            if module in engine_module_names() and is_present:
+                ensure_engine_key(runtime.desired_states, key, module)
             runtime.desired_states.set_want(key, module, want)
             if delete is not None:
                 runtime.desired_states.set_delete(key, module, delete)

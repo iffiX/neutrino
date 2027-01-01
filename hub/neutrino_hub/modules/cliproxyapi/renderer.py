@@ -5,8 +5,8 @@ The providers come from the credentials store and the rest from
 kind decides which upstream block it lands in: ``anthropic`` speaks the
 Messages protocol, ``openai`` the Responses protocol, ``gemini`` Google's,
 ``vertex``, ``xai`` and ``meta`` those vendors' own, and ``custom`` is an
-OpenAI-compatible chat endpoint. Each machine's Ollama is an
-OpenAI-compatible entry of its own among them, with no key.
+OpenAI-compatible chat endpoint. Each machine's engine is an
+OpenAI-compatible entry of its own among them, with the engine's key.
 
 Each entry written is a tier of its own: ``priority`` -1 for the first of the
 serving order, -2 for the second and on down the list, below the accounts at
@@ -23,10 +23,8 @@ import yaml
 from neutrino_hub.modules.cliproxyapi.config import CliproxyApiConfig
 from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_AUTH_DIR,
+    CLIPROXYAPI_ENGINE_API_PATH,
     CLIPROXYAPI_LISTEN_HOST,
-    CLIPROXYAPI_OLLAMA_API_PATH,
-    CLIPROXYAPI_OLLAMA_PROVIDER_PREFIX,
-    CLIPROXYAPI_OLLAMA_UPSTREAM_PREFIX,
 )
 from neutrino_hub.modules.ai.constants import AI_KIND_VENDORS
 from neutrino_hub.modules.ai.registry import AiProviderRecord
@@ -56,7 +54,7 @@ class CliproxyApiConfigRenderer:
         management_key: str,
         order: list[str],
         module_keys: "list[str] | tuple" = (),
-        ollama_providers: "list[dict] | tuple" = (),
+        engines: "list[dict] | tuple" = (),
     ):
         """
         Args:
@@ -72,8 +70,9 @@ class CliproxyApiConfigRenderer:
                 neither list is passed over.
             module_keys: The resolved keys of the container modules that use
                 the gateway, read from each device's module file.
-            ollama_providers: The providers generated from each machine's
-                Ollama, ``{device_id, address, models}`` each.
+            engines: The machines' engines that serve now, ``{module,
+                device_id, address, models, key}`` each, ``models`` the
+                names; ``key`` empty writes the entry with none.
         """
         self._config = config
         self._providers = providers
@@ -82,7 +81,7 @@ class CliproxyApiConfigRenderer:
         self._management_key = management_key
         self._order = list(order)
         self._module_keys = list(module_keys)
-        self._ollama_providers = list(ollama_providers)
+        self._engines = list(engines)
 
     def render(self) -> str:
         """Render the configuration file.
@@ -116,14 +115,14 @@ class CliproxyApiConfigRenderer:
         priority = 0
         stored = {provider.id: provider for provider in self._providers}
         generated = {
-            ollama_provider_id(provider["device_id"]): provider
-            for provider in self._ollama_providers
+            engine_provider_id(engine["module"], engine["device_id"]): engine
+            for engine in self._engines
         }
         for provider_id in self._order:
             if provider_id in generated:
                 priority -= 1
                 compatibility.append(
-                    _ollama_entry(generated[provider_id], priority=priority)
+                    _engine_entry(generated[provider_id], priority=priority)
                 )
                 continue
             provider = stored.get(provider_id)
@@ -172,38 +171,43 @@ class CliproxyApiConfigRenderer:
         return models
 
 
-def ollama_entry_name(device_id: str) -> str:
-    """The name of the entry generated from one machine's Ollama.
+def engine_entry_name(module: str, device_id: str) -> str:
+    """The name of the entry generated from one machine's engine.
 
     Args:
+        module: The engine.
         device_id: The machine.
 
     Returns:
-        ``ollama-<device id>``, as an entry's name is written.
+        ``<module>-<device id>``, as an entry's name is written.
     """
-    return _slug(CLIPROXYAPI_OLLAMA_PROVIDER_PREFIX + device_id)
+    return _slug(f"{module}-{device_id}")
 
 
-def ollama_provider_id(device_id: str) -> str:
-    """The id one machine's Ollama has in the serving order.
+def engine_provider_id(module: str, device_id: str) -> str:
+    """The id one machine's engine has in the serving order and as a usage cell's upstream.
 
     Args:
+        module: The engine.
         device_id: The machine.
 
     Returns:
-        ``ollama:<device id>``.
+        ``<module>:<device id>``.
     """
-    return CLIPROXYAPI_OLLAMA_UPSTREAM_PREFIX + device_id
+    return f"{module}:{device_id}"
 
 
-def _ollama_entry(provider: dict, *, priority: int) -> dict:
-    """The entry of a provider generated from one machine's Ollama."""
-    return {
-        "name": ollama_entry_name(provider["device_id"]),
-        "base-url": f"http://{provider['address']}{CLIPROXYAPI_OLLAMA_API_PATH}",
-        "models": [{"name": name, "alias": name} for name in provider["models"]],
+def _engine_entry(engine: dict, *, priority: int) -> dict:
+    """The entry of a provider generated from one machine's engine."""
+    entry = {
+        "name": engine_entry_name(engine["module"], engine["device_id"]),
+        "base-url": f"http://{engine['address']}{CLIPROXYAPI_ENGINE_API_PATH}",
+        "models": [{"name": name, "alias": name} for name in engine["models"]],
         "priority": priority,
     }
+    if engine["key"]:
+        entry["api-key-entries"] = [{"api-key": engine["key"]}]
+    return entry
 
 
 def _slug(name: str) -> str:

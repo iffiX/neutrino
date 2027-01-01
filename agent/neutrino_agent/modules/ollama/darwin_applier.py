@@ -53,7 +53,6 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_MODELS_DIR_NAME,
     OLLAMA_NAME,
     OLLAMA_OWN_DIR_NAME,
-    OLLAMA_PORT,
     OLLAMA_PROGRAM_DIR_NAME,
     OLLAMA_SERVE_ARGUMENTS,
 )
@@ -79,13 +78,14 @@ PLIST_SUFFIX = ".plist"
 
 
 def render_plist(
-    *, program: str, data_dir: str, environment: "dict | None" = None
+    *, program: str, data_dir: str, port: int, environment: "dict | None" = None
 ) -> bytes:
     """The server's LaunchDaemon. Pure.
 
     Args:
         program: The ``ollama`` program.
         data_dir: The data directory, its home and where it runs.
+        port: The port it listens on.
         environment: The settings' variables, beside the module's own.
 
     Returns:
@@ -101,7 +101,7 @@ def render_plist(
                 "HOME": data_dir,
                 "USER": OLLAMA_DARWIN_ACCOUNT,
                 "PATH": OLLAMA_DARWIN_PATH,
-                "OLLAMA_HOST": f"{OLLAMA_HOST}:{OLLAMA_PORT}",
+                "OLLAMA_HOST": f"{OLLAMA_HOST}:{port}",
                 "OLLAMA_MODELS": os.path.join(data_dir, OLLAMA_MODELS_DIR_NAME),
                 **OLLAMA_ENVIRONMENT,
             },
@@ -335,11 +335,16 @@ class OllamaDarwinApplier:
         return is_given
 
     def apply(
-        self, *, environment: "dict | None" = None, is_started: bool = True
+        self,
+        *,
+        port: int,
+        environment: "dict | None" = None,
+        is_started: bool = True,
     ) -> str:
         """Write the LaunchDaemon and run the server on it; with ``is_started`` false, write it alone.
 
         Args:
+            port: The port the server listens on.
             environment: The settings' variables.
             is_started: Whether the job is enabled and loaded.
 
@@ -355,7 +360,10 @@ class OllamaDarwinApplier:
         uid, gid = self._ensure_account()
         self._prepare_data(uid, gid)
         plist = render_plist(
-            program=self.program_path, data_dir=self.data_dir, environment=environment
+            program=self.program_path,
+            data_dir=self.data_dir,
+            port=port,
+            environment=environment,
         )
         is_changed = write_if_changed(self._plist_path, plist.decode("utf-8"), 0o644)
         self._prepare_output(uid, gid)

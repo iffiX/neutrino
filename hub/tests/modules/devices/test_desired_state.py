@@ -945,7 +945,7 @@ def test_forgetting_a_device_and_the_orphans_removes_their_directories(config):
     assert not (config / "devices" / "device-two").exists()
 
 
-def test_ollama_is_sent_its_settings_and_never_its_kept_models():
+def test_ollama_s_settings_are_sent_and_never_its_kept_models():
     gpus = [{"vendor": "nvidia", "is_used": False}]
     assert ollama_agent_config({}) == {"keep_alive": "30m", "context_length": 65536}
     assert ollama_agent_config(

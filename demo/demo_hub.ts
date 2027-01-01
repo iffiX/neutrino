@@ -73,8 +73,8 @@ import type {
   AiModelPrice,
   AiModelResponse,
   AiModelSourceView,
-  AiOllamaModelView,
-  AiOllamaProvidersResponse,
+  AiEngineModelView,
+  AiEngineProvidersResponse,
   AiUsageRange,
   AppEntryView,
   ApplyResult,
@@ -304,9 +304,6 @@ const OLLAMA_MODULE = "ollama";
 const OLLAMA_PORT = 11434;
 // The laptop's Ollama context length setting, under the default.
 const LAPTOP_CONTEXT_LENGTH = 16384;
-// The Ollama app's one entry, the API, and the states it is published in.
-const OLLAMA_ENTRY = "api";
-const OLLAMA_PUBLISHED_STATES = ["installed", "stopped", "running"];
 const OLLAMA_RESTART_STEPS: ModuleTask["steps"] = [
   { name: "configure", params: {} },
   { name: "start", params: {} },
@@ -1031,7 +1028,7 @@ export class DemoHub {
         ),
       "/hub/ai/gateway/account": () => this.aiAccounts,
       "/hub/ai/gateway/journal": () => ({ lines: DEMO_AI_JOURNAL_LINES }),
-      "/hub/ai/ollama": () => this.ollamaProviders(),
+      "/hub/ai/engine": () => this.engineProviders(),
       "/hub/ai/model": () => this.aiModel(),
       "/hub/overlay": () => this.overlayChoice(),
       "/hub/overlay/direct": () => DEMO_DIRECT,
@@ -1388,14 +1385,14 @@ export class DemoHub {
    * Ollama's, each once. */
   private servedModels(): string[] {
     const local = new Set(
-      this.ollamaProviders().providers.flatMap((provider) => provider.models),
+      this.engineProviders().providers.flatMap((provider) => provider.models),
     );
     return [...(DEMO_AI_STATUS.served_models ?? []), ...[...local].sort()];
   }
 
   /** Every served name's context length and each cloud name's price: each
    * cloud name with the length and the price a visitor set or its default,
-   * and each Ollama name with the smallest of each machine's setting and the
+   * and each engine name with the smallest of each machine's setting and the
    * model's trained length. */
   private aiModel(): AiModelResponse {
     const cloud: AiCloudModelView[] = [...(DEMO_AI_STATUS.served_models ?? [])]
@@ -1410,15 +1407,16 @@ export class DemoHub {
         default_price: DEMO_MODEL_PRICES[model] ?? null,
       }));
     const names = new Set(
-      this.ollamaProviders().providers.flatMap((provider) => provider.models),
+      this.engineProviders().providers.flatMap((provider) => provider.models),
     );
-    const ollama: AiOllamaModelView[] = [...names]
+    const engine: AiEngineModelView[] = [...names]
       .sort((a, b) => a.localeCompare(b))
       .map((model) => {
         const machines = this.devices
           .filter((device) => device.modules[OLLAMA_MODULE] !== undefined)
           .filter((device) => this.ollamaOf(device).trainedContextOf(model) > 0)
           .map((device) => ({
+            module: OLLAMA_MODULE,
             device_id: device.id,
             name: device.name,
             setting_context_length: this.ollamaOf(device).contextLength,
@@ -1441,7 +1439,7 @@ export class DemoHub {
           ),
         };
       });
-    return { cloud, ollama };
+    return { cloud, engine };
   }
 
   /** The sample accounts and providers that serve a cloud name. */
@@ -1560,10 +1558,11 @@ export class DemoHub {
 
   /** One provider per online machine whose Ollama runs and holds a model,
    * by the machine's name. */
-  private ollamaProviders(): AiOllamaProvidersResponse {
+  private engineProviders(): AiEngineProvidersResponse {
     const providers = this.devices
       .filter((device) => this.isOllamaRunning(device))
       .map((device) => ({
+        module: OLLAMA_MODULE,
         device_id: device.id,
         name: device.name,
         models: this.ollamaOf(device).modelNames(),
@@ -1635,10 +1634,19 @@ export class DemoHub {
     const isPresent = held !== undefined && held.state !== "absent";
     const version = isPresent ? installedVersion(held, spec) : "";
     if (spec.name === OLLAMA_MODULE) {
+      const ollama = this.ollamaOf(device);
       return {
-        is_running: this.isOllamaRunning(device),
-        port: OLLAMA_PORT,
         version,
+        ...(this.isOllamaRunning(device) && {
+          engine: {
+            port: OLLAMA_PORT,
+            models: ollama.modelNames().map((name) => ({
+              name,
+              setting_context_length: ollama.contextLength,
+              trained_context_length: ollama.trainedContextOf(name),
+            })),
+          },
+        }),
       };
     }
     if (spec.kind === "program") {
@@ -2664,11 +2672,6 @@ export class DemoHub {
             this.moduleApp(device, spec, held.state === "running", language),
           );
         }
-        const isOllamaPublished =
-          held !== undefined && OLLAMA_PUBLISHED_STATES.includes(held.state);
-        if (spec.name === OLLAMA_MODULE && isOllamaPublished) {
-          apps.push(this.ollamaApp(device));
-        }
       }
       apps.push(this.sshApp(device));
     }
@@ -2720,38 +2723,6 @@ export class DemoHub {
           local_port: localPort(entryId),
           detail_code: null,
           guest_login: spec.web?.guestLogin ?? "",
-        },
-      ],
-    };
-  }
-
-  /** Ollama's app: its one TCP port entry, the API, healthy while the
-   * server answers. */
-  private ollamaApp(device: DemoDevice): AppView {
-    const id = `${OLLAMA_MODULE}_${device.id}`;
-    const entryId = `${id}_${OLLAMA_ENTRY}`;
-    return {
-      id,
-      title: "Ollama",
-      source: "module",
-      device_id: device.id,
-      device_name: device.name,
-      local_name: `${OLLAMA_MODULE}.${device.hostname}.localhost`,
-      description: "",
-      entries: [
-        {
-          id: entryId,
-          name: OLLAMA_ENTRY,
-          type: "port",
-          payload: {
-            host: device.address,
-            port: OLLAMA_PORT,
-            protocol: "tcp",
-          },
-          is_healthy: this.isOllamaRunning(device),
-          local_port: localPort(entryId),
-          detail_code: null,
-          guest_login: "",
         },
       ],
     };

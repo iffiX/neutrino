@@ -23,7 +23,7 @@ SHIPPED_CAPABILITIES = {
     "samba": [],
     "podman": [],
     "gitea": ["network_app"],
-    "ollama": ["network_app"],
+    "ollama": [],
     "comfyui": ["network_app"],
     "code_server": ["network_app"],
     "cloudcli": ["network_app"],

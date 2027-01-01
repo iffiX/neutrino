@@ -138,6 +138,7 @@ def _applier(tmp_path, host, processes=None, access=None, account=None, run=None
 
 def test_the_script_sets_the_environment_and_appends_the_output():
     script = render_script(
+        port=11434,
         program=STATE + "\\ollama\\ollama\\ollama.exe",
         data_dir=STATE + "\\ollama_data",
         log=STATE + "\\ollama_data\\ollama.log",
@@ -164,7 +165,7 @@ def test_an_apply_registers_the_task_under_the_account_s_login_and_starts_it(
     host = FakeHost()
     applier = _applier(tmp_path, host)
     assert applier.account == "neutrino_ollama"
-    assert applier.apply(is_started=True) == "started"
+    assert applier.apply(port=11434, is_started=True) == "started"
     written = [request for op, request in host.calls if op == "task_write"][0]
     assert written["task"] == "neutrino_ollama"
     assert written["account"] == "neutrino_ollama"
@@ -176,7 +177,7 @@ def test_an_apply_registers_the_task_under_the_account_s_login_and_starts_it(
     assert written["arguments"].endswith("serve.cmd")
     assert host.calls[-1] == ("task_start", {"task": "neutrino_ollama"})
     host.calls.clear()
-    assert applier.apply(is_started=True) == "unchanged"
+    assert applier.apply(port=11434, is_started=True) == "unchanged"
     assert [op for op, _request in host.calls] == ["task_read"]
 
 
@@ -186,7 +187,7 @@ def test_a_changed_script_ends_the_old_server_and_registers_again(tmp_path):
     processes = FakeProcesses({41: own, 42: "C:\\Windows\\explorer.exe"})
     applier = _applier(tmp_path, host, processes)
     host.task = {"is_present": True, "description": "neutrino:old", "state": "Running"}
-    assert applier.apply(is_started=True) == "restarted"
+    assert applier.apply(port=11434, is_started=True) == "restarted"
     ops = [op for op, _request in host.calls]
     assert ops == ["task_read", "task_stop", "task_write", "task_start"]
     assert processes.ended == [41]
@@ -198,6 +199,7 @@ def test_a_system_task_of_an_earlier_build_is_registered_again_under_the_account
     host = FakeHost()
     applier = _applier(tmp_path, host)
     script = render_script(
+        port=11434,
         program=applier.program_path,
         data_dir=applier.data_dir,
         log=applier.log_path,
@@ -206,7 +208,7 @@ def test_a_system_task_of_an_earlier_build_is_registered_again_under_the_account
         "neutrino:" + __import__("hashlib").sha256(script.encode()).hexdigest()[:16]
     )
     host.task = {"is_present": True, "description": earlier, "state": "Running"}
-    assert applier.apply(is_started=True) == "restarted"
+    assert applier.apply(port=11434, is_started=True) == "restarted"
     written = [request for op, request in host.calls if op == "task_write"]
     assert written[0]["account"] == "neutrino_ollama"
 
@@ -214,10 +216,10 @@ def test_a_system_task_of_an_earlier_build_is_registered_again_under_the_account
 def test_a_task_to_be_started_that_does_not_run_is_registered_again(tmp_path):
     host = FakeHost()
     applier = _applier(tmp_path, host)
-    applier.apply(is_started=True)
+    applier.apply(port=11434, is_started=True)
     host.task["state"] = "Ready"
     host.calls.clear()
-    assert applier.apply(is_started=True) == "started"
+    assert applier.apply(port=11434, is_started=True) == "started"
     assert [op for op, _request in host.calls] == [
         "task_read",
         "task_write",
@@ -259,7 +261,7 @@ def test_the_account_step_gives_it_an_earlier_build_s_system_data_directory_once
 def test_a_stopped_apply_disables_the_task_it_registers(tmp_path):
     host = FakeHost()
     applier = _applier(tmp_path, host)
-    assert applier.apply(is_started=False) == "written"
+    assert applier.apply(port=11434, is_started=False) == "written"
     assert host.calls[-1] == ("task_stop", {"task": "neutrino_ollama"})
     assert host.task["state"] == "Disabled"
 
@@ -269,7 +271,7 @@ def test_an_uninstall_unregisters_the_task_and_keeps_the_data_and_the_account(
 ):
     host = FakeHost()
     applier = _applier(tmp_path, host)
-    applier.apply(is_started=True)
+    applier.apply(port=11434, is_started=True)
     (tmp_path / "ollama_data" / "models" / "blob").write_text("x")
     account = applier._service_account
     applier.uninstall()
@@ -363,6 +365,7 @@ def test_the_settings_variables_are_set_in_the_script_and_restart_the_server(
     tmp_path,
 ):
     script = render_script(
+        port=11434,
         program="C:\\o\\ollama.exe",
         data_dir="C:\\d",
         log="C:\\d\\ollama.log",
@@ -374,16 +377,23 @@ def test_the_settings_variables_are_set_in_the_script_and_restart_the_server(
     assert lines.index('set "OLLAMA_KEEP_ALIVE=4h"') < len(lines) - 2
     host = FakeHost()
     applier = _applier(tmp_path, host)
-    applier.apply(environment={"OLLAMA_KEEP_ALIVE": "30m"}, is_started=True)
+    applier.apply(port=11434, environment={"OLLAMA_KEEP_ALIVE": "30m"}, is_started=True)
     host.calls.clear()
-    assert applier.apply(environment={"OLLAMA_KEEP_ALIVE": "30m"}) == "unchanged"
-    assert applier.apply(environment={"OLLAMA_KEEP_ALIVE": "-1"}) == "restarted"
+    assert (
+        applier.apply(port=11434, environment={"OLLAMA_KEEP_ALIVE": "30m"})
+        == "unchanged"
+    )
+    assert (
+        applier.apply(port=11434, environment={"OLLAMA_KEEP_ALIVE": "-1"})
+        == "restarted"
+    )
     with open(applier.script_path, encoding="utf-8") as stream:
         assert 'set "OLLAMA_KEEP_ALIVE=-1"' in stream.read()
 
 
 def test_the_default_context_length_is_set_in_the_script():
     script = render_script(
+        port=11434,
         program="C:\\o\\ollama.exe",
         data_dir="C:\\d",
         log="C:\\d\\ollama.log",

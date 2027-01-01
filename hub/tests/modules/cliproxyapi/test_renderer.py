@@ -27,7 +27,7 @@ def _render(
     api_keys,
     management_key: str = "",
     order: "list | None" = None,
-    ollama_providers: "list | tuple" = (),
+    engines: "list | tuple" = (),
 ) -> dict:
     """The document, the providers serving in the list's order unless one is given."""
     text = CliproxyApiConfigRenderer(
@@ -37,7 +37,7 @@ def _render(
         client_keys=["client-key-1"],
         management_key=management_key,
         order=[provider.id for provider in providers] if order is None else order,
-        ollama_providers=ollama_providers,
+        engines=engines,
     ).render()
     return yaml.safe_load(text)
 
@@ -169,37 +169,56 @@ def test_a_device_key_is_one_of_the_gateways_keys(monkeypatch, tmp_path):
     assert yaml.safe_load(text)["api-keys"] == ["client-key-1", key.open_key()]
 
 
-def test_the_machines_ollama_serve_from_their_places_in_the_order_with_no_key():
+def test_the_machines_engines_serve_from_their_places_in_the_order_each_with_its_key():
     document = _render(
         [_provider(id="p1", kind="custom", name="Relay", base_url="https://a/v1")],
         {"p1": "k1"},
-        order=["ollama:0a1b", "ollama:gone", "p1", "ollama:2c3d"],
-        ollama_providers=[
-            {"device_id": "2c3d", "address": "127.0.0.1:40002", "models": ["a:1"]},
+        order=["ollama:0a1b", "ollama:gone", "p1", "lab_engine:0a1b", "ollama:2c3d"],
+        engines=[
             {
+                "module": "ollama",
+                "device_id": "2c3d",
+                "address": "127.0.0.1:40002",
+                "models": ["a:1"],
+                "key": "",
+            },
+            {
+                "module": "lab_engine",
+                "device_id": "0a1b",
+                "address": "127.0.0.1:40003",
+                "models": ["a:1"],
+                "key": "engine-key-2",
+            },
+            {
+                "module": "ollama",
                 "device_id": "0a1b",
                 "address": "127.0.0.1:40001",
                 "models": ["qwen2.5:0.5b", "smollm2:135m"],
+                "key": "engine-key-1",
             },
         ],
     )
 
     entries = document["openai-compatibility"]
-    # A machine with no provider now takes no number.
+    # An engine that does not serve now takes no number.
     assert [(entry["name"], entry["priority"]) for entry in entries] == [
         ("ollama-0a1b", -1),
         ("relay", -2),
-        ("ollama-2c3d", -3),
+        ("lab_engine-0a1b", -3),
+        ("ollama-2c3d", -4),
     ]
     assert entries[0] == {
         "name": "ollama-0a1b",
         "base-url": "http://127.0.0.1:40001/v1",
+        "api-key-entries": [{"api-key": "engine-key-1"}],
         "models": [
             {"name": "qwen2.5:0.5b", "alias": "qwen2.5:0.5b"},
             {"name": "smollm2:135m", "alias": "smollm2:135m"},
         ],
         "priority": -1,
     }
+    assert entries[2]["api-key-entries"] == [{"api-key": "engine-key-2"}]
+    assert "api-key-entries" not in entries[3]
 
 
 def test_a_native_kind_lands_in_its_own_block():

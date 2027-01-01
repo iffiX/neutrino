@@ -9,11 +9,14 @@ configure that runs the server waits until ``/api/version`` answers and fails
 ``conflict`` with its source and version, the person's server answering
 names the version where nothing else does, and its removal goes through
 the applier and fails ``conflict_remove_failed`` while the copy stands; the
-details name the port and the version; the data paths are the data
+port is the first free one from 11434 up, kept in a root-only record, the
+server's own while it runs; the details name the version, and as ``engine``
+the port and the chat models while the module's own server answers; the data paths are the data
 directory and its models apart, and the account on every system.
 """
 
 import io
+import json
 import os
 import sys
 import tarfile
@@ -59,6 +62,7 @@ class FakeApplier:
         self.is_copy_left = False
         self.has_own_account = True
         self.calls: list = []
+        self.ports: list = []
         self.is_running = False
 
     def person_copy(self):
@@ -83,8 +87,9 @@ class FakeApplier:
         self.calls.append("ensure_account")
         return False
 
-    def apply(self, *, environment=None, is_started=True):
+    def apply(self, *, port, environment=None, is_started=True):
         self.calls.append(("apply", is_started))
+        self.ports.append(port)
         self.environment = dict(environment or {})
         if is_started:
             self.is_running = True
@@ -108,7 +113,28 @@ class FakeApplier:
         return ""
 
 
-def _runner(tmp_path, applier, *, os_name="linux", answers=None, clock=None):
+class FakeModels:
+    """The server's model list, its asks recorded."""
+
+    def __init__(self, held=()):
+        self.held = held
+        self.asks: list = []
+
+    def models(self, port, setting):
+        self.asks.append((port, setting))
+        return None if self.held is None else list(self.held)
+
+
+def _runner(
+    tmp_path,
+    applier,
+    *,
+    os_name="linux",
+    answers=None,
+    clock=None,
+    taken=(),
+    models=None,
+):
     platform = RecordingPlatform(tmp_path, os_name)
     answers = answers if answers is not None else {"version": None}
     ticks = clock if clock is not None else iter(range(0, 10**6))
@@ -116,8 +142,10 @@ def _runner(tmp_path, applier, *, os_name="linux", answers=None, clock=None):
         platform=platform,
         log=lambda line: None,
         applier=applier,
-        read_version=lambda: answers["version"],
-        is_listening=lambda: answers["version"] is not None,
+        read_version=lambda port: answers["version"],
+        is_listening=lambda port: answers["version"] is not None,
+        is_free=lambda port: port not in taken,
+        models=models if models is not None else FakeModels(),
         clock=lambda: next(ticks),
         sleep=lambda seconds: None,
     )
@@ -405,7 +433,85 @@ def test_the_module_s_own_uninstall_goes_through_its_applier(tmp_path):
     assert applier.calls == ["uninstall"]
 
 
-def test_the_details_name_the_port_the_version_and_whose_copy(tmp_path, monkeypatch):
+def test_the_port_is_the_first_free_one_from_11434_up_and_is_kept(tmp_path):
+    applier = FakeApplier(tmp_path)
+    answers = {"version": "0.40.21"}
+    taken = {11434, 11435}
+    runner = _runner(tmp_path, applier, answers=answers, taken=taken)
+
+    runner.apply({})
+    # Its own server holds the port it runs on.
+    taken.add(11436)
+    runner.apply({})
+    applier.is_running = False
+    taken.clear()
+    runner.apply_stopped({})
+
+    assert applier.ports == [11436, 11436, 11436]
+    record = tmp_path / "ollama" / "ollama.json"
+    assert json.loads(record.read_text())["port"] == 11436
+    assert record.stat().st_mode & 0o777 == 0o600
+
+    # A kept port another program took is given up at the next start.
+    taken.add(11436)
+    runner.apply({})
+    assert applier.ports[-1] == 11434
+
+
+def test_a_server_of_an_earlier_version_keeps_11434(tmp_path):
+    applier = FakeApplier(tmp_path)
+    applier.is_running = True
+    runner = _runner(tmp_path, applier, answers={"version": "0.40.21"}, taken={11434})
+
+    runner.apply({})
+
+    assert applier.ports == [11434]
+
+
+def test_the_engine_is_reported_while_the_module_s_own_server_answers(tmp_path):
+    applier = FakeApplier(tmp_path)
+    answers = {"version": "0.40.21"}
+    held = [
+        {
+            "name": "qwen2.5:7b",
+            "setting_context_length": 8192,
+            "trained_context_length": 32768,
+        }
+    ]
+    models = FakeModels(held)
+    runner = _runner(tmp_path, applier, answers=answers, models=models)
+
+    def details():
+        runner.is_active()
+        return runner.details({})
+
+    # A person's Ollama answers on the port, and the module's service does
+    # not run.
+    runner.take_config({"context_length": 8192})
+    assert "engine" not in details()
+
+    applier.is_running = True
+    assert details()["engine"] == {"port": 11434, "models": held}
+    assert models.asks == [(11434, 8192)]
+
+    # Before the first read, and once the port is silent.
+    models.held = None
+    assert "engine" not in details()
+    models.held = held
+    answers["version"] = None
+    assert "engine" not in details()
+
+
+def test_no_engine_is_reported_before_the_state_names_the_settings(tmp_path):
+    applier = FakeApplier(tmp_path)
+    applier.is_running = True
+    runner = _runner(tmp_path, applier, answers={"version": "0.40.21"})
+
+    assert runner.is_active() is True
+    assert "engine" not in runner.details({})
+
+
+def test_the_details_name_the_version(tmp_path, monkeypatch):
     applier = FakeApplier(tmp_path)
     answers = {"version": None}
     runner = _runner(tmp_path, applier, answers=answers)
@@ -421,17 +527,14 @@ def test_the_details_name_the_port_the_version_and_whose_copy(tmp_path, monkeypa
         )()
 
     monkeypatch.setattr(runner_module, "run_program", version)
-    assert runner.details({}) == {
-        "is_running": False,
-        "port": 11434,
-        "version": "0.40.16",
-    }
+    assert runner.details({}) == {"version": "0.40.16"}
     assert seen["env"]["OLLAMA_MODELS"] == os.path.join(
         str(tmp_path), "ollama_data", "models"
     )
     answers["version"] = "0.40.17"
+    applier.is_running = True
+    assert runner.is_active() is True
     assert runner.details({})["version"] == "0.40.17"
-    assert runner.details({})["is_running"] is True
 
 
 def test_a_program_version_that_reads_as_none_is_read_again(tmp_path, monkeypatch):
@@ -471,11 +574,14 @@ def test_a_report_asks_the_server_s_version_at_most_every_ten_minutes(tmp_path):
         platform=RecordingPlatform(tmp_path),
         log=lambda line: None,
         applier=applier,
-        read_version=lambda: asked.append(1) or "0.40.16",
-        is_listening=lambda: True,
+        read_version=lambda port: asked.append(1) or "0.40.16",
+        is_listening=lambda port: True,
+        models=FakeModels(),
         clock=lambda: clock["now"],
         sleep=lambda seconds: None,
     )
+    applier.is_running = True
+    runner.is_active()
     for _turn in range(5):
         assert runner.details({})["version"] == "0.40.16"
     assert len(asked) == 1

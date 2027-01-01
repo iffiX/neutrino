@@ -137,7 +137,7 @@ const HOME_USAGE_APPS: { name: string; machine: string; bytes: number }[] = [
     bytes: 560_000_000,
   },
   {
-    name: "Ollama",
+    name: "Ayakaleaf",
     machine: sample("书房小主机", "Study mini PC"),
     bytes: 380_000_000,
   },

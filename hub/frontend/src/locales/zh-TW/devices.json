@@ -336,7 +336,6 @@
   "ui.services.description_declared": "手動宣告",
   "ui.services.description_device_share": "來自 {device} 的共用",
   "ui.services.description_gitea_module": "由 {host} 上的 Gitea 模組發布",
-  "ui.services.description_ollama_module": "由 {host} 上的 Ollama 模組發布",
   "ui.services.description_comfyui_module": "由 {host} 上的 ComfyUI 模組發布",
   "ui.services.description_hermes_webui_module": "由 {host} 上的 Hermes WebUI 模組發布",
   "ui.services.description_astrbot_module": "由 {host} 上的 AstrBot 模組發布",

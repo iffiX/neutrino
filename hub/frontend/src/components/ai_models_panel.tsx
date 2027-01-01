@@ -19,6 +19,7 @@ import {
 import { apiPost, describeError } from "../api_client";
 import { formatCompact } from "../format_compact";
 import { t, useLanguage } from "../i18n";
+import { moduleTitle } from "../module_title";
 import { useApiResource } from "../use_api_resource";
 import { HUB_EVENT_AI_USAGE, HUB_EVENT_CONFIG } from "../use_hub_events";
 import type {
@@ -28,8 +29,8 @@ import type {
   AiModelResponse,
   AiModelSourceView,
   AiModelUpdate,
-  AiOllamaModelMachineView,
-  AiOllamaModelView,
+  AiEngineModelMachineView,
+  AiEngineModelView,
   AiPriceCurrency,
   AiUsageCounters,
   AiUsageRange,
@@ -40,20 +41,18 @@ import "./ai_models_panel.css";
 
 /**
  * The Models panel of the AI page: one row for each name the gateway
- * serves, the cloud names by name and then the Ollama names by name, each
+ * serves, the cloud names by name and then the engine names by name, each
  * with where it comes from and the length every machine's AI tools are
  * given for it. A cloud row's Configure opens a dialog with the name's
  * length and its input and output price per million tokens, and its Save
  * writes that one name. Every row shows the name's requests, tokens, actual
  * cost and equivalent cost over the Activity panel's range, and its Details
- * opens a dialog of the same use and each source's use and price. An Ollama
+ * opens a dialog of the same use and each source's use and price. An engine
  * name's length is read-only, and it has no price.
  */
 
 const MODEL_PATH = "/hub/ai/model";
 const MODEL_SET_PATH = "/hub/ai/model/set";
-/** A usage upstream of a machine's Ollama: this before its device id. */
-const OLLAMA_UPSTREAM_PREFIX = "ollama:";
 /** The words of each range the Details dialog's figures cover. */
 const RANGE_WORD_KEYS: Record<AiUsageRange, string> = {
   day: "ui.ai.details_range_day",
@@ -191,9 +190,14 @@ function sourceLabel(source: AiModelSourceView): string {
   return source.origin === "account" ? providerLabel(source.name) : source.name;
 }
 
-/** The machine page on its Ollama tab, with its panels open. */
-function ollamaSettingsPath(deviceId: string): string {
-  return `/agents/${encodeURIComponent(deviceId)}?module=ollama&configure=1`;
+/** The machine page on the engine's tab, with its panels open. */
+function engineSettingsPath(machine: AiEngineModelMachineView): string {
+  return `/agents/${encodeURIComponent(machine.device_id)}?module=${machine.module}&configure=1`;
+}
+
+/** One machine's engine as a provider's id and a usage upstream name it. */
+function engineId(machine: AiEngineModelMachineView): string {
+  return `${machine.module}:${machine.device_id}`;
 }
 
 interface AiModelsPanelProps {
@@ -214,10 +218,10 @@ export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
 
   const view = resource.data;
   const cloud = view?.cloud ?? [];
-  const ollama = view?.ollama ?? [];
+  const engine = view?.engine ?? [];
   const configured = cloud.find((row) => row.model === configuring) ?? null;
   const detailedCloud = cloud.find((row) => row.model === detailing) ?? null;
-  const detailedOllama = ollama.find((row) => row.model === detailing) ?? null;
+  const detailedEngine = engine.find((row) => row.model === detailing) ?? null;
   const usageOf = (model: string) =>
     usage?.models.find((entry) => entry.model === model);
 
@@ -248,7 +252,7 @@ export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
       )}
 
       {view !== null &&
-        (cloud.length === 0 && ollama.length === 0 ? (
+        (cloud.length === 0 && engine.length === 0 ? (
           <div className="placeholder">
             <span>{t("ui.ai.context_empty")}</span>
           </div>
@@ -299,13 +303,16 @@ export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
                 </span>
               </div>
             ))}
-            {ollama.map((row) => (
+            {engine.map((row) => (
               <div key={row.model} className="ai_models_row">
                 <span className="ai_models_model mono" title={row.model}>
                   {row.model}
                 </span>
                 <ModelField kind="sources" word={t("ui.ai.context_col_source")}>
-                  <SourceChips sources={row.sources} isOllama />
+                  <SourceChips
+                    sources={row.sources}
+                    engines={row.machines.map((machine) => machine.module)}
+                  />
                 </ModelField>
                 <ModelField kind="context" word={t("ui.ai.context_col_tokens")}>
                   {row.context_length}
@@ -332,10 +339,10 @@ export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
         />
       )}
 
-      {(detailedCloud !== null || detailedOllama !== null) && (
+      {(detailedCloud !== null || detailedEngine !== null) && (
         <ModelDetailsDialog
           cloud={detailedCloud}
-          ollama={detailedOllama}
+          engine={detailedEngine}
           range={range}
           usage={usage}
           onClose={() => {
@@ -550,10 +557,10 @@ function ModelDialog({ row, onSaved, onCancel }: ModelDialogProps) {
 }
 
 interface ModelDetailsDialogProps {
-  /** The cloud name shown, or null for an Ollama name. */
+  /** The cloud name shown, or null for an engine name. */
   cloud: AiCloudModelView | null;
-  /** The Ollama name shown, or null for a cloud name. */
-  ollama: AiOllamaModelView | null;
+  /** The engine name shown, or null for a cloud name. */
+  engine: AiEngineModelView | null;
   range: AiUsageRange;
   /** The page's usage read of the range; null while it has none. */
   usage: AiUsageResponse | null;
@@ -564,16 +571,16 @@ interface ModelDetailsDialogProps {
  * its use and its prices, or a machine's lengths. Edits nothing. */
 function ModelDetailsDialog({
   cloud,
-  ollama,
+  engine,
   range,
   usage,
   onClose,
 }: ModelDetailsDialogProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
-  const model = cloud?.model ?? ollama?.model ?? "";
-  const sources = cloud?.sources ?? ollama?.sources ?? [];
-  const machines = ollama?.machines ?? [];
+  const model = cloud?.model ?? engine?.model ?? "";
+  const sources = cloud?.sources ?? engine?.sources ?? [];
+  const machines = engine?.machines ?? [];
   const row = usage?.models.find((entry) => entry.model === model);
   const upstreams = new Map(
     (row?.upstreams ?? []).map((entry) => [entry.upstream, entry]),
@@ -625,15 +632,13 @@ function ModelDetailsDialog({
                 counters={upstreams.get(source.id)}
               />
             ))}
-            {ollama !== null &&
+            {engine !== null &&
               machines.map((machine) => (
                 <MachineBox
-                  key={machine.device_id}
+                  key={engineId(machine)}
                   machine={machine}
-                  length={ollama.context_length}
-                  counters={upstreams.get(
-                    OLLAMA_UPSTREAM_PREFIX + machine.device_id,
-                  )}
+                  length={engine.context_length}
+                  counters={upstreams.get(engineId(machine))}
                 />
               ))}
           </div>
@@ -699,7 +704,7 @@ function SourceBox({ source, counters }: SourceBoxProps) {
 }
 
 interface MachineBoxProps {
-  machine: AiOllamaModelMachineView;
+  machine: AiEngineModelMachineView;
   /** The name's length. */
   length: number;
   counters: AiUsageCounters | undefined;
@@ -713,13 +718,12 @@ function MachineBox({ machine, length, counters }: MachineBoxProps) {
   return (
     <div className="ai_model_box">
       <div className="ai_model_box_head">
-        <Link
-          to={ollamaSettingsPath(machine.device_id)}
-          className="ai_model_box_name"
-        >
+        <Link to={engineSettingsPath(machine)} className="ai_model_box_name">
           {machine.name}
         </Link>
-        <span className="key_card_type">{t("ui.module_title.ollama")}</span>
+        <span className="key_card_type">
+          {moduleTitle(machine.module, machine.module)}
+        </span>
       </div>
       <BoxUsage counters={counters} />
       <div className="ai_model_box_lengths">
@@ -825,17 +829,19 @@ function priceText(price: AiModelDefaultPrice | AiModelPrice | null): string {
 
 interface SourceChipsProps {
   sources: AiModelSourceView[];
-  /** Whether the Ollama chip comes first. */
-  isOllama?: boolean;
+  /** The engines that serve the name, whose chips come first. */
+  engines?: string[];
 }
 
-/** One chip per source, the accounts and then the providers. */
-function SourceChips({ sources, isOllama = false }: SourceChipsProps) {
+/** One chip per engine and per source, the accounts and then the providers. */
+function SourceChips({ sources, engines = [] }: SourceChipsProps) {
   return (
     <span className="ai_models_sources">
-      {isOllama && (
-        <span className="key_card_type">{t("ui.module_title.ollama")}</span>
-      )}
+      {[...new Set(engines)].map((module) => (
+        <span key={module} className="key_card_type">
+          {moduleTitle(module, module)}
+        </span>
+      ))}
       {sources.map((source) => (
         <span key={`${source.origin}:${source.id}`} className="key_card_type">
           {sourceLabel(source)}

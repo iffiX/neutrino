@@ -7,6 +7,7 @@ written into the served file in place: the gateway watches that file and
 reloads it without a restart, so no request in flight is cut.
 """
 
+import contextlib
 import hashlib
 import json
 import logging
@@ -36,10 +37,11 @@ from neutrino_hub.modules.cliproxyapi.config import (
 from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_AUTH_RELATIVE,
     CLIPROXYAPI_BINARY_PATH,
+    CLIPROXYAPI_ENGINES_RELATIVE,
+    CLIPROXYAPI_ENGINES_RETIRED_RELATIVES,
     CLIPROXYAPI_GENERATED_NAME,
     CLIPROXYAPI_HUB_KEY_NAME,
     CLIPROXYAPI_KEY_REFUSED_STATUSES,
-    CLIPROXYAPI_OLLAMA_PROVIDERS_RELATIVE,
     CLIPROXYAPI_RELOAD_POLL_S,
     CLIPROXYAPI_RELOAD_WAIT_S,
     CLIPROXYAPI_RESTART_WAIT_S,
@@ -55,16 +57,21 @@ from neutrino_hub.modules.cliproxyapi.management_key import (
 )
 from neutrino_hub.modules.cliproxyapi.renderer import (
     CliproxyApiConfigRenderer,
-    ollama_provider_id,
+    engine_provider_id,
 )
 from neutrino_hub.modules.ai.registry import AiProviderRegistry
+from neutrino_hub.modules.credentials.vault import unseal_bytes
 from neutrino_hub.modules.devices.constants import (
     DEVICE_CONFIG_DIR_NAME,
     DEVICE_ENABLED_ACCOUNTS_KEY,
+    DEVICE_ENGINE_KEY_KEY,
     DEVICE_INSTANCE_GATEWAY_KEY,
     DEVICE_MODULE_GATEWAY_KEY,
 )
-from neutrino_hub.modules.devices.module_table import gateway_module_names
+from neutrino_hub.modules.devices.module_table import (
+    gateway_module_names,
+    module_row,
+)
 
 LOGGER = logging.getLogger(__name__)
 
@@ -206,9 +213,32 @@ def _served_models_path() -> Path:
     return constants.UTILS_STATE_ROOT / CLIPROXYAPI_SERVED_MODELS_RELATIVE
 
 
-def _ollama_providers_path() -> Path:
+def _engines_path() -> Path:
     # Resolved per call, against the state root as it is right now.
-    return constants.UTILS_STATE_ROOT / CLIPROXYAPI_OLLAMA_PROVIDERS_RELATIVE
+    return constants.UTILS_STATE_ROOT / CLIPROXYAPI_ENGINES_RELATIVE
+
+
+def _is_engine(entry) -> bool:
+    """Whether one stored entry has an engine's shape."""
+    if not isinstance(entry, dict):
+        return False
+    address, models = entry.get("address"), entry.get("models")
+    return (
+        all(
+            isinstance(entry.get(key), str) and entry[key]
+            for key in ("module", "device_id")
+        )
+        and isinstance(address, str)
+        and (not address or _is_address(address))
+        and isinstance(models, list)
+        and all(
+            isinstance(model, dict)
+            and isinstance(model.get("name"), str)
+            and isinstance(model.get("setting_context_length"), int)
+            and isinstance(model.get("trained_context_length"), int)
+            for model in models
+        )
+    )
 
 
 def _is_address(address: str) -> bool:
@@ -229,52 +259,61 @@ def _read_served_models() -> list:
     return [name for name in models if isinstance(name, str) and name]
 
 
-def read_ollama_providers() -> list:
-    """The providers generated from each machine's Ollama, as last stored.
+def read_engines() -> list:
+    """The machines' engines with their models, as last stored.
 
     Returns:
-        ``{device_id, address, models}`` per stored provider whose device id
-        is set, whose address is ``host:port`` and that names a model;
-        empty when none is stored or the file does not read.
+        ``{module, device_id, address, models}`` each: ``address`` the hub's
+        forward to the engine as ``host:port``, empty while it does not
+        serve, and ``models`` ``{name, setting_context_length,
+        trained_context_length}`` each. An entry of another shape is left
+        out; empty when none is stored or the file does not read.
     """
     try:
-        held = json.loads(_ollama_providers_path().read_text(encoding="utf-8"))
+        held = json.loads(_engines_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
-    entries = held.get("providers") if isinstance(held, dict) else None
-    providers = []
-    for entry in entries if isinstance(entries, list) else []:
-        if not isinstance(entry, dict):
-            continue
-        device_id = entry.get("device_id")
-        address = entry.get("address")
-        models = entry.get("models")
-        if not isinstance(device_id, str) or not device_id:
-            continue
-        if not isinstance(address, str) or not _is_address(address):
-            continue
-        names = [name for name in models or [] if isinstance(name, str) and name]
-        if names:
-            providers.append(
-                {"device_id": device_id, "address": address, "models": names}
-            )
-    return providers
+    entries = held.get("engines") if isinstance(held, dict) else None
+    return [
+        entry
+        for entry in (entries if isinstance(entries, list) else [])
+        if _is_engine(entry)
+    ]
 
 
-def write_ollama_providers(providers: list) -> None:
-    """Store the providers generated from each machine's Ollama.
+def serving_engines() -> list:
+    """The machines' engines that are providers of the gateway now.
+
+    Returns:
+        ``{module, device_id, address, models}`` each, ``models`` the names;
+        an engine that does not serve or holds no model is left out.
+    """
+    return [
+        {**engine, "models": [model["name"] for model in engine["models"]]}
+        for engine in read_engines()
+        if engine["address"] and engine["models"]
+    ]
+
+
+def write_engines(engines: list) -> None:
+    """Store the machines' engines with their models.
 
     Args:
-        providers: ``{device_id, address, models}`` per provider.
+        engines: As :func:`read_engines` gives them.
 
     Raises:
         OSError: If the state file cannot be written.
     """
     write_generated(
-        _ollama_providers_path(),
-        json.dumps({"providers": providers}) + "\n",
-        mode=0o600,
+        _engines_path(), json.dumps({"engines": engines}) + "\n", mode=0o600
     )
+
+
+def remove_retired_engine_files() -> None:
+    """Delete the two files an earlier version kept the engines in."""
+    for relative in CLIPROXYAPI_ENGINES_RETIRED_RELATIVES:
+        with contextlib.suppress(OSError):
+            (constants.UTILS_STATE_ROOT / relative).unlink()
 
 
 def has_credentials() -> bool:
@@ -283,7 +322,7 @@ def has_credentials() -> bool:
     Returns:
         True when a token file is in the auth directory under the state root,
         an enabled provider with a key is in ``config/ai/providers.json``, or
-        a provider generated from a machine's Ollama is stored. A providers
+        a machine's engine serves. A providers
         file that does not parse counts as no provider.
     """
     try:
@@ -292,7 +331,7 @@ def has_credentials() -> bool:
         providers = []
     if any(provider.is_enabled and provider.secret_id for provider in providers):
         return True
-    if read_ollama_providers():
+    if serving_engines():
         return True
     try:
         paths = list((constants.UTILS_STATE_ROOT / CLIPROXYAPI_AUTH_RELATIVE).iterdir())
@@ -552,7 +591,7 @@ class CliproxyApiConfigApplier:
         }
         if management_key is None:
             management_key = resolve_management_key()
-        ollama_providers = read_ollama_providers()
+        engines = serving_engines()
         rendered = CliproxyApiConfigRenderer(
             config=config,
             providers=providers,
@@ -565,9 +604,11 @@ class CliproxyApiConfigApplier:
             module_keys=_opened_module_keys(),
             management_key=management_key,
             order=registry.serving_order(
-                [ollama_provider_id(held["device_id"]) for held in ollama_providers]
+                [engine_provider_id(e["module"], e["device_id"]) for e in engines]
             ),
-            ollama_providers=ollama_providers,
+            engines=[
+                {**engine, "key": _opened_engine_key(engine)} for engine in engines
+            ],
         ).render()
         return rendered, sum(1 for key in api_keys.values() if key)
 
@@ -581,6 +622,18 @@ def _opened_module_keys() -> list:
         except ValueError:
             continue
     return opened
+
+
+def _opened_engine_key(engine: dict) -> str:
+    """One engine's key opened from its module's file; empty when there is none or it does not open."""
+    try:
+        sealed = module_row(engine["module"]).sealed_field(DEVICE_ENGINE_KEY_KEY)
+        held = read_config(
+            f"{DEVICE_CONFIG_DIR_NAME}/{engine['device_id']}/{engine['module']}.json"
+        )
+        return unseal_bytes(held[sealed.key], sealed.aad).decode()
+    except (KeyError, FileNotFoundError, TypeError, ValueError):
+        return ""
 
 
 class CliproxyApiServedModelCache:

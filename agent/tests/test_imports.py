@@ -236,6 +236,7 @@ SURVIVING_MODULES = {
     "neutrino_agent.modules.ollama.darwin_applier",
     "neutrino_agent.modules.ollama.models_move",
     "neutrino_agent.modules.ollama.linux_applier",
+    "neutrino_agent.modules.ollama.model_list",
     "neutrino_agent.modules.ollama.runner",
     "neutrino_agent.modules.ollama.windows_applier",
     "neutrino_agent.modules.opencode",

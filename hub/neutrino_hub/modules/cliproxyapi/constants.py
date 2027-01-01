@@ -139,14 +139,17 @@ CLIPROXYAPI_SERVED_MODELS_TTL_S = 10.0
 # The served model list, beside the usage store. The panel reads it at its
 # start.
 CLIPROXYAPI_SERVED_MODELS_RELATIVE = "cliproxyapi/served_models.json"
-# The providers the hub generates from each machine's Ollama, beside the
-# usage store. Every render of the gateway reads it.
-CLIPROXYAPI_OLLAMA_PROVIDERS_RELATIVE = "cliproxyapi/ollama_providers.json"
-# The last catalog read, and each machine's Ollama models with their
-# lengths, beside the usage store. Every context length computation reads
-# both.
+# The machines' engines with their models, beside the usage store. Every
+# render of the gateway and every context length computation reads it. The
+# two files an earlier version kept them in are removed.
+CLIPROXYAPI_ENGINES_RELATIVE = "cliproxyapi/engine_providers.json"
+CLIPROXYAPI_ENGINES_RETIRED_RELATIVES = (
+    "cliproxyapi/ollama_providers.json",
+    "cliproxyapi/ollama_lengths.json",
+)
+# The last catalog read, beside the usage store. Every context length
+# computation reads it.
 CLIPROXYAPI_MODEL_CATALOG_RELATIVE = "cliproxyapi/model_catalog.json"
-CLIPROXYAPI_OLLAMA_LENGTHS_RELATIVE = "cliproxyapi/ollama_lengths.json"
 # Each account's last quota read from its vendor, and the last price list
 # read from models.dev that passed the hub's checks, beside the usage store.
 CLIPROXYAPI_ACCOUNT_QUOTA_RELATIVE = "cliproxyapi/account_quota.json"
@@ -155,13 +158,8 @@ CLIPROXYAPI_MODEL_PRICES_RELATIVE = "cliproxyapi/model_prices.json"
 CLIPROXYAPI_CATALOG_INTERVAL_S = 3 * 3600
 # How soon a catalog read that failed at the panel's start is tried again.
 CLIPROXYAPI_CATALOG_RETRY_S = 10
-# A generated provider's name before its device id, and the path of
-# Ollama's OpenAI-compatible API after its forward's address.
-CLIPROXYAPI_OLLAMA_PROVIDER_PREFIX = "ollama-"
-CLIPROXYAPI_OLLAMA_API_PATH = "/v1"
-# A machine's Ollama as a usage cell's upstream and in the serving order: this
-# before its device id.
-CLIPROXYAPI_OLLAMA_UPSTREAM_PREFIX = "ollama:"
+# The path of an engine's OpenAI-compatible API after its forward's address.
+CLIPROXYAPI_ENGINE_API_PATH = "/v1"
 # What the gateway names an OpenAI-compatible entry in its usage records:
 # this before the entry's name.
 CLIPROXYAPI_COMPATIBLE_PROVIDER_PREFIX = "openai-compatible-"

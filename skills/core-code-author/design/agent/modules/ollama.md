@@ -2,10 +2,10 @@
 
 The `ollama` module runs Ollama, the server its publisher builds (MIT), one
 instance per machine, on Linux, macOS and Windows. It runs language models
-on the machine and serves them on Ollama's HTTP API at `127.0.0.1:11434`.
-One applier per system sits behind one runner in
+on the machine and serves them on Ollama's HTTP API on the machine's
+loopback. One applier per system sits behind one runner in
 `agent/neutrino_agent/modules/ollama/`, and the layout, the environment, the
-published `port` entry and the model list are the same on every system.
+port and the model list are the same on every system.
 
 | | Linux | macOS | Windows |
 | --- | --- | --- | --- |
@@ -13,28 +13,29 @@ published `port` entry and the model list are the same on every system.
 | Data: the models, Ollama's key | `ollama_data/` under the state root, owned by the account, mode 700 | `ollama_data/` under the state root, owned by the account, mode 700 | `ollama_data\` under the state root, the account's to change by inheritance beside SYSTEM and the administrators, its access list set on its handle |
 | Runs as | the system account `neutrino_ollama` the module makes with `useradd --system`, the comment `neutrino ollama`, no login shell and the data directory as its home, in the groups `render` and `video` where the machine has them | the hidden account `neutrino_ollama`, made with `sysadminctl` the way Gitea makes its account, with the full name `Neutrino Ollama`, the shell `/usr/bin/false` and the data directory as its home | the hidden local account `neutrino_ollama` the module makes, with the full name `Neutrino Ollama` ([../module_template.md](../module_template.md), "A service's own account on Windows") |
 | Service | `neutrino_ollama.service`, disabled at **Stop** and enabled at **Start** | the LaunchDaemon `com.neutrino.ollama` with `UserName`, its output in `/Library/Logs/Neutrino/agent/ollama.log`, disabled with `launchctl disable` at **Stop** and enabled at **Start** | the scheduled task `neutrino_ollama` under the account's login, started at boot and again a minute after it stops, with no time limit, at the normal priority; disabled at **Stop** and enabled at **Start**; its output in `ollama_data\ollama.log` |
-| Listens on | `127.0.0.1:11434` alone | the same | the same |
+| Listens on | `127.0.0.1` alone, at the first free port from 11434 up | the same | the same |
 
 In every list of modules Ollama comes after Gitea, and the catalog lists it
 under `code`, after OpenCode ([../../ui_behavior.md](../../ui/ui_behavior.md),
 "The machine page").
 
 **The environment is the module's.** The service starts `ollama serve` with
-`OLLAMA_HOST=127.0.0.1:11434`, `OLLAMA_MODELS` the `models` folder of the
+`OLLAMA_HOST=127.0.0.1:<port>`, `OLLAMA_MODELS` the `models` folder of the
 data directory and `OLLAMA_NO_CLOUD=1`, and on Linux and macOS `HOME` the
 data directory, where Ollama keeps its own key in `.ollama`. Beside these it
 carries the variables of the hub's settings ("The settings are the hub's").
 
 | Rule | Reason |
 | --- | --- |
-| The server listens on `127.0.0.1` at 11434 alone, and the module opens no port in any firewall. | Ollama's API has no login: anything that reaches the port can chat, pull and delete models. 11434 is the port every tool and `ollama launch` use with no setting. |
+| The server listens on `127.0.0.1` alone, and the module opens no port in any firewall. | Ollama's API has no login: anything that reaches the port can chat, pull and delete models. |
+| The port is the first free one from 11434 up at the first `configure`, kept in the module's record `ollama.json`, which root alone reads. An install with no record keeps 11434. It is picked again only when another program holds it while the server is stopped. | 11434 is the port every tool and `ollama launch` use with no setting, and another engine or program can hold it. |
 | `OLLAMA_NO_CLOUD=1` turns off Ollama's cloud models. | The hub's AI gateway already serves cloud models; this module is for the models on the machine. |
 | The models are in the module's own data directory, never in an account's home. | One server serves every account, and the models are the module's data. |
 | On Windows the server runs as a scheduled task under the login of the module's own account, through the agent's PowerShell host, as `cmd.exe` running a script under the module's directory that sets the environment, with its output appended to the log. A **Stop** ends the task and every process of the module's program it started. | `ollama.exe` is no Windows service program, and the service control manager ends a program that does not answer it. A server that runs as SYSTEM turns any file write a request can cause into one of SYSTEM's, and the port has no login. Task Scheduler sets no environment of its own. |
 | On Windows the `account` step gives the data directory to the account where its own entries do not name it: its access list is set whole on its handle, and what it holds takes the account's entry by inheritance. The task is registered again under the account at the next `configure`. | An earlier build ran the server as SYSTEM and kept the data directory to SYSTEM and the administrators. |
 | On Windows the account lists the state root and the agent's folder above it, an entry for the account on each, inherited by nothing, which the uninstall takes off before it removes the account. | Ollama resolves the path of each model's manifest through every folder above it, listing each one for the folder's name. In the lab, without the entries, Ollama read every manifest as "Access is denied" and listed no model; with them it listed and ran the model. The Users group passes through those two folders and lists neither. |
 | On Linux the module's unit carries `OOMPolicy=continue`: when the kernel ends one of Ollama's runners for memory, only that runner's model leaves memory, and the server goes on serving the others. A person's unit keeps its own policy, since its drop-in holds the settings' variables alone. | systemd's default for a service, `OOMPolicy=stop`, stops the whole unit when the kernel ends any process of it. In the lab, with 4 GiB of memory, a model too large for it at 65536 tokens had its runner ended three times out of three, and twice systemd stopped the server for it and started it again 3 seconds later with no model in memory, cutting every request in flight. The agent's own unit carries the same policy. |
-| A `configure` that runs the server waits until `GET /api/version` answers on `127.0.0.1:11434`, at most 60 seconds, and otherwise fails `apply_failed {detail}`, the detail naming the port and the last line of the server's output. | In the lab a restart answered in 0.11 seconds; a server that does not answer in a minute has failed. |
+| A `configure` that runs the server waits until `GET /api/version` answers on its port, at most 60 seconds, and otherwise fails `apply_failed {detail}`, the detail naming the port and the last line of the server's output. | In the lab a restart answered in 0.11 seconds; a server that does not answer in a minute has failed. |
 
 **The settings are the hub's.** The module's configuration is
 `{keep_alive, context_length, gpus}`. The hub keeps it in
@@ -101,81 +102,72 @@ the copy the way it came, after which the module installs its own server.
 
 | Rule | Reason |
 | --- | --- |
-| A report reads the copy from files alone: the package database, the file version resource or `Info.plist`, and runs nothing of the person's. Where they name no version, the version is the one the server on 11434 answers while the module's own program is absent, and empty otherwise. | A report runs every few seconds as root, and a program of the person's is no program the agent runs. |
+| A report reads the copy from files alone: the package database, the file version resource or `Info.plist`, and runs nothing of the person's. Where they name no version, the version is the one the server on the module's port answers while the module's own program is absent, and empty otherwise. | A report runs every few seconds as root, and a program of the person's is no program the agent runs. |
 | The removal on Windows runs nothing from a profile. | The account writes its profile, so `unins000.exe` there can be any program of the account's, and the agent runs as SYSTEM. |
 | The models move into the module's `models` folder before anything is removed, file by file, as a rename on one filesystem and a copy then a delete across two. A blob or a manifest the module's folder already holds stays and the copy's is dropped; a link and a file with a second name are never followed or carried along. Each folder of the copy is opened below the one above it, with `O_NOFOLLOW` on Linux and macOS and on a handle Windows resolves to the path asked, and each file is moved by name inside its folder's descriptor or on its own handle. The moved files are given to `neutrino_ollama`, and on Windows take the folder's inherited access. | Ollama's blobs are named by their digest and its manifests by the model's name, so the two folders merge with nothing downloaded again. The copy's account can swap a folder of it for a link while the move runs, and a path checked once holds only until then. |
 | The removal fails `conflict_remove_failed {detail}` while the copy still stands. | The person reads why the module is still held back. |
 
 | Every `verify` and every read of the program's version runs with `OLLAMA_MODELS` naming the module's `models` folder ([../module_install.md](../module_install.md), "One presence check"). | Ollama's `--version` stops with `$HOME is not defined` while neither names a folder, and the agent's LaunchDaemon on macOS has no `HOME`: on the lab Mac the first install ended `install_unconfirmed`. |
 | The Linux entries' `verify` is the module's program with `--version`. | The module's own program is the one it runs. |
-| The hub takes no Ollama over at a report. | A person's Ollama has no configuration to import, and the row's own state is enough to publish its port and list its models. |
+| The hub takes no Ollama over at a report. | A person's Ollama has no configuration to import. |
 
-**What a report reads.** `details` is `{is_running, port, version}`:
-`is_running` whether `GET /api/version` answers on `127.0.0.1:11434` within
-a second, `port` 11434, `version` the version the server answers, else the
-module's program's `--version`, read once per program file. No report
-carries a model.
+**What a report reads.** `details` is `{version}` with the module's `engine`
+beside it ([../module_template.md](../module_template.md), "An engine of the
+AI gateway"). `version` is the one the server answers, else the module's
+program's `--version`, read once per program file. `engine` is there while
+the module's own service runs, its port answers and its models were read:
 
-**The port is the `api` entry of the Ollama app.** The hub publishes the app
-`ollama_<device id>`, titled `Ollama`, with one TCP `port` entry named
-`api` at 11434 ([../../protocol.md](../../protocol.md), "Apps"), while the
-machine's row reads `installed`, `stopped` or `running` and its details
-name the port. The entry is healthy while `details.is_running` is true. A
-client forwards it at its local port, as it forwards Gitea's `ssh` entry;
-Ollama accepts a request whose `Host` is `127.0.0.1` at any port, so a
-tool on the client reaches the API at `http://127.0.0.1:<local port>`.
-Ollama has no page, so the app has no `web` entry and no App share.
+| Field | Where it comes from |
+| --- | --- |
+| `port` | the module's record `ollama.json` under its directory |
+| a model's `name` | `GET /api/tags`, but for a model whose `POST /api/show` answer lists `capabilities` without `completion` |
+| `setting_context_length` | the `num_ctx` line of `parameters` in the `/api/show` answer, else the module's `context_length` setting |
+| `trained_context_length` | `<architecture>.context_length` of `model_info` in the same answer, `<architecture>` being its `general.architecture`; 0 where it names none |
+
+| Rule | Reason |
+| --- | --- |
+| The agent reads the list again when a file under `models/manifests/` changed since the last good read, when the last read failed, and when it is 10 minutes old. A report with none of the three takes the list it has. | Ollama keeps one manifest per model there, so a pull or a removal by any program changes it, and the next report, at most 5 seconds later, carries the new list. Every request is a line in the server's journal, and a report every 5 seconds would fill it. |
+| `/api/show` is asked once per digest of a model. | It reads the model's file, and its answer stays until a pull of a new version changes the digest. |
+| A read runs on a thread of its own, and a report waits for it a second at most. | A server loading a large model on a CPU can answer late, and a late report reads as a machine in trouble. |
+| A model whose `/api/show` was not read, or whose answer lists no `capabilities`, counts as one that answers a chat. | Ollama names `embedding` alone for an embedding model. The Models panel of this tab still lists one. |
+| Ollama takes no key: it ignores `engine_key`, and the gateway's requests carry it all the same. | In the lab 0.40.21 answered the chat, Messages and Responses formats with a bearer token, an `x-api-key` and neither alike. |
+
+The module publishes no app and no entry: its models reach a person through
+the hub's AI gateway.
 
 **The model list is the hub's, through a forward of its own.** The hub's
 Python asks its own transport for a forward on the hub's loopback,
 `forward_start {binding_id, listen, protocol, open}` with `listen`
-`127.0.0.1:0` and `open` `{kind: connect, port: 11434, protocol: tcp}`
+`127.0.0.1:0` and `open` `{kind: connect, port: <the reported port>,
+protocol: tcp}`
 ([../../transport.md](../../transport.md), "The hub's local channel"), and
 calls Ollama's own API through it with a plain HTTP client: `GET /api/tags`
-and `GET /api/ps` to list, `POST /api/show` for a model's trained length,
-`POST /api/pull` streamed to pull, `DELETE
-/api/delete` to remove, and `POST /api/generate` with `keep_alive` -1 to
-load and 0 to unload. The agent publishes the port and carries nothing else
-for the models: no verb and no field of the report.
+and `GET /api/ps` to list, `POST /api/pull` streamed to pull,
+`DELETE /api/delete` to remove, and `POST /api/generate` with `keep_alive` -1 to
+load and 0 to unload. No verb of the agent's is about a model.
 
 | Rule | Reason |
 | --- | --- |
-| The hub keeps one forward per machine whose Ollama row reports `is_running`, starts it at the report that first says so and stops it at the report that says no more, at the machine's leave and when the module is uninstalled. A new control connection to the transport finds no forward, and the hub starts them again. | A forward lasts while the control connection that started it is open, and the transport keeps only what is live. |
+| The hub keeps one forward per machine whose Ollama row reports its `engine`, starts it at the report that first does and stops it at the report that does no more, at the machine's leave and when the module is uninstalled. A new control connection to the transport finds no forward, and the hub starts them again. | A forward lasts while the control connection that started it is open, and the transport keeps only what is live. |
 | A pull is a background task of the hub's, one at a time per machine, in the order the person pressed **Pull**; a further **Pull** waits behind the running one. Closing the page or leaving it does not stop it, and the page shows its progress when it comes back. **Cancel** ends a running pull by closing its connection, and takes a waiting one off the queue. | A model is gigabytes, and a pull outlives the page that asked for it. Ollama keeps the layers a cut pull fetched, so a pull of the same name later goes on from them. |
 | The pull's progress is the sum of each layer's `completed` and `total` that `/api/pull` streams, and its speed the bytes of the last 5 seconds. The panel reads the view every 2 seconds while a pull runs or waits ([../../ui_behavior.md](../../ui/ui_behavior.md), "The machine page"). | The hub holds the progress, so a page that comes back draws it at once. |
 | A pull that fails stays a row with its code, `ollama_pull_failed {name, detail}` and Ollama's own words, until the person dismisses it with **Cancel**. | The person reads why the model is not there. |
 | A name is any name Ollama takes: a library name such as `qwen2.5:7b`, `hf.co/<owner>/<repository>:<quantization>` or `modelscope.cn/<owner>/<repository>:<quantization>`. The hub refuses `ollama_model_name_invalid {name}` for a name that is empty, longer than 200 characters, or holds a character other than a letter, a digit, `.`, `_`, `-`, `:` and `/`. | ModelScope serves Ollama's registry protocol for its GGUF repositories, the way in mainland China. The hub keeps no catalog of models of its own. |
 | A call that does not reach Ollama answers `ollama_unreachable {detail}`. | The machine's row says whether the module runs; this code says the call itself failed. |
-| A model in memory carries the length it loaded at, `context_length` as `/api/ps` names it, and the Models panel shows it under the model's memory. | The length a model holds can be shorter than the setting: a model trained for fewer tokens loads at its own, as `qwen2.5:0.5b` at 32768 under 65536, and the panel shows what a tool gets. `ollama ps` shows the same number in its `CONTEXT` column. The hub reads it with the rest of `/api/ps`, so no report carries it. |
+| A model in memory carries the length it loaded at, `context_length` as `/api/ps` names it, and the Models panel shows it under the model's memory. | The length a model holds can be shorter than the setting: a model trained for fewer tokens loads at its own, as `qwen2.5:0.5b` at 32768 under 65536, and the panel shows what a tool gets. `ollama ps` shows the same number in its `CONTEXT` column. The hub reads it with the rest of `/api/ps`. |
 | **Load** loads a model with `keep_alive` -1, which keeps it in memory until **Unload**, and the hub adds its name to `kept_models` in the machine's `ollama.json`. **Unload** and **Remove** take the name off. A request that names no `keep_alive`, as every request through the AI gateway, leaves a loaded model's time as it is, so a kept model stays and a model a request loaded leaves memory after the idle unload time. | Ollama sets a loaded model's time from a request that names one and keeps it otherwise. |
 | The hub loads every kept model the machine's `/api/ps` does not list: at once when its forward to the machine starts, and every 10 seconds for a machine that holds a kept model. A kept model is back within 10 seconds of a restart of the server, whoever restarted it, and at the machine's first report after a reboot, plus the time it takes to load. | A settings change, a person, a crash and a reboot each restart the server with nothing in memory, and `/api/ps` is where the hub sees it. One call through the forward every 10 seconds costs nothing beside a load. |
 | A load runs on a thread of its own, at most one per model. The press does not wait for it: the view marks the model `is_loading` until it ends. One that fails is tried again 5 minutes later, or at the next **Load**. A load that ends after its name was taken off unloads the model. | A large model takes minutes to load on a CPU, and one that does not fit in memory fails the same way each time. |
 | `kept_models` is the hub's alone: the module's `config` never carries it, and changing it pushes nothing to the machine. | A model the person keeps changes nothing the server starts with. |
 
-**Every machine's Ollama feeds the hub's AI gateway.** While the machine is
-online and its Ollama runs with at least one model, the hub adds an
-OpenAI-compatible provider to the gateway at the forward above, under
-`/v1`, serving the names `/api/tags` returns with no machine name in front,
-but an embedding model
+**Every machine's Ollama feeds the hub's AI gateway** as every engine does
 ([../../hub_components/ai.md](../../hub_components/ai.md), "Every machine's
-Ollama"). Every program that goes through the gateway can then use them,
-the AI tools of a client and of a managed machine among them, and the same
-name on two machines goes to the one higher in the AI page's **Providers**
-list. The provider goes while the
-machine is offline and when its Ollama stops, is uninstalled or holds no
-model. The AI page lists it as a row that is dragged into its place and links
-to this tab's **Models** panel. The agent carries nothing more for it.
-
-The AI tools of every machine and client are given each of these models'
-context length: the smaller of the model's setting and its trained length,
-which the hub reads with `POST /api/show`, the setting being the `num_ctx`
-its Modelfile sets and this tab's `context_length` while it sets none, and
-the smallest over every machine whose Ollama holds the model while the
-module is installed, online or not. The AI page's **Models**
-panel shows the length, each machine's setting and the trained length, and
-links each machine's name to this tab
-([../../hub_components/ai.md](../../hub_components/ai.md), "Each model's
-context length").
+engines" and "An engine name's length"). Ollama starts a model with the
+server's length, then the Modelfile's own parameters, then the request's,
+each one replacing the one before (`server/routes.go` of 0.40.16), and
+lowers a length above the trained one to it; a request through the gateway
+names no length, so the length the tools are given is the one the model
+loads at.
 
 **Uninstall takes the module's software, and the data the person checks**:
 the unit, the LaunchDaemon or the task, its script and the program always

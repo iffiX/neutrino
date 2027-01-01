@@ -10,10 +10,14 @@ OLLAMA_DATA_DIR_NAME = "ollama_data"
 OLLAMA_MODELS_DIR_NAME = "models"
 OLLAMA_OWN_DIR_NAME = ".ollama"
 
-# The one address and port the server listens on, and the environment every
-# system's service starts it with beside these.
+# The address the server listens on, the port its pick starts from, which an
+# install of an earlier version keeps, and the environment every system's
+# service starts it with beside these.
 OLLAMA_HOST = "127.0.0.1"
-OLLAMA_PORT = 11434
+OLLAMA_BASE_PORT = 11434
+# The module's record, root-only under its directory: the port it took.
+OLLAMA_RECORD_NAME = "ollama"
+OLLAMA_RECORD_FIELDS = ("account", "port")
 OLLAMA_ENVIRONMENT = {"OLLAMA_NO_CLOUD": "1"}
 # What the server is started with.
 OLLAMA_SERVE_ARGUMENTS = ("serve",)
@@ -33,6 +37,21 @@ OLLAMA_VERSION_MARKERS = ("ollama version is ", "client version is ")
 # often it looks.
 OLLAMA_START_WAIT_S = 60.0
 OLLAMA_START_POLL_S = 0.5
+
+# The reads of the models the report carries: the routes, the capability of a
+# model that answers a chat, the Modelfile's parameter of its context length,
+# how long one answer may take and the most of it that is read, how long a
+# report waits for a read, and how old a list may be while no model changed.
+OLLAMA_TAGS_PATH = "/api/tags"
+OLLAMA_SHOW_PATH = "/api/show"
+OLLAMA_COMPLETION_CAPABILITY = "completion"
+OLLAMA_CONTEXT_PARAMETER = "num_ctx"
+OLLAMA_API_TIMEOUT_S = 10.0
+OLLAMA_API_ANSWER_LIMIT_BYTES = 16 * 1024 * 1024
+OLLAMA_LIST_WAIT_S = 1.0
+OLLAMA_LIST_TTL_S = 600.0
+# The folder of the models folder that holds one file per model.
+OLLAMA_MANIFESTS_DIR_NAME = "manifests"
 
 # The name a person's copy is reported by.
 OLLAMA_TITLE = "Ollama"

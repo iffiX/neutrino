@@ -954,24 +954,27 @@ class StubHubForwards:
         return None
 
 
-class StubOllamaGateway:
-    """The gateway's Ollama providers, recording each machine refreshed and each forget."""
+class StubEngineProviders:
+    """The gateway's engine providers, holding each reported port and counting each forget."""
 
     def __init__(self):
-        self.refreshed: list = []
+        self.ports: dict = {}
         self.forgotten = 0
 
-    def follow(self, device_id, address) -> None:
-        return None
+    def port(self, module, device_id) -> int:
+        return self.ports.get((module, device_id), 0)
+
+    def follow(self, module, device_id, engine, address="") -> None:
+        self.ports[module, device_id] = engine["port"] if engine else 0
 
     def forget_all(self) -> None:
         self.forgotten += 1
 
-    def drop(self, device_id) -> None:
+    def forget(self, device_id, module="") -> None:
         return None
 
-    def refresh(self, device_id) -> None:
-        self.refreshed.append(device_id)
+    def drop(self, device_id) -> None:
+        return None
 
 
 class StubOllamaKeptModels:
@@ -1058,7 +1061,7 @@ class FakeModuleRuntime:
         self.agent_sessions = FakeChannelSessions(online)
         self.published_services = StubPublishedServices()
         self.hub_forwards = StubHubForwards()
-        self.ollama_gateway = StubOllamaGateway()
+        self.engine_providers = StubEngineProviders()
         self.ollama_kept = StubOllamaKeptModels()
         self.desired_states = DesiredStateStore()
         self.module_releases = ModuleReleaseStore(path=None)

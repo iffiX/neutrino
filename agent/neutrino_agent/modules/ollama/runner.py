@@ -4,15 +4,16 @@ The program is the publisher's release archive, which comes down a package
 stream: on Linux a ``tar_zst`` unpacked through the system's ``zstd``, on
 Windows a zip and on macOS a tarball, each unpacked under ``ollama/`` in the
 module's directory. The system's applier runs it as a service of its own on
-``127.0.0.1:11434``: a systemd unit of the account ``neutrino_ollama`` on
-Linux, a LaunchDaemon of the hidden account of that name on macOS, a
-scheduled task of SYSTEM's on Windows, each with the variables of the
+loopback, at the first free port from 11434 up, which the module keeps: a
+systemd unit of the account ``neutrino_ollama`` on Linux, a LaunchDaemon of
+the hidden account of that name on macOS, a scheduled task of SYSTEM's on Windows, each with the variables of the
 hub's settings. A person's own Ollama, the publisher's install script or a
 package on Linux and the publisher's app on Windows and macOS, is a
 conflict: the row names it, and the person's press removes it the way it
-came, its models moved into the module's models folder first. The models
-are the hub's to read and change through Ollama's own API; no report
-carries one.
+came, its models moved into the module's models folder first. While the
+module's own server answers, the report carries its port and its chat models
+as the module's ``engine`` (agent/module_template.md, "An engine of the AI
+gateway"). A person's copy has none.
 
 Not pure: drives Ollama through its applier.
 """
@@ -40,11 +41,14 @@ from neutrino_agent.constants import (
 from neutrino_agent.exceptions import ModuleApplyError, PlatformUnsupportedError
 from neutrino_agent.modules.ollama.config import OllamaConfig
 from neutrino_agent.modules.ollama.constants import (
+    OLLAMA_BASE_PORT,
     OLLAMA_HOST,
+    OLLAMA_MANIFESTS_DIR_NAME,
     OLLAMA_MODELS_DIR_NAME,
     OLLAMA_NAME,
-    OLLAMA_PORT,
     OLLAMA_PROBE_TIMEOUT_S,
+    OLLAMA_RECORD_FIELDS,
+    OLLAMA_RECORD_NAME,
     OLLAMA_START_POLL_S,
     OLLAMA_START_WAIT_S,
     OLLAMA_TITLE,
@@ -55,6 +59,7 @@ from neutrino_agent.modules.ollama.constants import (
 )
 from neutrino_agent.modules.ollama.darwin_applier import OllamaDarwinApplier
 from neutrino_agent.modules.ollama.linux_applier import OllamaLinuxApplier
+from neutrino_agent.modules.ollama.model_list import OllamaModelList
 from neutrino_agent.modules.ollama.windows_applier import OllamaWindowsApplier
 from neutrino_agent.modules.shared.base import ModuleRunner, ModuleStep
 from neutrino_agent.modules.shared.conflict import conflict
@@ -63,22 +68,26 @@ from neutrino_agent.modules.shared.log_tail import file_tail
 from neutrino_agent.modules.shared.loopback_port import (
     is_listening as loopback_is_listening,
 )
+from neutrino_agent.modules.shared.loopback_port import is_port_free, pick_port
 from neutrino_agent.modules.shared.package import (
     joiner,
     program_stamp,
     unpack_artifact,
 )
+from neutrino_agent.modules.shared.record_store import InstanceRecordStore
 from neutrino_agent.modules.shared.step_locks import SYSTEM_ACCOUNTS_LOCKS
 from neutrino_agent.modules.shared.subprocess_run import (
     command_detail,
     units_journal,
 )
+from neutrino_agent.modules.shared.subprocess_run import run as run_command
+from neutrino_agent.modules.shared.windows_acl import leave_to_system
 
 # Runs the program's ``--version``; tests stand a fake in its place.
 run_program = subprocess.run
 
 
-def server_version(port: int = OLLAMA_PORT, timeout_s: float = OLLAMA_PROBE_TIMEOUT_S):
+def server_version(port: int, timeout_s: float = OLLAMA_PROBE_TIMEOUT_S):
     """The version the server on loopback answers, None when nothing answers.
 
     Args:
@@ -156,7 +165,9 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
         publish=None,
         applier=None,
         read_version=server_version,
-        is_listening=None,
+        is_listening=loopback_is_listening,
+        is_free=is_port_free,
+        models=None,
         clock=time.monotonic,
         sleep=time.sleep,
     ):
@@ -166,10 +177,13 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
             log: Callable used for progress messages.
             publish: Called with ``(name, status)`` for transient states.
             applier: The system's applier; None picks the platform's own.
-            read_version: Called with no argument; the version the server
-                on ``127.0.0.1:11434`` answers, None when nothing answers.
-            is_listening: Called with no argument; whether something accepts
-                a connection on ``127.0.0.1:11434`` now. None connects.
+            read_version: Called with a port; the version the server on it
+                answers, None when nothing answers.
+            is_listening: Called with a port; whether something accepts a
+                connection on it now.
+            is_free: Answers whether a loopback port can be bound now.
+            models: The server's model list, as :class:`OllamaModelList`;
+                None makes it.
             clock: The monotonic clock the wait for the server and the
                 version's age are read on.
             sleep: Waits between two looks at the server.
@@ -182,11 +196,34 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
             applier if applier is not None else ollama_applier_for(platform, log)
         )
         self._read_version = read_version
-        self._is_listening = (
-            is_listening
-            if is_listening is not None
-            else functools.partial(loopback_is_listening, OLLAMA_PORT)
+        self._is_listening = is_listening
+        self._is_free = is_free
+        self._records = InstanceRecordStore(
+            directory=self.module_dir,
+            fields=OLLAMA_RECORD_FIELDS,
+            seal=(
+                functools.partial(leave_to_system, run_command)
+                if platform.os_name == "windows"
+                else None
+            ),
         )
+        self._models = (
+            models
+            if models is not None
+            else OllamaModelList(
+                manifests_dir=joiner(platform.os_name)(
+                    self._applier.data_dir,
+                    OLLAMA_MODELS_DIR_NAME,
+                    OLLAMA_MANIFESTS_DIR_NAME,
+                ),
+                log=log,
+            )
+        )
+        # The settings the state named last, None before a state.
+        self._config = None
+        # Whether the module's service ran at the last look, which a report
+        # takes right before the details.
+        self._is_service_active = False
         self._clock = clock
         self._sleep = sleep
         # The program file the version was read from, and that version.
@@ -197,6 +234,14 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
         # silent since.
         self._answered = None
         self._answered_at = None
+
+    def take_config(self, config: dict) -> None:
+        """Take the settings the state names, whose context length the model list carries.
+
+        Args:
+            config: ``{keep_alive, context_length, gpus}``.
+        """
+        self._config = OllamaConfig.from_dict(config)
 
     def verify(self, recipe: dict) -> bool:
         """Whether the module's own Ollama is on the machine.
@@ -278,9 +323,9 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
         if (
             not version
             and not os.path.isfile(self._applier.program_path)
-            and self._is_listening()
+            and self._is_listening(self._port())
         ):
-            version = self._server_version() or ""
+            version = self._server_version(self._port()) or ""
         return conflict(OLLAMA_TITLE, version, self._applier.copy_source(copy))
 
     def remove_conflict(self) -> None:
@@ -397,7 +442,8 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
 
     def is_active(self) -> bool:
         """Whether the module's service runs."""
-        return self._applier.is_active()
+        self._is_service_active = bool(self._applier.is_active())
+        return self._is_service_active
 
     def journal_units(self) -> list:
         """The module's unit on Linux; none elsewhere."""
@@ -419,22 +465,50 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
         return self._with_agent_lines(own, lines)
 
     def details(self, recipe: dict) -> dict:
-        """Whether the server answers, its port and its version.
+        """The version, and the engine the module is to the AI gateway while its server answers.
 
         Args:
             recipe: The module's recipe.
 
         Returns:
-            ``{"is_running", "port", "version"}``.
+            ``{"version", "engine"}``, ``engine`` ``{port, models}`` while
+            the module's own service runs, its port answers and its models
+            were read, and left out otherwise.
         """
-        is_running = bool(self._is_listening())
-        version = (self._server_version() or "") if is_running else ""
-        if not version:
-            version = self._program_version()
-        return {"is_running": is_running, "port": OLLAMA_PORT, "version": version}
+        port = self._port()
+        is_serving = self._is_service_active and bool(self._is_listening(port))
+        version = (self._server_version(port) or "") if is_serving else ""
+        found = {"version": version or self._program_version()}
+        models = None
+        if is_serving and self._config is not None:
+            models = self._models.models(port, self._config.context_length)
+        if models is not None:
+            found["engine"] = {"port": port, "models": models}
+        return found
 
-    def _server_version(self):
+    def _port(self) -> int:
+        """The port the module keeps; the base one before its first pick."""
+        kept = self._records.kept_ports().get(OLLAMA_RECORD_NAME, 0)
+        return kept or OLLAMA_BASE_PORT
+
+    def _take_port(self) -> int:
+        """The port the server runs on, kept in the record: the kept one while it is the server's or free, else the first free one from the base up.
+
+        Raises:
+            OSError: When no port is free, or the record cannot be written.
+        """
+        port = self._port()
+        if not self._applier.is_active() and not self._is_free(port):
+            port = pick_port(OLLAMA_BASE_PORT, is_free=self._is_free)
+            self._log(f"ollama: takes port {port}")
+        self._records.write({"account": OLLAMA_RECORD_NAME, "port": port})
+        return port
+
+    def _server_version(self, port: int):
         """The version the server answers, asked at most every 10 minutes while the port stays open.
+
+        Args:
+            port: The server's port.
 
         Returns:
             The version, empty when it names none; None when nothing
@@ -446,7 +520,7 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
             or self._answered is None
             or now - self._answered_at >= OLLAMA_VERSION_TTL_S
         ):
-            self._answered = self._read_version()
+            self._answered = self._read_version(port)
             self._answered_at = now
         return self._answered
 
@@ -454,13 +528,16 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
         """Write the service with the settings; with ``is_started`` run it and wait until it answers."""
         environment = OllamaConfig.from_dict(config).environment(self._platform.os_name)
         try:
-            note = self._applier.apply(environment=environment, is_started=is_started)
+            port = self._take_port()
+            note = self._applier.apply(
+                port=port, environment=environment, is_started=is_started
+            )
         except (OSError, subprocess.SubprocessError) as error:
             raise ModuleApplyError(
                 "apply_failed", {"detail": command_detail(error)[:500]}
             )
         if is_started:
-            self._wait_for_server()
+            self._wait_for_server(port)
         self._log(f"ollama: {note}")
 
     def _run_apply_stopped(self, config: dict, context) -> None:
@@ -472,8 +549,8 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
         if self._applier.ensure_account(log=self._log):
             self._log(f"ollama: gave its data to {self._applier.account}")
 
-    def _wait_for_server(self) -> None:
-        """Wait until the server answers on ``127.0.0.1:11434``.
+    def _wait_for_server(self, port: int) -> None:
+        """Wait until the server answers on its port.
 
         Raises:
             ModuleApplyError: ``apply_failed {detail}`` naming the port and
@@ -481,9 +558,9 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
         """
         deadline = self._clock() + OLLAMA_START_WAIT_S
         self._answered_at = None
-        while self._read_version() is None:
+        while self._read_version(port) is None:
             if self._clock() >= deadline:
-                detail = f"ollama did not answer on {OLLAMA_HOST}:{OLLAMA_PORT}"
+                detail = f"ollama did not answer on {OLLAMA_HOST}:{port}"
                 said = self._last_words()
                 if said:
                     detail += f": {said}"

@@ -122,6 +122,7 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_INSTANCE_LOGIN_KEY,
     DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
     DEVICE_MODULES_FILE,
+    DEVICE_ENGINE_KEY_KEY,
     DEVICE_OLLAMA_CONTEXT_LENGTH_DEFAULT,
     DEVICE_OLLAMA_CONTEXT_LENGTH_KEY,
     DEVICE_OLLAMA_CONTEXT_LENGTH_MAX,
@@ -162,6 +163,7 @@ from neutrino_hub.modules.devices.module_table import (
     SEALED_KIND_SSH_KEY,
     DeviceModuleRow,
     account_layer_rows,
+    engine_module_names,
     launcher_program_names,
     gateway_container_names,
     gateway_instance_names,
@@ -185,8 +187,6 @@ from neutrino_hub.modules.services.constants import (
     SERVICES_ENTRY_WEB,
     SERVICES_GITEA_ID,
     SERVICES_GITEA_TITLE,
-    SERVICES_OLLAMA_ID,
-    SERVICES_OLLAMA_TITLE,
     SERVICES_HERMES_WEBUI_ID,
     SERVICES_HERMES_WEBUI_TITLE,
     SERVICES_MACHINE_SLUG_FALLBACK,
@@ -270,7 +270,7 @@ def machine_apps(store: "DesiredStateStore", key: str) -> dict:
     """Every app the hub composes for one machine, by id, with its title.
 
     The set the local names are told apart in: each enabled account's
-    instance of a program run as an account, Gitea, Ollama, ComfyUI, the SSH
+    instance of a program run as an account, Gitea, ComfyUI, the SSH
     server, Hermes WebUI, Ayakaleaf, AstrBot and the containers the
     Containers module declares.
 
@@ -283,7 +283,6 @@ def machine_apps(store: "DesiredStateStore", key: str) -> dict:
     """
     titles = {
         f"{SERVICES_GITEA_ID}_{key}": SERVICES_GITEA_TITLE,
-        f"{SERVICES_OLLAMA_ID}_{key}": SERVICES_OLLAMA_TITLE,
         f"{SERVICES_COMFYUI_ID}_{key}": SERVICES_COMFYUI_TITLE,
         f"{SERVICES_SSH_SERVER_ID}_{key}": SERVICES_SSH_SERVER_TITLE,
         f"{SERVICES_HERMES_WEBUI_ID}_{key}": SERVICES_HERMES_WEBUI_TITLE,
@@ -610,7 +609,8 @@ def ollama_agent_config(stored: dict) -> dict:
     """What the agent is sent for the Ollama module. Pure.
 
     Args:
-        stored: ``ollama.json``: the settings and ``kept_models``.
+        stored: ``ollama.json``: the settings, ``kept_models`` and the
+            engine's sealed key.
 
     Returns:
         ``{keep_alive, context_length}``, with ``gpus`` beside them while a
@@ -1872,7 +1872,7 @@ class DesiredStateStore:
             :func:`account_layer_agent_config` composes it, the file share
             with the networks its shares answer, Gitea with its address, the
             secrets it signs with and its SSH entry's local port, Ollama
-            with its settings alone, ComfyUI with its secret opened, its
+            with its settings and its key, ComfyUI with its secret opened, its
             names, its settings, the default account and the command line
             programs installed, Containers
             as :func:`podman_agent_config` composes it with the hub
@@ -1974,6 +1974,12 @@ class DesiredStateStore:
                 models=ai_models,
                 context_lengths=ai_lengths,
                 is_gateway_used=self.is_gateway_used(key, name),
+            )
+        if name in engine_module_names():
+            sealed = module_row(name).sealed_field(DEVICE_ENGINE_KEY_KEY)
+            config.pop(sealed.key, None)
+            config[sealed.opened_key] = _unsealed_text(
+                stored.get(sealed.key), sealed.aad
             )
         held = load_module_manifests() if manifests is None else manifests
         if guest_login_of(held, name) == DEVICE_GUEST_LOGIN_GUEST_ACCOUNT:

@@ -389,7 +389,7 @@ def _start_samplers() -> None:
 
     Each watches something no write announces: what the gateway metered and
     its model catalog, the models.dev prices, what the interfaces are doing, what each module's
-    publisher released, the models of each machine's Ollama, and, with the
+    publisher released, the machines' engines, and, with the
     proxy, what every exit node measures. Each publishes an event when its reading moves, so no page
     has to ask on a timer. The traffic history counts every interface's bytes
     beside them.
@@ -410,7 +410,7 @@ def _start_samplers() -> None:
     runtime.model_prices.start()
     runtime.link_sampler.start()
     runtime.address_sampler.start()
-    runtime.ollama_gateway.start()
+    runtime.engine_providers.start()
     runtime.ollama_kept.start()
     runtime.release_sampler.start()
     runtime.enrollment_sweeper.start()

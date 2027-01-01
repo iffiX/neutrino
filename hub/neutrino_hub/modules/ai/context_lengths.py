@@ -3,7 +3,7 @@
 A cloud name's length is the one a person set, else its default: for each of
 the three numbers the smallest its sources give, a source's numbers coming
 from the table of known models, else the gateway's catalog, else 200000. An
-Ollama name's window is the smallest over its pool, each machine giving the
+engine name's window is the smallest over its pool, each machine giving the
 smaller of the model's setting and its trained length, and the smaller of
 that and the cloud default where an account or a stored provider serves the
 name too (hub_components/ai.md, "Each model's context length").
@@ -32,7 +32,6 @@ from neutrino_hub.modules.ai.vendors import login_upstream_name
 from neutrino_hub.modules.devices.constants import (
     DEVICE_CONFIG_DIR_NAME,
     DEVICE_MODULES_FILE,
-    DEVICE_OLLAMA_MODULE,
 )
 from neutrino_hub.utils.json_file import read_config, write_config
 
@@ -106,7 +105,7 @@ def is_context_length_input(relative_path: str) -> bool:
 
     Returns:
         True for the stored providers, the set lengths, and a machine's
-        Ollama settings or its module wants.
+        module wants.
     """
     path = relative_path.replace("\\", "/")
     if path in (AI_PROVIDERS_PATH, AI_CONTEXT_LENGTHS_PATH):
@@ -115,7 +114,7 @@ def is_context_length_input(relative_path: str) -> bool:
     return (
         len(parts) == 3
         and parts[0] == DEVICE_CONFIG_DIR_NAME
-        and parts[2] in (f"{DEVICE_OLLAMA_MODULE}.json", DEVICE_MODULES_FILE)
+        and parts[2] == DEVICE_MODULES_FILE
     )
 
 
@@ -174,36 +173,34 @@ def _smallest(lengths: list) -> dict:
 
 
 @dataclass
-class AiOllamaPoolMachine:
-    """A machine whose Ollama module is installed, as the context lengths count it.
+class AiEnginePoolMachine:
+    """A machine with one of the gateway's engines installed, as the context lengths count it.
 
     Attributes:
+        module: The engine.
         device_id: The machine.
         name: What the hub calls it.
-        setting: Its Ollama module's ``context_length`` setting.
-        models: Each model its Ollama holds, to ``{trained_context_length,
-            modelfile_context_length}``, each 0 where the hub read none.
+        models: Each model the engine holds, to ``{setting_context_length,
+            trained_context_length}``, each 0 where the machine names none.
     """
 
+    module: str
     device_id: str
     name: str
-    setting: int
     models: dict = field(default_factory=dict)
 
     def model_setting(self, model: str) -> int:
-        """The setting one model loads at here: its Modelfile's ``num_ctx``, else the machine's."""
-        held = self.models.get(model) or {}
-        return int(held.get("modelfile_context_length", 0) or 0) or self.setting
+        """The setting one model loads at here, 0 where the machine named none."""
+        return int((self.models.get(model) or {}).get("setting_context_length", 0) or 0)
 
     def model_trained(self, model: str) -> int:
-        """One model's trained length, 0 where none was read."""
+        """One model's trained length, 0 where the machine named none."""
         return int((self.models.get(model) or {}).get("trained_context_length", 0) or 0)
 
     def model_window(self, model: str) -> int:
         """The smaller of one model's setting and its trained length."""
-        setting = self.model_setting(model)
-        trained = self.model_trained(model)
-        return min(setting, trained) if trained else setting
+        named = [self.model_setting(model), self.model_trained(model)]
+        return min([length for length in named if length] or [0])
 
 
 class AiContextLengthResolver:
@@ -216,8 +213,8 @@ class AiContextLengthResolver:
         catalog: "dict | None",
         providers: list,
         set_lengths: dict,
-        ollama_machines: list,
-        ollama_names,
+        engine_machines: list,
+        engine_names,
     ):
         """
         Args:
@@ -230,9 +227,9 @@ class AiContextLengthResolver:
             providers: The stored providers turned on with a key,
                 :class:`AiProviderRecord` each.
             set_lengths: The lengths a person set, by served name.
-            ollama_machines: Every machine whose Ollama module is installed,
-                :class:`AiOllamaPoolMachine` each.
-            ollama_names: The names a generated Ollama provider lists.
+            engine_machines: Every engine installed on a machine,
+                :class:`AiEnginePoolMachine` each.
+            engine_names: The names the machines' engines serve.
         """
         self._known = {}
         for row in known_models:
@@ -255,9 +252,9 @@ class AiContextLengthResolver:
         self._providers = sorted(providers, key=operator.attrgetter("name", "id"))
         self._set_lengths = dict(set_lengths)
         self._machines = sorted(
-            ollama_machines, key=operator.attrgetter("name", "device_id")
+            engine_machines, key=operator.attrgetter("name", "device_id", "module")
         )
-        self._ollama_names = {str(name) for name in ollama_names}
+        self._engine_names = {str(name) for name in engine_names}
 
     def lengths(self, served) -> dict:
         """Every served name's length.
@@ -271,8 +268,8 @@ class AiContextLengthResolver:
         """
         found = {}
         for name in served:
-            if name in self._ollama_names:
-                length = self._ollama_length(name)
+            if name in self._engine_names:
+                length = self._engine_length(name)
             else:
                 length = self._cloud_length(name)
             if length["context_length"]:
@@ -286,20 +283,21 @@ class AiContextLengthResolver:
             served: The served list.
 
         Returns:
-            ``{cloud, ollama}`` as ``GET /api/hub/ai/model`` answers, each
+            ``{cloud, engine}`` as ``GET /api/hub/ai/model`` answers, each
             by name, without the prices.
         """
         cloud = []
-        ollama = []
+        engine = []
         for name in sorted(served):
             sources = self._sources(name)
-            if name in self._ollama_names:
+            if name in self._engine_names:
                 default = self._cloud_default(name, sources) if sources else None
-                ollama.append(
+                engine.append(
                     {
                         "model": name,
                         "machines": [
                             {
+                                "module": machine.module,
                                 "device_id": machine.device_id,
                                 "name": machine.name,
                                 "setting_context_length": machine.model_setting(name),
@@ -311,7 +309,7 @@ class AiContextLengthResolver:
                         "cloud_context_length": (
                             default["context_length"] if default else 0
                         ),
-                        "context_length": self._ollama_length(name)["context_length"],
+                        "context_length": self._engine_length(name)["context_length"],
                     }
                 )
                 continue
@@ -325,7 +323,7 @@ class AiContextLengthResolver:
                     ],
                 }
             )
-        return {"cloud": cloud, "ollama": ollama}
+        return {"cloud": cloud, "engine": engine}
 
     def providers(self) -> list:
         """The stored providers the lengths come from, in the list's order.
@@ -363,7 +361,7 @@ class AiContextLengthResolver:
 
         Returns:
             Each name that signed-in Claude accounts serve, and no other
-            account; a stored provider or a machine's Ollama may serve it
+            account; a stored provider or a machine's engine may serve it
             too.
         """
         found = []
@@ -384,8 +382,8 @@ class AiContextLengthResolver:
             length = dict(length, context_length=self._set_lengths[name])
         return length
 
-    def _ollama_length(self, name: str) -> dict:
-        """An Ollama name's length: its pool's window, made smaller by a cloud source's numbers."""
+    def _engine_length(self, name: str) -> dict:
+        """An engine name's length: its pool's window, made smaller by a cloud source's numbers."""
         windows = [machine.model_window(name) for machine in self._pool(name)]
         pooled = [_length(min(windows))] if windows else []
         sources = self._sources(name)
@@ -394,7 +392,7 @@ class AiContextLengthResolver:
         return _smallest(pooled)
 
     def _pool(self, name: str) -> list:
-        """Every machine whose Ollama holds a model, by name."""
+        """Every machine whose engine holds a model, by name."""
         return [machine for machine in self._machines if name in machine.models]
 
     def _cloud_default(self, name: str, sources: list) -> dict:

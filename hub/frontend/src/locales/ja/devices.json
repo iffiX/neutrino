@@ -336,7 +336,6 @@
   "ui.services.description_declared": "手動で宣言",
   "ui.services.description_device_share": "{device}からの共有",
   "ui.services.description_gitea_module": "{host}のGiteaモジュールが公開",
-  "ui.services.description_ollama_module": "{host}のOllamaモジュールが公開",
   "ui.services.description_comfyui_module": "{host}のComfyUIモジュールが公開",
   "ui.services.description_hermes_webui_module": "{host}のHermes WebUIモジュールが公開",
   "ui.services.description_astrbot_module": "{host}のAstrBotモジュールが公開",

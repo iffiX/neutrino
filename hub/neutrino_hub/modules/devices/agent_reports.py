@@ -28,6 +28,7 @@ from neutrino_hub.exceptions import (
     VaultLockedError,
 )
 from neutrino_hub.modules.channel.constants import (
+    CHANNEL_MODULE_CONFIGURED_WANTS,
     CHANNEL_MODULE_PRESENT_STATES,
     CHANNEL_MODULE_STATE_ABSENT,
     CHANNEL_MODULE_STATE_INSTALLED,
@@ -39,12 +40,16 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_GITEA_MODULE,
     DEVICE_HUB_ADDRESS,
     DEVICE_OLLAMA_MODULE,
-    DEVICE_OLLAMA_PORT,
+)
+from neutrino_hub.modules.devices.engine_providers import (
+    ensure_engine_key,
+    reported_engine,
 )
 from neutrino_hub.modules.devices.module_import import (
     MODULE_IMPORTS,
     import_module_config,
 )
+from neutrino_hub.modules.devices.module_table import engine_module_names
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub.modules.devices.setup_default import (
     apply_setup_default,
@@ -119,8 +124,9 @@ def record_report(
     )
     is_shared = _adopt_desktop_share(runtime, key, report.get("desktop"))
     is_seated = _ensure_seat_password(runtime, key)
+    is_keyed = _ensure_engine_keys(runtime, key)
     is_defaulted = _apply_setup_default(runtime, device)
-    if is_settled or is_adopted or is_shared or is_seated or is_defaulted:
+    if is_settled or is_adopted or is_shared or is_seated or is_keyed or is_defaulted:
         _push_state(runtime, key)
     if is_adopted or is_defaulted:
         runtime.published_services.schedule_refresh()
@@ -130,7 +136,7 @@ def record_report(
         report.get("desktop") or {},
         runtime.device_address.get(key, ""),
     )
-    _follow_ollama(runtime, key, modules.get(DEVICE_OLLAMA_MODULE))
+    _follow_engines(runtime, key, modules)
     error = report.get("error")
     if isinstance(error, dict) and error.get("code"):
         runtime.device_last_error[key] = {
@@ -152,12 +158,12 @@ def record_offline(runtime, device, *, is_control_lost: bool = False) -> None:
         device: The device whose socket ended.
         is_control_lost: Whether the session ended with the panel's control
             connection to the transport. The gateway keeps the machine's
-            Ollama provider then.
+            engines then.
     """
     record_desktop_share(runtime, device, {}, runtime.device_address.get(device.id, ""))
     runtime.ollama_kept.drop(device.id)
     if not is_control_lost:
-        runtime.ollama_gateway.drop(device.id)
+        runtime.engine_providers.drop(device.id)
 
 
 def link_address(network: dict, peer_host: str) -> str:
@@ -340,25 +346,44 @@ def _adopt_modules(runtime, key: str, modules: dict) -> bool:
     return is_changed
 
 
-def _follow_ollama(runtime, key: str, status) -> None:
-    """Keep the hub's forward to the machine's Ollama while it answers, and stop it once it does not.
+def _ensure_engine_keys(runtime, key: str) -> bool:
+    """Make the key of each engine the machine keeps whose file holds none; True when one was made."""
+    store = runtime.desired_states
+    made = [
+        ensure_engine_key(store, key, module)
+        for module in engine_module_names()
+        if store.want_of(key, module) in CHANNEL_MODULE_CONFIGURED_WANTS
+    ]
+    return any(made)
 
-    The gateway's Ollama providers and the kept models follow the forward's
-    address, empty while there is none.
+
+def _follow_engines(runtime, key: str, modules: dict) -> None:
+    """Keep the hub's forward to each engine the machine serves, and hand its row on.
+
+    An engine the machine reports absent leaves the gateway with its models.
+    The kept Ollama models follow Ollama's forward, empty while there is none.
     """
-    details = status.get("details") if isinstance(status, dict) else None
-    is_running = isinstance(details, dict) and details.get("is_running") is True
-    forwards = runtime.hub_forwards
-    address = ""
-    try:
-        if is_running:
-            address = forwards.address(key, DEVICE_OLLAMA_PORT)
-        elif forwards.is_held(key, DEVICE_OLLAMA_PORT):
-            forwards.stop(key, DEVICE_OLLAMA_PORT)
-    except (AgentOfflineError, StreamRefusedError) as error:
-        LOGGER.warning("device %s: no forward to its Ollama: %s", key, error)
-    runtime.ollama_gateway.follow(key, address)
-    runtime.ollama_kept.follow(key, address)
+    table = runtime.engine_providers
+    for module in engine_module_names():
+        status = modules.get(module)
+        status = status if isinstance(status, dict) else {}
+        engine = reported_engine(status.get("details"))
+        port = engine["port"] if engine is not None else 0
+        held = table.port(module, key)
+        address = ""
+        try:
+            if held and held != port:
+                runtime.hub_forwards.stop(key, held)
+            if port:
+                address = runtime.hub_forwards.address(key, port)
+        except (AgentOfflineError, StreamRefusedError) as error:
+            LOGGER.warning("device %s: no forward to its %s: %s", key, module, error)
+        if status.get("state") == CHANNEL_MODULE_STATE_ABSENT:
+            table.forget(key, module)
+        else:
+            table.follow(module, key, engine, address)
+        if module == DEVICE_OLLAMA_MODULE:
+            runtime.ollama_kept.follow(key, address)
 
 
 def _import(store, key: str, name: str, status: dict) -> bool:

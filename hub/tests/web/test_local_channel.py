@@ -48,7 +48,7 @@ from neutrino_hub.web.web_share_access import WebShareGuestSessions
 from tests.conftest import (
     StubDesiredStates,
     StubHubForwards,
-    StubOllamaGateway,
+    StubEngineProviders,
     StubOllamaKeptModels,
     StubPublishedServices,
 )
@@ -74,7 +74,7 @@ class FakeRuntime:
         self.shell_ledger = ShellSessionLedger()
         self.published_services = StubPublishedServices()
         self.hub_forwards = StubHubForwards()
-        self.ollama_gateway = StubOllamaGateway()
+        self.engine_providers = StubEngineProviders()
         self.ollama_kept = StubOllamaKeptModels()
         self.desired_states = StubDesiredStates()
         self.module_releases = ModuleReleaseStore(path=tmp_path / "releases.json")
@@ -777,7 +777,7 @@ def test_a_dropped_control_connection_ends_every_session_and_is_dialled_again(
     offline, online_again, count, runtime, dropped = asyncio.run(scenario())
     assert (offline, online_again, count) == (True, True, 2)
     assert dropped == [(device_id_of(recorded), True)]
-    assert runtime.ollama_gateway.forgotten == 2
+    assert runtime.engine_providers.forgotten == 2
     assert runtime.ollama_kept.forgotten == 2
 
 

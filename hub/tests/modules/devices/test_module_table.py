@@ -300,6 +300,7 @@ def test_each_account_layer_row_seals_its_own_fields():
         if row.kind != DEVICE_MODULE_KIND_CONTAINER
         and not row.is_account_layer
         and row.name != "comfyui"
+        and not row.is_engine
     )
 
 
@@ -436,7 +437,7 @@ def test_each_row_names_its_published_entry():
         "ssh_server": ("ssh_server_module", "SSH"),
         "remote_desktop": ("", ""),
         "gitea": ("gitea_module", "Gitea"),
-        "ollama": ("ollama_module", "Ollama"),
+        "ollama": ("", ""),
         "comfyui": ("comfyui_module", "ComfyUI"),
         "vscode": ("vscode_module", "VS Code ({account})"),
         "vs_codium": ("vs_codium_module", "VSCodium ({account})"),

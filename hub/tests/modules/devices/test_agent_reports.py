@@ -22,10 +22,15 @@ import pytest
 from neutrino_hub.modules.channel.constants import CHANNEL_ROLE_AGENT
 from neutrino_hub.modules.channel.sessions import ChannelSessionRegistry
 from neutrino_hub.modules.devices import agent_reports
+from neutrino_hub.modules.devices.desired_state import DesiredStateStore
 from neutrino_hub.modules.devices.registry import DeviceRegistry, ManagedDevice
 from neutrino_hub.modules.services.host_scope import HostScope, link_scope
 from neutrino_hub.modules.services.device_shares import DeviceShareRegistry
-from tests.conftest import StubDesiredStates, StubPublishedServices
+from tests.conftest import (
+    StubDesiredStates,
+    StubPublishedServices,
+    unlock_vault,
+)
 
 DEVICE = "device-one"
 LINK_MAC = "aa:bb:cc:dd:ee:ff"
@@ -54,8 +59,31 @@ class FakeForwards:
         return True
 
 
-class FakeOllamaGateway:
-    """The gateway's Ollama providers, recording what a report asks of them."""
+class FakeEngineTable:
+    """The gateway's engine providers, recording what a report asks of them."""
+
+    def __init__(self):
+        self.asked: list = []
+        self.ports: dict = {}
+
+    def port(self, module, device_id):
+        return self.ports.get((module, device_id), 0)
+
+    def follow(self, module, device_id, engine, address=""):
+        self.ports[module, device_id] = engine["port"] if engine else 0
+        names = [model["name"] for model in engine["models"]] if engine else None
+        self.asked.append(("follow", module, device_id, names, address))
+
+    def forget(self, device_id, module=""):
+        self.ports.pop((module, device_id), None)
+        self.asked.append(("forget", module, device_id))
+
+    def drop(self, device_id):
+        self.asked.append(("drop", device_id))
+
+
+class FakeKeptModels:
+    """The kept models' loads, recording what a report asks of them."""
 
     def __init__(self):
         self.asked: list = []
@@ -70,8 +98,8 @@ class FakeOllamaGateway:
 class FakeRuntime:
     def __init__(self, lans=()):
         self.hub_forwards = FakeForwards()
-        self.ollama_gateway = FakeOllamaGateway()
-        self.ollama_kept = FakeOllamaGateway()
+        self.engine_providers = FakeEngineTable()
+        self.ollama_kept = FakeKeptModels()
         self.device_metrics = {}
         self.device_modules = {}
         self.device_platform = {}
@@ -952,65 +980,107 @@ def test_a_share_left_off_for_a_folder_that_is_gone_stays_in_the_hubs_file_share
     assert runtime.pushed == []
 
 
-def test_a_report_keeps_the_forward_to_ollama_while_it_answers(box):
-    runtime, device = box
-
-    def ollama(is_running):
-        return {
-            "modules": {
-                "ollama": {
-                    "state": "running",
-                    "details": {"is_running": is_running, "port": 11434},
-                }
+def serving(port: int, *names: str) -> dict:
+    """One engine's row of a report while it serves."""
+    return {
+        "state": "running",
+        "details": {
+            "engine": {
+                "port": port,
+                "models": [
+                    {
+                        "name": name,
+                        "setting_context_length": 65536,
+                        "trained_context_length": 32768,
+                    }
+                    for name in names
+                ],
             }
-        }
-
-    agent_reports.record_report(runtime, device, ollama(True))
-    agent_reports.record_report(runtime, device, ollama(True))
-    assert runtime.hub_forwards.asked == [("address", DEVICE, 11434)]
-    agent_reports.record_report(runtime, device, ollama(False))
-    assert runtime.hub_forwards.asked[-1] == ("stop", DEVICE, 11434)
-    agent_reports.record_report(runtime, device, {"modules": {}})
-    assert len(runtime.hub_forwards.asked) == 2
+        },
+    }
 
 
-def test_a_report_follows_the_machines_ollama_for_the_gateway(box):
+@pytest.fixture
+def two_engines(monkeypatch):
+    """A second engine of a made-up name beside Ollama."""
+    monkeypatch.setattr(
+        agent_reports, "engine_module_names", lambda: ("ollama", "lab_engine")
+    )
+
+
+def test_a_report_keeps_one_forward_to_each_engines_port_and_hands_its_models_on(
+    box, two_engines
+):
     runtime, device = box
+    modules = {"ollama": serving(11435, "a:1"), "lab_engine": serving(18080, "b")}
 
-    def ollama(is_running):
-        return {
-            "modules": {
-                "ollama": {
-                    "state": "running",
-                    "details": {"is_running": is_running, "port": 11434},
-                }
-            }
-        }
+    agent_reports.record_report(runtime, device, {"modules": modules})
 
-    agent_reports.record_report(runtime, device, ollama(True))
-    agent_reports.record_report(runtime, device, ollama(True))
-    agent_reports.record_report(runtime, device, ollama(False))
-    agent_reports.record_report(runtime, device, {"modules": {}})
-    assert runtime.ollama_gateway.asked == [
-        ("follow", DEVICE, "127.0.0.1:40001"),
-        ("follow", DEVICE, "127.0.0.1:40001"),
-        ("follow", DEVICE, ""),
-        ("follow", DEVICE, ""),
+    assert runtime.hub_forwards.asked == [
+        ("address", DEVICE, 11435),
+        ("address", DEVICE, 18080),
     ]
-    assert runtime.ollama_kept.asked == runtime.ollama_gateway.asked
+    assert runtime.engine_providers.asked == [
+        ("follow", "ollama", DEVICE, ["a:1"], "127.0.0.1:40001"),
+        ("follow", "lab_engine", DEVICE, ["b"], "127.0.0.1:40001"),
+    ]
+    assert runtime.ollama_kept.asked == [("follow", DEVICE, "127.0.0.1:40001")]
 
 
-def test_a_socket_ending_takes_the_machines_ollama_out_of_the_gateway(box):
+def test_a_port_that_moved_or_ended_takes_its_forward_down(box, two_engines):
+    runtime, device = box
+
+    for status in (serving(11434, "a:1"), serving(11436, "a:1"), {"state": "stopped"}):
+        agent_reports.record_report(runtime, device, {"modules": {"ollama": status}})
+
+    assert runtime.hub_forwards.asked == [
+        ("address", DEVICE, 11434),
+        ("stop", DEVICE, 11434),
+        ("address", DEVICE, 11436),
+        ("stop", DEVICE, 11436),
+    ]
+    assert runtime.engine_providers.asked[-2] == ("follow", "ollama", DEVICE, None, "")
+    assert runtime.ollama_kept.asked[-1] == ("follow", DEVICE, "")
+
+
+def test_a_module_reported_absent_is_forgotten_with_its_models(box):
+    runtime, device = box
+    modules = {"ollama": {"state": "absent", "details": {}}}
+
+    agent_reports.record_report(runtime, device, {"modules": modules})
+
+    assert runtime.engine_providers.asked == [("forget", "ollama", DEVICE)]
+
+
+def test_a_report_makes_the_key_of_an_engine_the_machine_keeps_once(
+    box, tmp_path, monkeypatch
+):
+    runtime, device = box
+    unlock_vault(monkeypatch, tmp_path)
+    runtime.desired_states = DesiredStateStore()
+
+    agent_reports.record_report(runtime, device, {"modules": {}})
+    assert runtime.desired_states.read(DEVICE, "ollama") == {}
+
+    runtime.desired_states.set_want(DEVICE, "ollama", "running")
+    for _ in range(2):
+        agent_reports.record_report(runtime, device, {"modules": {}})
+
+    assert list(runtime.desired_states.read(DEVICE, "ollama")) == ["engine_key_sealed"]
+    assert runtime.pushed == [DEVICE]
+
+
+def test_a_socket_ending_takes_the_machines_engines_out_of_the_gateway(box):
     runtime, device = box
     agent_reports.record_offline(runtime, device)
-    assert runtime.ollama_gateway.asked == [("drop", DEVICE)]
+    assert runtime.engine_providers.asked == [("drop", DEVICE)]
     assert runtime.ollama_kept.asked == [("drop", DEVICE)]
 
 
-def test_a_lost_control_connection_keeps_the_machines_ollama_in_the_gateway(box):
+def test_a_lost_control_connection_keeps_the_machines_engines_in_the_gateway(box):
     runtime, device = box
     agent_reports.record_offline(runtime, device, is_control_lost=True)
-    assert runtime.ollama_gateway.asked == []
+    assert runtime.engine_providers.asked == []
     assert runtime.ollama_kept.asked == [("drop", DEVICE)]
 
 

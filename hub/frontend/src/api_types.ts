@@ -799,25 +799,27 @@ export interface CliproxyApiLoginStateView {
  * and the vendor presets. */
 export interface AiProvidersResponse {
   providers: AiProviderView[];
-  /** The ids of the stored providers and, as `ollama:<device id>`, of the
-   * machines' Ollama providers, one not running now among them. */
+  /** The ids of the stored providers and, as `<module>:<device id>`, of the
+   * machines' engines, one not running now among them. */
   order: string[];
   vendors: AiVendorView[];
 }
 
-/** A provider the hub generates from one machine's Ollama, read-only. */
-export interface AiOllamaProviderView {
+/** A provider the hub generates from one machine's engine, read-only. */
+export interface AiEngineProviderView {
+  /** The engine's module. */
+  module: string;
   device_id: string;
   /** The machine's name. */
   name: string;
-  /** The names the machine's Ollama lists. */
+  /** The names the engine serves. */
   models: string[];
 }
 
-/** The providers generated from each machine's Ollama, by the machine's
+/** The providers generated from the machines' engines, by the machine's
  * name. */
-export interface AiOllamaProvidersResponse {
-  providers: AiOllamaProviderView[];
+export interface AiEngineProvidersResponse {
+  providers: AiEngineProviderView[];
 }
 
 export type AiPriceCurrency = "USD" | "CNY";
@@ -869,23 +871,25 @@ export interface AiCloudModelView {
   default_price: AiModelDefaultPrice | null;
 }
 
-/** One machine of an Ollama name's pool, online or not. */
-export interface AiOllamaModelMachineView {
+/** One machine's engine of an engine name's pool, online or not. */
+export interface AiEngineModelMachineView {
+  /** The engine's module. */
+  module: string;
   device_id: string;
   /** The machine's name. */
   name: string;
-  /** The `num_ctx` the model's Modelfile sets, else the machine's Ollama
-   * setting. */
+  /** The length the engine loads the model at; 0 while the machine names
+   * none. */
   setting_context_length: number;
-  /** The model's trained length; 0 while the hub has read none. */
+  /** The model's trained length; 0 while the machine names none. */
   trained_context_length: number;
 }
 
-/** An Ollama name the gateway serves: every machine of its pool, and the
+/** An engine name the gateway serves: every machine of its pool, and the
  * length the AI tools are given for it. */
-export interface AiOllamaModelView {
+export interface AiEngineModelView {
   model: string;
-  machines: AiOllamaModelMachineView[];
+  machines: AiEngineModelMachineView[];
   /** The accounts and stored providers that also serve the name. */
   sources: AiModelSourceView[];
   /** Their default; 0 while there are none. */
@@ -898,7 +902,7 @@ export interface AiOllamaModelView {
  * cloud name's price. */
 export interface AiModelResponse {
   cloud: AiCloudModelView[];
-  ollama: AiOllamaModelView[];
+  engine: AiEngineModelView[];
 }
 
 /** `POST /api/hub/ai/model/set`: lengths and prices by cloud name; a null
@@ -987,8 +991,8 @@ export interface AiUsageProvider extends AiUsageCounters {
 
 /** One upstream's usage of a served name over the range. */
 export interface AiUsageModelUpstream extends AiUsageCounters {
-  /** A stored provider's id, an account's token file, `ollama:<device id>`
-   * for a machine's Ollama, or empty for records of no known upstream. */
+  /** A stored provider's id, an account's token file, `<module>:<device id>`
+   * for a machine's engine, or empty for records of no known upstream. */
   upstream: string;
 }
 
