@@ -59,7 +59,7 @@ def main_install(*, is_forced: bool = False) -> int:
 
     Returns:
         0 once the installer took the package, or when no newer client
-        exists; 1 for a refusal or a no.
+        exists; 1 for a refusal, a no or a cancel in the window.
     """
     if main_check() != 0:
         return 1
@@ -79,6 +79,7 @@ def main_install(*, is_forced: bool = False) -> int:
         return 1
     wording.say(wording.line("update_downloading", version=version))
     deadline = time.monotonic() + UPDATE_WAIT_S
+    is_downloading = False
     while time.monotonic() < deadline:
         fresh = _quiet_state()
         if fresh is None:
@@ -89,7 +90,11 @@ def main_install(*, is_forced: bool = False) -> int:
             if failure is not None:
                 wording.refuse(failure["code"], failure["params"])
                 return 1
+            if is_downloading:
+                wording.say(wording.line("nothing_changed"))
+                return 1
             break
+        is_downloading = bool(row.get("download"))
         time.sleep(UPDATE_POLL_S)
     wording.say(wording.line("update_handed_over", version=version))
     return 0

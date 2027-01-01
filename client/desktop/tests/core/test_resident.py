@@ -1304,6 +1304,7 @@ def test_the_update_card_s_check_runs_as_a_job_and_a_checkout_says_so(transport)
             "version": "",
             "job": "",
             "checked_at": None,
+            "download": None,
             "last_error": None,
         }
 

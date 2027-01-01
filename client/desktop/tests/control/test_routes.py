@@ -309,7 +309,11 @@ def test_the_state_carries_the_update_card_s_row():
 
 @pytest.mark.parametrize(
     ("route", "call"),
-    [("/api/client/check", "check"), ("/api/client/update", "update")],
+    [
+        ("/api/client/check", "check"),
+        ("/api/client/update", "update"),
+        ("/api/client/update/stop", "cancel"),
+    ],
 )
 def test_the_update_card_s_presses_reach_the_resident_and_answer_the_state(route, call):
     resident = FakeResident()

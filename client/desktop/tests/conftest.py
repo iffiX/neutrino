@@ -1345,6 +1345,9 @@ class FakeResident:
     def update_client(self) -> None:
         self.update_calls.append("update")
 
+    def cancel_client_update(self) -> None:
+        self.update_calls.append("cancel")
+
     def configure_hub(self, hub_id: str, paths: dict, is_auto_connect: bool) -> dict:
         self.hub_calls.append(("config", hub_id, dict(paths), is_auto_connect))
         return dict(self.hub_reply)

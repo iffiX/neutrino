@@ -747,7 +747,7 @@ class ClientResident:
         return path
 
     def client_update(self) -> dict:
-        """The Update card's row: ``{version, job, checked_at, last_error}``."""
+        """The Update card's row: ``{version, job, checked_at, download, last_error}``."""
         return self._updater.row()
 
     def check_client_update(self) -> None:
@@ -757,6 +757,10 @@ class ClientResident:
     def update_client(self) -> None:
         """**Update to <version>**: a job that installs the newer client."""
         self._updater.update()
+
+    def cancel_client_update(self) -> None:
+        """**Cancel** on the Update card: end the update while it downloads."""
+        self._updater.cancel_update()
 
     def notices(self) -> list:
         """What the page shows above the hubs for a while.

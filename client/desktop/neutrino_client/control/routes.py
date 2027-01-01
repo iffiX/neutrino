@@ -301,6 +301,9 @@ def dispatch(method: str, path: str, body: "dict | None", resident):
         if route == "/api/client/update":
             resident.update_client()
             return 200, state_payload(resident)
+        if route == "/api/client/update/stop":
+            resident.cancel_client_update()
+            return 200, state_payload(resident)
         if route == "/api/quit":
             return _quit(resident, payload)
         return 404, {"code": "unknown_request", "params": {}}

@@ -4880,7 +4880,8 @@ function cardHeader(title, action) {
 // Update, under About: this client's version and the newer one once known,
 // then Check for updates, which becomes the update itself once a newer
 // client exists; each press is its job's indicator, a failure's code under
-// the line.
+// the line. While the package downloads, its bar stands under the line and
+// the button is Cancel.
 function updateCard(state) {
   const update = state.client_update || {};
   const card = document.createElement('div');
@@ -4903,10 +4904,22 @@ function updateCard(state) {
     card.appendChild(noteLine(t('ui.update.on_newest')));
   }
   if (update.last_error) card.appendChild(errorLine(wordError(update.last_error)));
+  if (update.download) card.appendChild(downloadBar(update.download));
   const actions = document.createElement('div');
   actions.className = 'form_actions';
   let button;
-  if (update.version) {
+  if (update.download) {
+    const step = document.createElement('span');
+    step.className = 'update_step';
+    step.appendChild(spinner());
+    step.appendChild(document.createTextNode(t('ui.job.downloading')));
+    actions.appendChild(step);
+    button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'bordered';
+    button.textContent = t('ui.cancel');
+    button.onclick = () => send('/api/client/update/stop', {});
+  } else if (update.version) {
     button = jobButton(t('ui.update.to', { version: update.version }),
       update.job === 'updating' ? 'updating' : '');
     if (!update.job) button.onclick = () => send('/api/client/update', {});
@@ -4923,6 +4936,38 @@ function updateCard(state) {
   actions.appendChild(button);
   card.appendChild(actions);
   return card;
+}
+
+// A package's download: its bar, how much is here with the speed and the time
+// left at the right, then the site it comes from.
+function downloadBar(download) {
+  const total = download.total_bytes;
+  const percent = total > 0 ? Math.floor(100 * download.received_bytes / total) : 0;
+  const box = document.createElement('div');
+  box.className = 'download';
+  const track = document.createElement('div');
+  track.className = 'progress_track';
+  const fill = document.createElement('i');
+  fill.style.width = percent + '%';
+  track.appendChild(fill);
+  box.appendChild(track);
+  const line = document.createElement('div');
+  line.className = 'download_line';
+  const done = document.createElement('span');
+  done.textContent = total > 0
+    ? t('ui.update.progress', { percent: percent,
+      done: fmtBytes(download.received_bytes), total: fmtBytes(total) })
+    : fmtBytes(download.received_bytes);
+  const speed = document.createElement('span');
+  speed.textContent = download.speed_bytes > 0 && total > 0
+    ? t('ui.update.speed', { speed: fmtBytes(download.speed_bytes),
+      left: durationWords((total - download.received_bytes) / download.speed_bytes) })
+    : fmtBytes(download.speed_bytes) + '/s';
+  line.appendChild(done);
+  line.appendChild(speed);
+  box.appendChild(line);
+  if (download.site) box.appendChild(noteLine(t('ui.update.site', { site: download.site })));
+  return box;
 }
 
 // One group of About: its section label, then a row per [label, value,

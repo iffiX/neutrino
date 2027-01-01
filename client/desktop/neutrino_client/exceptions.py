@@ -149,6 +149,10 @@ class ToolSwitchError(RuntimeError):
     """Raised when cc-switch refuses, or a configuration cannot be kept."""
 
 
+class ClientUpdateCancelledError(RuntimeError):
+    """Raised when the person cancelled the update before its install."""
+
+
 class ClientUpdateError(RuntimeError):
     """Raised when a check for a newer client, or the update to it, fails.
 

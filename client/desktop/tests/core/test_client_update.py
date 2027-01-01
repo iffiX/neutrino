@@ -4,12 +4,16 @@ machine's package, checks it and hands it to the platform's installer, a
 failure's code on the row, a press while a job runs dropped, and what an
 earlier update left removed at start."""
 
+import collections
 import hashlib
 import io
 import json
+import threading
+import time
 
 import pytest
 
+from neutrino_client.core import client_update
 from neutrino_client.core.client_update import ClientUpdater
 from neutrino_client.exceptions import ClientUpdateError, PlatformUnsupportedError
 
@@ -91,6 +95,7 @@ def test_the_row_before_any_check_names_nothing(tmp_path):
         "version": "",
         "job": "",
         "checked_at": None,
+        "download": None,
         "last_error": None,
     }
 
@@ -105,6 +110,7 @@ def test_a_check_names_a_newer_release_and_pushes_its_job_first(tmp_path):
         "version": "0.7.0",
         "job": "",
         "checked_at": 1000.0,
+        "download": None,
         "last_error": None,
     }
 
@@ -136,6 +142,20 @@ def test_no_site_answering_is_download_failed(tmp_path):
         "params": {"file": "latest.json"},
     }
     assert made.row()["job"] == ""
+
+
+def test_an_update_with_no_room_for_its_directory_fails_and_ends(tmp_path):
+    made, _ = updater(tmp_path)
+    made.check()
+    made._temp_dir = str(tmp_path / "missing")
+
+    made.update()
+
+    assert made.row()["job"] == ""
+    assert made.row()["last_error"] == {
+        "code": "download_failed",
+        "params": {"file": PACKAGE_NAME},
+    }
 
 
 def test_a_press_while_a_job_runs_is_dropped(tmp_path):
@@ -172,6 +192,107 @@ def test_an_update_hands_the_checked_package_to_the_installer(tmp_path):
     assert path.startswith(str(tmp_path / "neutrino_client_update_"))
     assert "updating" in [row["job"] for row in changes]
     assert made.row()["job"] == "" and made.row()["last_error"] is None
+
+
+class StalledResponse(Response):
+    """A package whose bytes stop after the first read until released."""
+
+    headers = {"Content-Length": str(len(PACKAGE))}
+
+    def __init__(self, body, released):
+        super().__init__(body)
+        self.released = released
+
+    def read(self, size=-1):
+        if self.tell():
+            self.released.wait(5)
+        return super().read(10)
+
+
+@pytest.fixture
+def stalled(tmp_path, monkeypatch):
+    """An update whose package stalls, started, with its changes and its end."""
+    monkeypatch.setattr(client_update, "CLIENT_UPDATE_TELL_S", 0.02)
+    released = threading.Event()
+    platform = Platform()
+    made, changes = updater(tmp_path, platform=platform)
+    made.check()
+    site = made._opener
+
+    def opener(url, *, offset, timeout_s):
+        if url.endswith(PACKAGE_NAME):
+            return StalledResponse(PACKAGE[offset:], released)
+        return site(url, offset=offset, timeout_s=timeout_s)
+
+    made._opener = opener
+    job = threading.Thread(target=made.update)
+    job.start()
+    waited = time.monotonic() + 5
+    while not (made.row()["download"] or {}).get("received_bytes"):
+        assert time.monotonic() < waited
+        time.sleep(0.01)
+    yield made, changes, job, released, platform
+    released.set()
+    job.join(5)
+
+
+def test_a_running_download_s_numbers_are_on_the_row_until_the_install(stalled):
+    made, changes, job, released, platform = stalled
+
+    row = made.row()
+    released.set()
+    job.join(5)
+
+    assert row["job"] == "updating"
+    assert row["download"]["site"] == "example.test"
+    assert row["download"]["received_bytes"] == 10
+    assert row["download"]["total_bytes"] == len(PACKAGE)
+    assert changes[-2]["job"] == "updating" and changes[-2]["download"] is None
+    assert len(platform.handed) == 1
+
+
+def test_a_cancel_ends_the_update_at_once_and_leaves_nothing(stalled, tmp_path):
+    made, _, job, released, platform = stalled
+
+    made.cancel_update()
+    job.join(1)
+
+    assert not job.is_alive()
+    row = made.row()
+    assert (row["version"], row["job"]) == ("0.7.0", "")
+    assert row["download"] is None and row["last_error"] is None
+    released.set()
+    waited = time.monotonic() + 5
+    while list(tmp_path.glob("neutrino_client_update_*")):
+        assert time.monotonic() < waited
+        time.sleep(0.01)
+    assert platform.handed == []
+
+
+def test_a_cancel_once_the_installer_has_the_package_is_dropped(tmp_path):
+    platform = Platform()
+    made, _ = updater(tmp_path, platform=platform)
+    made.check()
+    platform.install_update = lambda path, *, kind: made.cancel_update()
+
+    made.update()
+
+    assert made.row()["last_error"] is None and made.row()["job"] == ""
+
+
+def test_the_speed_is_over_the_last_seconds_and_reads_zero_once_nothing_comes(
+    monkeypatch,
+):
+    now = [100.0]
+    monkeypatch.setattr(client_update.time, "monotonic", lambda: now[0])
+    samples = collections.deque()
+    speeds = []
+    for received in (0, 1000, 2000, 2000, 2000, 2000, 2000, 2000):
+        speeds.append(client_update._speed(samples, received))
+        now[0] += 1
+
+    assert speeds[:3] == [0, 1000, 1000]
+    assert speeds[-1] == 0
 
 
 def test_a_release_with_no_package_for_this_machine_says_which(tmp_path):

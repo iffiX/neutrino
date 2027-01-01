@@ -112,6 +112,27 @@ def test_an_update_that_fails_prints_its_code(updating, capsys):
     assert capsys.readouterr().err.strip() == wording.word_code("update_declined")
 
 
+def test_an_update_cancelled_in_the_window_installs_nothing(
+    updating, capsys, monkeypatch
+):
+    def answer_update(body):
+        updating.state["client_update"] = dict(
+            NEWER, job="updating", download={"received_bytes": 1}
+        )
+        return 200, {}
+
+    updating.answers["/api/client/update"] = answer_update
+    monkeypatch.setattr(
+        update.time,
+        "sleep",
+        lambda seconds: updating.state.update(client_update=dict(NEWER)),
+    )
+
+    assert update.main_install(is_forced=True) == 1
+
+    assert "took" not in capsys.readouterr().out
+
+
 def test_install_on_the_newest_installs_nothing(updating):
     updating.state["client_update"] = dict(NEWEST)
 

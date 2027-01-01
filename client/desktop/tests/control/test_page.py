@@ -3441,6 +3441,10 @@ def test_update_is_its_own_card_under_about_and_checks_before_it_updates():
         "send('/api/client/check', {})"
     )
     assert "button.onclick = () => send('/api/client/update', {});" in update
+    assert "send('/api/client/update/stop', {})" in update
+    assert update.index("if (update.download) {") < update.index(
+        "if (update.version) {"
+    )
     assert "button.appendChild(icon('refresh', 14));" in update
     assert [
         (EN_WORDS[key], CATALOGS["zh-CN"][key])

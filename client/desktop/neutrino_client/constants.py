@@ -493,7 +493,11 @@ CLIENT_UPDATE_RETRY_COUNT = 5
 CLIENT_UPDATE_DOCUMENT_TIMEOUT_S = 15
 CLIENT_UPDATE_STALL_S = 20
 CLIENT_UPDATE_DOCUMENT_LIMIT_BYTES = 1024 * 1024
-CLIENT_UPDATE_CHUNK_BYTES = 256 * 1024
+CLIENT_UPDATE_CHUNK_BYTES = 64 * 1024
+# How often a running download tells its numbers, and the span its speed is
+# taken over, after which a download that receives nothing reads 0.
+CLIENT_UPDATE_TELL_S = 0.5
+CLIENT_UPDATE_SPEED_WINDOW_S = 5
 CLIENT_UPDATE_HEADERS = {"User-Agent": "neutrino-client"}
 CLIENT_UPDATE_TAG_PREFIX = "v"
 CLIENT_UPDATE_LATEST_NAME = "latest.json"

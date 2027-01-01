@@ -23,7 +23,9 @@ import ssl
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+from dataclasses import dataclass
 
 from neutrino_client.constants import (
     CLIENT_UPDATE_CHUNK_BYTES,
@@ -33,7 +35,10 @@ from neutrino_client.constants import (
     CLIENT_UPDATE_STALL_S,
     CLIENT_UPDATE_SYSTEM_CA_FILE,
 )
-from neutrino_client.exceptions import ClientUpdateError
+from neutrino_client.exceptions import (
+    ClientUpdateCancelledError,
+    ClientUpdateError,
+)
 
 CODE_DOWNLOAD_FAILED = "download_failed"
 # The reasons a site fails, as the log line names them.
@@ -43,6 +48,21 @@ REASON_TOO_LARGE = "too_large"
 REASON_DIGEST_MISMATCH = "digest_mismatch"
 REASON_HTTP = "http_{status}"
 PARTIAL_SUFFIX = ".partial"
+
+
+@dataclass
+class FileProgress:
+    """How far a package's download is, written by :func:`fetch_file`.
+
+    Attributes:
+        site: The host serving it.
+        received_bytes: How many bytes are here.
+        total_bytes: The whole file's size, 0 while no site named it.
+    """
+
+    site: str = ""
+    received_bytes: int = 0
+    total_bytes: int = 0
 
 
 def public_context() -> ssl.SSLContext:
@@ -167,6 +187,8 @@ def fetch_file(
     opener=open_url,
     stall_s: float = CLIENT_UPDATE_STALL_S,
     log=None,
+    progress: "FileProgress | None" = None,
+    cancel=None,
 ) -> str:
     """Download one package from the sites in turn and check its sha256.
 
@@ -178,21 +200,29 @@ def fetch_file(
         opener: ``opener(url, offset=, timeout_s=)``, :func:`open_url`.
         stall_s: How long a read may wait before its site counts as stalled.
         log: Called with the failure's line; None writes nothing.
+        progress: Told the site and the bytes as they arrive.
+        cancel: An event that ends the download once set, at its next byte or
+            once its site counts as stalled.
 
     Returns:
         ``target``.
 
     Raises:
+        ClientUpdateCancelledError: When ``cancel`` was set.
         ClientUpdateError: ``download_failed {file}`` when no site served
             the file whole and matching its digest.
     """
     partial = target + PARTIAL_SUFFIX
+    progress = progress if progress is not None else FileProgress()
     failures = []
     received = 0
     _remove(partial)
     for source in sources:
+        progress.site = urllib.parse.urlsplit(source).hostname or ""
         try:
-            received = _read_into(partial, source, received, opener, stall_s)
+            received = _read_into(
+                partial, source, received, opener, stall_s, progress, cancel
+            )
         except (OSError, ValueError) as error:
             failures.append((source, reason_of(error)))
             received = _size_of(partial)
@@ -209,28 +239,42 @@ def fetch_file(
     raise ClientUpdateError(CODE_DOWNLOAD_FAILED, {"file": file})
 
 
-def _read_into(path: str, source: str, offset: int, opener, stall_s: float) -> int:
+def _read_into(
+    path: str, source: str, offset: int, opener, stall_s: float, progress, cancel
+) -> int:
     """Append a site's bytes to the partial file from ``offset`` on.
 
     Returns:
         The bytes the file holds once the site's answer ended.
 
     Raises:
+        ClientUpdateCancelledError: When ``cancel`` was set.
         OSError: When the site fails or stalls.
     """
     with opener(source, offset=offset, timeout_s=stall_s) as response:
         if offset and getattr(response, "status", 200) != 206:
             offset = 0
+        progress.received_bytes = offset
+        progress.total_bytes = offset + _length_of(response)
         mode = "r+b" if offset else "w+b"
         with open(path, mode) as stream:
             stream.seek(offset)
             stream.truncate()
             while True:
+                if cancel is not None and cancel.is_set():
+                    raise ClientUpdateCancelledError()
                 chunk = response.read(CLIENT_UPDATE_CHUNK_BYTES)
                 if not chunk:
                     break
                 stream.write(chunk)
+                progress.received_bytes += len(chunk)
             return stream.tell()
+
+
+def _length_of(response) -> int:
+    """The bytes an answer says it holds, 0 when it says nothing."""
+    length = str(getattr(response, "headers", {}).get("Content-Length", "") or "")
+    return int(length) if length.isdigit() else 0
 
 
 def _sha256_of(path: str) -> str:
