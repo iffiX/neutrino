@@ -117,7 +117,7 @@ The tiers:
 | A refresh of an account's token keeps its `priority`, and so does a new sign-in of the same account for every login whose token file is named by the account: `anthropic`, `codex`, `antigravity`, `xai`, `meta`, `copilot` and `devin`. A new sign-in to Kimi makes a token file of its own, which is a new account and goes last. | `MergeExistingAuthMetadata` in `sdk/cliproxy/auth/metadata_merge.go`. The gateway names a Kimi file by the time of the sign-in, and a Codex file also by the plan, so a Codex account whose plan changed is a new one too. |
 | The catalog read gives each account a number of its own where one has none or two have the same: those that have one keep their order, and the rest follow by name ("Each model's context length"). | The read runs at the panel's start, after a sign-in, after a sign-out and every 3 hours, so a new account is last from its first read on, and the accounts of an earlier version get the order their list had, once. |
 | A request one tier fails is served by the next tier in the same request. | In the lab the first account answering 429, the second served the same request, and with every account limited the providers served one after another in the list's order. The -1 row answering 429, then 500, the -2 row served all ten requests of each run and the client saw ten 200s. An entry at 0 took 10 of 10 ahead of -1 and -2, and while it answered 429 the -1 row took all ten. |
-| A credential cools after a failure for: 1 second after a 429 whose answer names no `Retry-After`, doubling at each 429 in a row up to 30 minutes; the time a 429's `Retry-After` names, at least 10 seconds; until the window's reset after a Claude or Codex login's limit; 1 minute after a 408 or 5xx, or the time its `Retry-After` names; 30 minutes after a 401, 402 or 403; 12 hours after a 404. A Codex account does not cool after a 426, a 503, or a 403 that is empty or no JSON ("What each turn sends to Claude and Codex"). When the cooldown ends its tier serves again. | These are 8.1.5's own, unchanged in 8.1.37 (`sdk/cliproxy/auth/conductor_cooldown.go`, `conductor_refresh.go`). In the lab on 2026-11-26 the -1 row answering 429 with no `Retry-After` was asked twice, 1 second apart, and served again 3 seconds after its first refusal; answering 429 with `Retry-After: 120` it was out for 120 seconds; answering 500 it was out for 60 seconds. The -2 row served every request meanwhile. 7.2.146 kept the row out for 1 second, then 2, though the stand-in named `Retry-After: 120`. |
+| A credential cools after a failure for: 1 second after a 429 whose answer names no `Retry-After`, doubling at each 429 in a row up to 30 minutes; the time a 429's `Retry-After` names, at least 10 seconds; until the window's reset after a Claude or Codex login's limit; 1 minute after a 408 or 5xx, or the time its `Retry-After` names; 30 minutes after a 401, 402 or 403; 12 hours after a 404. A Codex account does not cool after a 426, a 503, or a 403 that is empty or no JSON ("When the vendor refuses the WebSocket"). When the cooldown ends its tier serves again. | These are 8.1.5's own, unchanged in 8.1.37 (`sdk/cliproxy/auth/conductor_cooldown.go`, `conductor_refresh.go`). In the lab on 2026-11-26 the -1 row answering 429 with no `Retry-After` was asked twice, 1 second apart, and served again 3 seconds after its first refusal; answering 429 with `Retry-After: 120` it was out for 120 seconds; answering 500 it was out for 60 seconds. The -2 row served every request meanwhile. 7.2.146 kept the row out for 1 second, then 2, though the stand-in named `Retry-After: 120`. |
 | The hub sets no `routing` block: the strategy stays round-robin and session affinity off. | Tiers already order the providers. Fill-first picks the first credential by a hash of its key and URL (`selector.go`), not by the list, and affinity keeps a session on a lower tier after a higher one recovers. |
 | A change of the providers' order is a change of the providers: the Providers panel's apply renders it and restarts the gateway. | The order is the rendered entries' `priority`, which 8.1.5 reads at its start and at a reload alike: in the lab a file rewritten in place served the new order 0.2 seconds after the write, in the same process. |
 
@@ -607,7 +607,6 @@ is new.
 | The field stays through a refresh of the token, a restart of the gateway and a new sign-in of the same account. | The gateway merges the old file's fields into the new one, as it does with `priority`. |
 | The switch of Codex writes `supports_websockets = true` into the table of the hub's provider in `config.toml`, in the client and in the agent alike. A value the person gave that table stays through the next switch, and the switch back leaves the file as it was. | cc-switch has no flag for it. A network that carries no WebSocket is the person's to know. |
 | A conversation over a WebSocket keeps its account while the socket is open. A new order of the accounts counts for the next conversation; an account that is limited, paused or signed out hands the conversation to the next one in the same turn. | The vendor holds the conversation on the socket. Where it ends, Codex sends the whole conversation once more and goes on from there. |
-| An answer that refuses the WebSocket rests no Codex account: every 426 and 503, and a 403 that is empty or no JSON. The renderer writes them as `oauth.request-scoped-errors` of `codex` with the action `continue`, so the gateway tries the next account, and Codex turns to HTTP by itself once its own retries are spent. A 401, a 429 and a 403 in JSON rest the account as they do elsewhere ("How a request routes"). The rule reads the answer alone, so it holds for a request over HTTP too. A provider with a key is outside it. | The gateway hands a refusal to a client on a WebSocket and never turns to HTTP for it. With the account resting, Codex's turn over HTTP found no account. The vendor names a fault of the account in JSON; a page or nothing comes from what lies between. Over HTTP an account that answers 503 is asked first at each request and the next account serves it, and an account that is well again serves at once. |
 | A model served by a provider or a machine's engine works the same. Codex keeps its WebSocket to the gateway, and the gateway sends the whole conversation on over plain HTTP. | The line from a person's computer to the hub still carries only what is new. |
 
 The lab ran Codex 0.180.0 against stand-in vendors that answer with what they
@@ -622,11 +621,47 @@ hold of the conversation:
 | the account limited, paused or signed out between two turns; every account limited with a provider below them | the turn answered by the next one, with the whole conversation |
 | the vendor's socket dropped between two turns, before an answer and in the middle of one; the gateway restarted | the turn answered, and the whole conversation sent once more |
 | a network that cuts every WebSocket to the vendor | the first turn waits 6 seconds, then Codex goes on over HTTP |
-| a vendor that refuses every WebSocket with a 426, a 503, or a 403 that is a page or empty | the first turn waits 7 seconds, then Codex goes on over HTTP, and no account rests |
-| one of two accounts refused with a 401 or a 403 in JSON | the turn answered by the other within 0.3 seconds, and the refused one rests |
-| both accounts refused with a 403 in JSON, over the WebSocket and over HTTP | both rest for 30 minutes, the gateway answers 503 with that time as `Retry-After`, and Codex waits with no answer: the turn had not ended after 4 minutes |
-| requests over HTTP, one of two accounts answering 503 | each request answered by the other within 0.1 seconds, after one try on the first |
-| requests over HTTP, both accounts answering 503 | each request answered 503 within 0.1 seconds, and the first one after they are well again answered |
+
+### When the vendor refuses the WebSocket
+
+The gateway talks to the vendor the way the tool talks to the gateway, and
+never changes from a WebSocket to HTTP by itself. Codex does:
+
+1. Codex sends the turn over its WebSocket. The gateway dials the vendor with
+   the first account, is refused, and tries the next one.
+1. With every account refused, the gateway hands the refusal to Codex, which
+   tries its WebSocket again, seven times in all in the lab.
+1. Codex sends the whole conversation over HTTP, the gateway sends it on over
+   HTTP, and the conversation stays on HTTP.
+
+The third step needs an account that is not cooling. The gateway's own rule
+cools an account after every refusal, so the hub's renderer names the answers
+that say nothing about the account, in `oauth.request-scoped-errors` of `codex`
+with the action `continue`:
+
+| Answer | What it says | The account |
+| --- | --- | --- |
+| 426 | the vendor takes no WebSocket here | does not cool |
+| 503 | the vendor is busy | does not cool |
+| 403, empty or no JSON | something between the gateway and the vendor stopped the connection | does not cool |
+| 403 in JSON | the vendor refuses the account | cools ("How a request routes") |
+| 401, 429 | the sign-in is over, or the limit is reached | cools, the same |
+
+| Rule | Reason |
+| --- | --- |
+| The rule reads the answer's status and text alone, so it holds for a request over HTTP too. | The gateway gives a rule nothing else. An account that answers 503 is asked first at every request and the next one serves it, and one that is well again serves at once. |
+| Each entry has a text to match, `(?s).*` where any text counts. | The gateway passes over an entry with none. |
+| A provider with a key is outside the rule. | The gateway reads `oauth` rules for signed-in accounts alone (`extractRequestScopedErrorRules` in `sdk/cliproxy/auth/conductor_request_scoped_errors.go`). |
+
+The lab, with two accounts:
+
+| Case | Result |
+| --- | --- |
+| every WebSocket refused with a 426, a 503, or a 403 that is a page or empty | the first turn answered over HTTP after 7 seconds and each later one in 0.1, no account cooling; without the rule the first turn failed |
+| one account refused with a 401 or a 403 in JSON | the turn answered by the other within 0.3 seconds |
+| both refused with a 403 in JSON, over the WebSocket and over HTTP | both cool for 30 minutes, the gateway answers 503 with that time as `Retry-After`, and Codex waits and shows nothing: the turn had not ended after 4 minutes |
+| requests over HTTP, one account answering 503 | each answered by the other within 0.1 seconds |
+| requests over HTTP, both answering 503 | each answered 503 within 0.1 seconds, and the first one after they are well again answered |
 
 ## What each panel surface owns
 
