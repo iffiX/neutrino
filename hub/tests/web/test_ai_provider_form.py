@@ -4,7 +4,7 @@ What these pin: **Vendor** is the form's first field, with **Custom** after
 the presets; **Plan and region** shows for a vendor of more than one
 endpoint; **Kind** shows for **Custom** alone; the pickers follow the base
 URL, compared without a trailing slash and with the host in any case; a pick
-fills the kind ``custom``, the base URL and the model names, and the name
+fills the endpoint's kind, the base URL and the model names, and the name
 while it is empty or still the shown vendor's; every vendor and endpoint of
 ai.md's preset table has its words; and the words say what ui_text.md writes
 in both languages.
@@ -148,7 +148,7 @@ def test_a_pick_fills_the_kind_the_base_url_the_models_and_the_name():
     source = form_source()
 
     assert (
-        'setKind("custom"); setBaseUrl(endpoint.base_url); '
+        "setKind(endpoint.kind); setBaseUrl(endpoint.base_url); "
         'setModelsText(endpoint.models.join("\\n"));'
     ) in source
     assert "if (name.trim().length === 0 || name === shownName) {" in source

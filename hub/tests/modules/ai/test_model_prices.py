@@ -147,6 +147,9 @@ def test_the_kept_providers_are_each_endpoints_and_each_logins():
         "anthropic",
         "openai",
         "google",
+        "google-vertex",
+        "meta",
+        "github-copilot",
     }
 
 
@@ -313,6 +316,7 @@ TABLE = AiPriceTable(
         "google": {"gemini-4-neon": {"input": 2, "output": 12}},
         "moonshotai": {"kimi-k3": {"input": 0.6, "output": 2.5}},
         "xai": {"grok-4.7": {"input": 3, "output": 15}},
+        "github-copilot": {"gpt-6.2-sol": {"input": 2, "output": 10}},
     }
 )
 
@@ -357,6 +361,9 @@ def pricer(set_prices=None) -> AiRecordPricer:
             "g.json": "antigravity",
             "k.json": "kimi",
             "grok.json": "xai",
+            "gh.json": "copilot",
+            "devin.json": "devin",
+            "ai.json": "kimi-ai",
         },
         endpoints=vendor_endpoints(load_vendors()),
         ollama_providers=["openai-compatible-ollama-dev"],
@@ -375,6 +382,8 @@ def pricer(set_prices=None) -> AiRecordPricer:
         ("g.json", "gemini-4-neon", "api_value", 3420),
         ("k.json", "kimi-k3", "api_value", 916),
         ("grok.json", "grok-4.7", "api_value", 4830),
+        ("ai.json", "kimi-k3", "api_value", 916),
+        ("gh.json", "copilot/gpt-6.2-sol", "api_value", 3220),
     ],
 )
 def test_each_upstream_is_priced_at_its_models_dev_provider(
@@ -389,6 +398,12 @@ def test_the_model_is_matched_whole_and_without_case():
     assert pricer().charge(record("DEEPSEEK-V4-PRO"), "ds").kind == "cost"
     assert pricer().charge(record("deepseek-v4"), "ds").kind == "unpriced"
     assert pricer().charge(record("deepseek-v4-pro"), "relay").kind == "unpriced"
+
+
+def test_devins_names_have_no_price():
+    charge = pricer().charge(record("devin/swe-2-1"), "devin.json")
+
+    assert charge.kind == "unpriced"
 
 
 def test_an_ollama_record_has_no_price_and_no_count():

@@ -51,6 +51,14 @@ CLIPROXYAPI_OAUTH_CALLBACK_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/oauth-callba
 CLIPROXYAPI_AUTH_STATUS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/get-auth-status"
 CLIPROXYAPI_OAUTH_SESSION_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/oauth-session"
 CLIPROXYAPI_AUTH_URL_PATH = CLIPROXYAPI_MANAGEMENT_PREFIX + "/{kind}-auth-url"
+# The newer management API, for what the one above has no route for: the
+# Copilot sign-in, and a refresh whose answer holds no token.
+CLIPROXYAPI_MANAGEMENT_V8_PREFIX = "/v8/management"
+CLIPROXYAPI_AUTH_URL_V8_PATH = f"{CLIPROXYAPI_MANAGEMENT_V8_PREFIX}/oauth/auth-url"
+CLIPROXYAPI_AUTH_URL_V8_KINDS = ("copilot",)
+CLIPROXYAPI_ACCOUNT_REFRESH_PATH = (
+    f"{CLIPROXYAPI_MANAGEMENT_V8_PREFIX}/credentials/refresh"
+)
 # The catalog: each channel's model definitions, and the names the gateway
 # registers for one account's token file.
 CLIPROXYAPI_MODEL_DEFINITIONS_PATH = (
@@ -58,6 +66,8 @@ CLIPROXYAPI_MODEL_DEFINITIONS_PATH = (
 )
 CLIPROXYAPI_AUTH_FILE_MODELS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files/models"
 CLIPROXYAPI_ACCOUNT_TIMEOUT_S = 15
+# Fields of an account's token file, its ``priority`` among them.
+CLIPROXYAPI_AUTH_FILE_FIELDS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files/fields"
 # Pausing and resuming an account, and a request the gateway sends for the
 # hub with an account's token and through the account's proxy.
 CLIPROXYAPI_AUTH_FILE_STATUS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files/status"
@@ -90,13 +100,26 @@ CLIPROXYAPI_CODEX_ACCOUNT_HEADER = "ChatGPT-Account-Id"
 # A window's name by its length in minutes; any other length is named by
 # its minutes.
 CLIPROXYAPI_WINDOW_NAMES = {300: "5h", 10080: "7d"}
+# The login whose windows the gateway reads from the vendor itself, at a
+# refresh of the account.
+CLIPROXYAPI_QUOTA_REFRESHED = "devin"
 # Where a window's number came from.
 CLIPROXYAPI_WINDOW_SIGNAL = "signal"
 CLIPROXYAPI_WINDOW_READ = "read"
 # The flows the hub starts, each named after the route that starts it. Gemini
 # is absent because the binary carries no Gemini OAuth flow: a Google model is
 # reached with an API key provider instead.
-CLIPROXYAPI_LOGIN_KINDS = ("anthropic", "codex", "antigravity", "kimi", "xai")
+CLIPROXYAPI_LOGIN_KINDS = (
+    "anthropic",
+    "codex",
+    "antigravity",
+    "kimi",
+    "kimi-ai",
+    "xai",
+    "meta",
+    "copilot",
+    "devin",
+)
 
 # Usage metering: the collector pops the gateway's per-request queue and
 # accumulates under the state root. Days are kept forever; hours carry the
@@ -136,7 +159,8 @@ CLIPROXYAPI_CATALOG_RETRY_S = 10
 # Ollama's OpenAI-compatible API after its forward's address.
 CLIPROXYAPI_OLLAMA_PROVIDER_PREFIX = "ollama-"
 CLIPROXYAPI_OLLAMA_API_PATH = "/v1"
-# A usage cell's upstream for a machine's Ollama: this before its device id.
+# A machine's Ollama as a usage cell's upstream and in the serving order: this
+# before its device id.
 CLIPROXYAPI_OLLAMA_UPSTREAM_PREFIX = "ollama:"
 # What the gateway names an OpenAI-compatible entry in its usage records:
 # this before the entry's name.

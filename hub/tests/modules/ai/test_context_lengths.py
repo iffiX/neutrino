@@ -126,8 +126,10 @@ def test_the_one_hour_names_are_those_claude_accounts_alone_serve():
         "claude-new-model",
     ]
     assert resolver(catalog=both).hour_cache_models(served) == ["claude-opus-4-6"]
+    # A machine's Ollama serves after every account, as a provider does.
     assert resolver(ollama_names={"claude-new-model"}).hour_cache_models(served) == [
-        "claude-opus-4-6"
+        "claude-opus-4-6",
+        "claude-new-model",
     ]
     assert resolver(catalog=None).hour_cache_models(served) == []
 
@@ -140,6 +142,57 @@ def test_an_account_takes_its_row_s_numbers_through_an_account():
 
     assert lengths["claude-opus-4-6"] == length(200000, 0, 64000)
     assert lengths["gpt-6.2-astra"] == length(272000, 0, 128000)
+
+
+def test_a_prefixed_login_s_name_takes_the_catalog_s_numbers_by_its_own_name():
+    copilot = {
+        "channels": {
+            "copilot": [
+                {
+                    "id": "grok-4.7",
+                    "context_length": 500000,
+                    "input_limit": 372000,
+                    "output_limit": 128000,
+                },
+                # Named by the table too, for a login whose limits are others.
+                {
+                    "id": "gpt-6.2-astra",
+                    "context_length": 400000,
+                    "output_limit": 128000,
+                },
+            ]
+        },
+        "accounts": [
+            {
+                "name": "copilot-person.json",
+                "provider": "copilot",
+                "models": ["copilot/grok-4.7", "copilot/gpt-6.2-astra"],
+            }
+        ],
+    }
+
+    lengths = resolver(catalog=copilot).lengths(
+        ["copilot/grok-4.7", "copilot/gpt-6.2-astra"]
+    )
+
+    assert lengths["copilot/grok-4.7"] == length(500000, 372000, 128000)
+    assert lengths["copilot/gpt-6.2-astra"] == length(400000, 0, 128000)
+
+
+def test_the_serving_sources_follow_the_accounts_order_and_then_the_providers():
+    accounts = [
+        {"name": name, "provider": "claude", "models": ["claude-opus-4-6"]}
+        for name in ("z.json", "a.json")
+    ]
+    found = resolver(
+        catalog={"channels": {}, "accounts": accounts},
+        providers=[
+            provider("zeta", "anthropic", [{"name": "claude-opus-4-6"}]),
+            provider("alpha", "anthropic", [{"name": "claude-opus-4-6"}]),
+        ],
+    ).serving_sources("claude-opus-4-6")
+
+    assert [source.id for source in found] == ["z.json", "a.json", "zeta", "alpha"]
 
 
 def test_a_provider_takes_its_row_s_own_numbers():

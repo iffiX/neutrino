@@ -53,7 +53,10 @@ from neutrino_hub.modules.cliproxyapi.management_key import (
     read_management_key,
     resolve_management_key,
 )
-from neutrino_hub.modules.cliproxyapi.renderer import CliproxyApiConfigRenderer
+from neutrino_hub.modules.cliproxyapi.renderer import (
+    CliproxyApiConfigRenderer,
+    ollama_provider_id,
+)
 from neutrino_hub.modules.ai.registry import AiProviderRegistry
 from neutrino_hub.modules.devices.constants import (
     DEVICE_CONFIG_DIR_NAME,
@@ -549,6 +552,7 @@ class CliproxyApiConfigApplier:
         }
         if management_key is None:
             management_key = resolve_management_key()
+        ollama_providers = read_ollama_providers()
         rendered = CliproxyApiConfigRenderer(
             config=config,
             providers=providers,
@@ -560,7 +564,10 @@ class CliproxyApiConfigApplier:
             ],
             module_keys=_opened_module_keys(),
             management_key=management_key,
-            ollama_providers=read_ollama_providers(),
+            order=registry.serving_order(
+                [ollama_provider_id(held["device_id"]) for held in ollama_providers]
+            ),
+            ollama_providers=ollama_providers,
         ).render()
         return rendered, sum(1 for key in api_keys.values() if key)
 

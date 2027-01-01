@@ -199,6 +199,7 @@
           "base_url": "https://api.x.ai/v1",
           "price_provider": "xai",
           "is_plan": false,
+          "kind": "xai",
           "models": ["grok-4.7", "grok-4.6", "grok-4.3"]
         }
       ]

@@ -24,9 +24,11 @@ from neutrino_hub.modules.ai.constants import (
     AI_CONTEXT_ORIGIN_PROVIDER,
     AI_HOUR_CACHE_CHANNEL,
     AI_KNOWN_MODELS_PATH,
+    AI_PREFIXED_CHANNELS,
     AI_PROVIDER_KIND_CHANNELS,
     AI_PROVIDERS_PATH,
 )
+from neutrino_hub.modules.ai.vendors import login_upstream_name
 from neutrino_hub.modules.devices.constants import (
     DEVICE_CONFIG_DIR_NAME,
     DEVICE_MODULES_FILE,
@@ -222,8 +224,9 @@ class AiContextLengthResolver:
             known_models: The table's rows, as :func:`load_known_models`
                 gives them.
             catalog: The stored catalog read, ``{channels: {<channel>:
-                [{id, context_length, output_limit}]}, accounts: [{name,
-                provider, models}]}``; None while none is stored.
+                [{id, context_length, input_limit, output_limit}]},
+                accounts: [{name, provider, models}]}``, the accounts in
+                serving order; None while none is stored.
             providers: The stored providers turned on with a key,
                 :class:`AiProviderRecord` each.
             set_lengths: The lengths a person set, by served name.
@@ -243,14 +246,11 @@ class AiContextLengthResolver:
                 for entry in entries or []
                 if isinstance(entry, dict)
             }
-        self._accounts = sorted(
-            [
-                account
-                for account in (catalog or {}).get("accounts") or []
-                if isinstance(account, dict)
-            ],
-            key=_account_order,
-        )
+        self._accounts = [
+            account
+            for account in (catalog or {}).get("accounts") or []
+            if isinstance(account, dict)
+        ]
         self._serving_providers = list(providers)
         self._providers = sorted(providers, key=operator.attrgetter("name", "id"))
         self._set_lengths = dict(set_lengths)
@@ -342,8 +342,8 @@ class AiContextLengthResolver:
             name: The served name.
 
         Returns:
-            :class:`AiContextSource` each: the accounts by token file, then
-            the stored providers in the list's order.
+            :class:`AiContextSource` each: the accounts, then the stored
+            providers, each in its list's order.
         """
         sources = self._sources(name)
         accounts = [s for s in sources if s.origin == AI_CONTEXT_ORIGIN_ACCOUNT]
@@ -363,7 +363,8 @@ class AiContextLengthResolver:
 
         Returns:
             Each name that signed-in Claude accounts serve, and no other
-            account and no Ollama; a stored provider may serve it too.
+            account; a stored provider or a machine's Ollama may serve it
+            too.
         """
         found = []
         for name in served:
@@ -372,7 +373,7 @@ class AiContextLengthResolver:
                 for source in self._sources(name)
                 if source.origin == AI_CONTEXT_ORIGIN_ACCOUNT
             }
-            if name not in self._ollama_names and channels == {AI_HOUR_CACHE_CHANNEL}:
+            if channels == {AI_HOUR_CACHE_CHANNEL}:
                 found.append(name)
         return found
 
@@ -408,13 +409,17 @@ class AiContextLengthResolver:
     def _source_length(self, source: "AiContextSource") -> dict:
         """One source's numbers: the table's, else the catalog's, else the fallback."""
         row = self._known.get(source.upstream.lower())
-        if row is not None:
+        if row is not None and source.channel not in AI_PREFIXED_CHANNELS:
             return _row_length(
                 row, is_account=source.origin == AI_CONTEXT_ORIGIN_ACCOUNT
             )
         entry = self._channels.get(source.channel, {}).get(source.upstream.lower())
         if entry and int(entry.get("context_length", 0) or 0) > 0:
-            return _length(entry["context_length"], 0, entry.get("output_limit", 0))
+            return _length(
+                entry["context_length"],
+                entry.get("input_limit", 0),
+                entry.get("output_limit", 0),
+            )
         return _length(AI_CONTEXT_LENGTH_FALLBACK)
 
     def _sources(self, name: str) -> list:
@@ -431,7 +436,7 @@ class AiContextLengthResolver:
                     origin=AI_CONTEXT_ORIGIN_ACCOUNT,
                     id=str(account.get("name", "")),
                     name=provider,
-                    upstream=name,
+                    upstream=login_upstream_name(provider, name),
                     channel=AI_ACCOUNT_CHANNELS.get(provider.lower(), ""),
                 )
             )
@@ -501,8 +506,3 @@ def _row_length(row: dict, *, is_account: bool = False) -> dict:
         source.get("input_limit", 0),
         source.get("output_limit", 0),
     )
-
-
-def _account_order(account: dict) -> str:
-    """An account's place among a name's sources: by its token file."""
-    return str(account.get("name", ""))

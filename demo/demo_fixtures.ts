@@ -237,12 +237,14 @@ function vendorEndpoint(
   priceProvider: string,
   models: string[],
   isPlan = false,
+  kind: AiVendorEndpointView["kind"] = "custom",
 ): AiVendorEndpointView {
   return {
     id,
     base_url: baseUrl,
     price_provider: priceProvider,
     is_plan: isPlan,
+    kind,
     models,
   };
 }
@@ -468,11 +470,14 @@ export const DEMO_AI_VENDORS: AiVendorView[] = [
   {
     id: "xai",
     endpoints: [
-      vendorEndpoint("api", "https://api.x.ai/v1", "xai", [
-        "grok-4.7",
-        "grok-4.6",
-        "grok-4.3",
-      ]),
+      vendorEndpoint(
+        "api",
+        "https://api.x.ai/v1",
+        "xai",
+        ["grok-4.7", "grok-4.6", "grok-4.3"],
+        false,
+        "xai",
+      ),
     ],
   },
 ];
@@ -640,7 +645,17 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
       updated_at: secondsAgo(3 * 3600),
     },
   ],
-  login_kinds: ["anthropic", "codex", "antigravity", "kimi", "xai"],
+  login_kinds: [
+    "anthropic",
+    "codex",
+    "antigravity",
+    "kimi",
+    "kimi-ai",
+    "xai",
+    "meta",
+    "copilot",
+    "devin",
+  ],
 };
 
 /** The names each sample account serves, by its token file. */

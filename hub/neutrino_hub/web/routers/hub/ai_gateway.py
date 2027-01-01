@@ -57,6 +57,7 @@ from neutrino_hub.web.panel_runtime import PanelRuntime
 from neutrino_hub.web.models import (
     ApplyChange,
     ApplyResult,
+    CliproxyApiAccountOrderUpdate,
     CliproxyApiAccountRequest,
     CliproxyApiAccountsView,
     CliproxyApiAccountView,
@@ -95,6 +96,7 @@ ACCOUNT_ERROR_STATUS = {
     "login_expired": status.HTTP_404_NOT_FOUND,
     "unsupported_kind": status.HTTP_400_BAD_REQUEST,
     "quota_read_unsupported": status.HTTP_400_BAD_REQUEST,
+    "account_order_mismatch": status.HTTP_400_BAD_REQUEST,
 }
 
 
@@ -367,7 +369,7 @@ def read_accounts() -> CliproxyApiAccountsView:
     """List the subscription accounts the gateway is serving with.
 
     Returns:
-        The accounts and the flows this gateway can start.
+        The accounts in serving order, and the flows this gateway can start.
 
     Raises:
         HTTPException: 502 with ``gateway_unreachable`` when the gateway does
@@ -406,6 +408,31 @@ def delete_account(
     """
     _account_call(lambda client: client.delete_account(request.name))
     forget_quota_read(request.name)
+    runtime.model_catalog.wake()
+    return read_accounts()
+
+
+@router.post("/gateway/account/order/set", response_model=CliproxyApiAccountsView)
+def reorder_accounts(
+    request: CliproxyApiAccountOrderUpdate,
+    runtime: PanelRuntime = Depends(get_runtime),
+) -> CliproxyApiAccountsView:
+    """Serve the accounts in a new order, at once and with no restart.
+
+    The gateway's catalog is read again, since the prices follow the order.
+
+    Args:
+        request: Every account's token file, the first served first.
+        runtime: The shared runtime, whose catalog reader is woken.
+
+    Returns:
+        The accounts after the change.
+
+    Raises:
+        HTTPException: 400 with ``account_order_mismatch`` when the names are
+            not the signed-in accounts, 502 with ``gateway_unreachable``.
+    """
+    _account_call(lambda client: client.set_order(request.names))
     runtime.model_catalog.wake()
     return read_accounts()
 

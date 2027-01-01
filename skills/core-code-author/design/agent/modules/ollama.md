@@ -160,10 +160,11 @@ but an embedding model
 ([../../hub_components/ai.md](../../hub_components/ai.md), "Every machine's
 Ollama"). Every program that goes through the gateway can then use them,
 the AI tools of a client and of a managed machine among them, and the same
-name on two machines rotates between both. The provider goes while the
+name on two machines goes to the one higher in the AI page's **Providers**
+list. The provider goes while the
 machine is offline and when its Ollama stops, is uninstalled or holds no
-model. The AI page lists it as a read-only row that links to this tab's
-**Models** panel. The agent carries nothing more for it.
+model. The AI page lists it as a row that is dragged into its place and links
+to this tab's **Models** panel. The agent carries nothing more for it.
 
 The AI tools of every machine and client are given each of these models'
 context length: the smaller of the model's setting and its trained length,

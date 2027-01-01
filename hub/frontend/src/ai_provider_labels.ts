@@ -10,8 +10,12 @@ const PROVIDER_LABELS: Record<string, string> = {
   claude: "Claude",
   codex: "ChatGPT",
   antigravity: "Google",
-  kimi: "Kimi",
+  kimi: "Kimi.com",
+  "kimi-ai": "Kimi.ai",
   xai: "xAI",
+  meta: "Meta",
+  copilot: "Copilot",
+  devin: "Devin",
 };
 
 /** The name one service goes by, or the gateway's own where none is worded. */

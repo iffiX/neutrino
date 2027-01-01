@@ -38,6 +38,7 @@ from neutrino_hub.modules.ai.registry import (
 from neutrino_hub.modules.ai.vendors import endpoint_of, load_vendors, vendor_endpoints
 from neutrino_hub.modules.clients.ai_keys import gateway_models
 from neutrino_hub.modules.cliproxyapi.ops import read_ollama_providers
+from neutrino_hub.modules.cliproxyapi.renderer import ollama_provider_id
 from neutrino_hub.modules.credentials.vault import SecretVault
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub.web.dependencies import get_runtime, require_session
@@ -73,9 +74,10 @@ def list_providers() -> AiProviderListView:
 
     Returns:
         The providers, in served order, each with the vendor and endpoint
-        its base URL names; and the presets, in the table's order.
+        its base URL names; the order they and the machines' Ollama serve
+        in; and the presets, in the table's order.
     """
-    return _provider_list(AiProviderRegistry().list_records())
+    return _provider_list(AiProviderRegistry())
 
 
 @router.get("/ollama", response_model=AiOllamaProviderListView)
@@ -211,25 +213,30 @@ def reorder_providers(request: AiProviderOrderUpdate) -> AiProviderListView:
     """Store a new served order.
 
     Args:
-        request: Every stored provider id exactly once, in the new order.
+        request: Every stored provider id exactly once, in the new order,
+            with the ids of machines' Ollama among them.
 
     Returns:
         The providers, in the order now served.
 
     Raises:
-        HTTPException: 400 with ``provider_order_mismatch`` when the ids are
-            not a permutation of the stored ones.
+        HTTPException: 400 with ``provider_order_mismatch`` when a stored
+            provider is missing, an id is named twice, or one is neither a
+            stored provider's nor a machine's.
     """
     registry = AiProviderRegistry()
     stored_ids = [record.id for record in registry.list_records()]
-    if sorted(request.provider_ids) != sorted(stored_ids):
+    missing = set(stored_ids) - set(request.provider_ids)
+    unknown = set(request.provider_ids) - set(stored_ids) - _ollama_ids()
+    is_repeated = len(set(request.provider_ids)) < len(request.provider_ids)
+    if missing or unknown or is_repeated:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail={
                 "code": "provider_order_mismatch",
                 "params": {
-                    "missing": sorted(set(stored_ids) - set(request.provider_ids)),
-                    "unknown": sorted(set(request.provider_ids) - set(stored_ids)),
+                    "missing": sorted(missing),
+                    "unknown": sorted(unknown),
                     "duplicate": sorted(
                         {
                             provider_id
@@ -240,7 +247,8 @@ def reorder_providers(request: AiProviderOrderUpdate) -> AiProviderListView:
                 },
             },
         )
-    return _provider_list(registry.reorder(request.provider_ids))
+    registry.reorder(request.provider_ids)
+    return _provider_list(registry)
 
 
 @router.post("/provider/add", response_model=AiProviderView)
@@ -405,19 +413,34 @@ def _require_stored_token(secret_id: str) -> None:
         )
 
 
-def _provider_list(records: list) -> AiProviderListView:
+def _generated_ids() -> list:
+    """The ids of the providers generated from the machines' Ollama now."""
+    return [ollama_provider_id(held["device_id"]) for held in read_ollama_providers()]
+
+
+def _ollama_ids() -> set:
+    """Every id of a machine's Ollama the order may hold, one not running now among them."""
+    devices = DeviceRegistry().all_stored()
+    return {ollama_provider_id(device.id) for device in devices} | set(_generated_ids())
+
+
+def _provider_list(registry: AiProviderRegistry) -> AiProviderListView:
     """The providers in their order, and the vendor presets.
 
     Args:
-        records: The stored providers, in their order.
+        registry: The stored providers and their order.
 
     Returns:
-        The view.
+        The view, its order without the machines the hub no longer has.
     """
     vendors = load_vendors()
     endpoints = vendor_endpoints(vendors)
+    records = registry.list_records()
+    known = {record.id for record in records} | _ollama_ids()
+    order = registry.serving_order(_generated_ids())
     return AiProviderListView(
         providers=[_provider_view(record, endpoints) for record in records],
+        order=[entry for entry in order if entry in known],
         vendors=[AiVendorView(**vendor) for vendor in vendors],
     )
 

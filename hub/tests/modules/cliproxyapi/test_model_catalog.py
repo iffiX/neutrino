@@ -2,7 +2,8 @@
 
 What these pin: each entry's window from ``context_length`` else
 ``inputTokenLimit`` and its longest answer from ``max_completion_tokens``
-else ``outputTokenLimit``; the channels read being those a signed-in account
+else ``outputTokenLimit``; the accounts settled into their order first and
+stored in it; the channels read being those a signed-in account
 or a stored provider turned on with a key has; each account's names read for
 its token file; the read stored under the state root and read back; an
 unchanged read writing nothing; and a read that fails keeping the stored one.
@@ -55,7 +56,7 @@ class FakeClient:
     def __init__(self, *, port, management_key):
         del port, management_key
 
-    def list_accounts(self):
+    def settle_order(self):
         FakeClient.calls.append(("accounts",))
         return list(FakeClient.accounts)
 
@@ -111,13 +112,32 @@ def gateway(monkeypatch, tmp_path):
 def test_an_entry_takes_its_window_and_its_longest_answer():
     assert catalog_entry(
         {"id": "a", "context_length": 200000, "max_completion_tokens": 64000}
-    ) == {"id": "a", "context_length": 200000, "output_limit": 64000}
+    ) == {
+        "id": "a",
+        "context_length": 200000,
+        "input_limit": 0,
+        "output_limit": 64000,
+    }
     assert catalog_entry(
         {"id": "b", "inputTokenLimit": 1048576, "outputTokenLimit": 65536}
-    ) == {"id": "b", "context_length": 1048576, "output_limit": 65536}
+    ) == {
+        "id": "b",
+        "context_length": 1048576,
+        "input_limit": 0,
+        "output_limit": 65536,
+    }
+    assert catalog_entry(
+        {"id": "d", "context_length": 500000, "inputTokenLimit": 372000}
+    ) == {
+        "id": "d",
+        "context_length": 500000,
+        "input_limit": 372000,
+        "output_limit": 0,
+    }
     assert catalog_entry({"id": "c"}) == {
         "id": "c",
         "context_length": 0,
+        "input_limit": 0,
         "output_limit": 0,
     }
     assert catalog_entry({"context_length": 5}) is None
@@ -135,6 +155,7 @@ def test_a_read_takes_each_source_s_channel_and_each_account_s_names(gateway):
                 {
                     "id": "claude-opus-5-5",
                     "context_length": 1000000,
+                    "input_limit": 0,
                     "output_limit": 128000,
                 }
             ],
@@ -142,6 +163,7 @@ def test_a_read_takes_each_source_s_channel_and_each_account_s_names(gateway):
                 {
                     "id": "gemini-4-neon",
                     "context_length": 1048576,
+                    "input_limit": 0,
                     "output_limit": 65536,
                 }
             ],
@@ -156,6 +178,21 @@ def test_a_read_takes_each_source_s_channel_and_each_account_s_names(gateway):
     }
     assert read_model_catalog() == stored
     assert ("definitions", "codex") not in FakeClient.calls
+
+
+def test_the_accounts_are_stored_in_serving_order(gateway):
+    FakeClient.accounts = [
+        account("kimi-person.json", "kimi"),
+        account("claude-person.json", "claude"),
+    ]
+    FakeClient.account_names = {"kimi-person.json": ["kimi-k3"]}
+
+    assert refresh_model_catalog(port=8317, management_key="k") is True
+
+    assert [held["name"] for held in read_model_catalog()["accounts"]] == [
+        "kimi-person.json",
+        "claude-person.json",
+    ]
 
 
 def test_an_unchanged_read_writes_nothing(gateway):

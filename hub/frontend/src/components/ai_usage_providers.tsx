@@ -49,6 +49,9 @@ const KIND_ORDER: AiProviderKind[] = [
   "anthropic",
   "openai",
   "gemini",
+  "vertex",
+  "xai",
+  "meta",
   "custom",
 ];
 // An account's kind is its service, which is not one of the provider kinds,

@@ -47,8 +47,9 @@ you give it. Neutrino keeps these and sends them nowhere else.
 - **Installing a module / 安装模块**：the module's own sources and their
   mirrors, such as GitHub, npm, PyPI and Hugging Face. / 从模块自己的发布源和镜像
   下载，例如 GitHub、npm、PyPI、Hugging Face。
-- **AI gateway / AI 网关**：the providers you add. Your prompts go to the
-  provider you chose, with your key. / 你添加的服务商。你的提示词会带着你的密钥，
+- **AI gateway / AI 网关**：the providers you add and the accounts you sign in
+  to. Your prompts go to the provider you chose, with your key or your
+  account. / 你添加的服务商和你登录的账号。你的提示词会带着你的密钥或账号，
   发给你选的那家服务商。
 - **Virtual networks / 虚拟网**：the coordination server of NetBird, Tailscale
   or EasyTier, whichever you use. / 你所用的 NetBird、Tailscale 或 EasyTier 的协调

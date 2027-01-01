@@ -15,6 +15,7 @@ from urllib.parse import urlsplit, urlunsplit
 from neutrino_hub.modules.ai.constants import (
     AI_KIND_ENDPOINT,
     AI_KIND_VENDORS,
+    AI_PREFIXED_CHANNELS,
     AI_VENDORS_PATH,
 )
 
@@ -53,8 +54,9 @@ def load_vendors(path=AI_VENDORS_PATH) -> list:
         path: The table's file.
 
     Returns:
-        ``{id, endpoints: [{id, base_url, price_provider, is_plan,
-        models}]}`` per vendor, in the table's order.
+        ``{id, endpoints: [{id, base_url, price_provider, is_plan, kind,
+        models}]}`` per vendor, in the table's order; ``kind`` the kind the
+        preset fills, left out for ``custom``.
 
     Raises:
         OSError: If the file cannot be read.
@@ -144,6 +146,22 @@ def endpoint_of(kind: str, base_url: str, endpoints: list) -> "AiVendorEndpoint 
         if _comparable(endpoint.base_url) == wanted:
             return endpoint
     return None
+
+
+def login_upstream_name(login: str, name: str) -> str:
+    """The name a login's vendor serves one of the login's names as.
+
+    Args:
+        login: The login, as the gateway names the account's provider.
+        name: The name the gateway serves.
+
+    Returns:
+        The name, without the login's own prefix for a login of
+        :data:`AI_PREFIXED_CHANNELS`.
+    """
+    if login.lower() not in AI_PREFIXED_CHANNELS:
+        return name
+    return name.removeprefix(login.lower() + "/")
 
 
 def _comparable(url: str) -> str:

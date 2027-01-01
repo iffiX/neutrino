@@ -6,7 +6,15 @@ AI_PROVIDERS_PATH = "ai/providers.json"
 
 # The services Dev Setup knows how to point a machine's tools at. ``custom``
 # covers relays and self-hosted endpoints speaking one of these APIs.
-AI_PROVIDER_KINDS = ("anthropic", "openai", "gemini", "custom")
+AI_PROVIDER_KINDS = (
+    "anthropic",
+    "openai",
+    "gemini",
+    "vertex",
+    "xai",
+    "meta",
+    "custom",
+)
 
 # The context lengths a person set on the AI page, by served name.
 AI_CONTEXT_LENGTHS_PATH = "ai/context_lengths.json"
@@ -25,6 +33,9 @@ AI_PROVIDER_KIND_CHANNELS = {
     "anthropic": "claude",
     "openai": "codex",
     "gemini": "gemini",
+    "vertex": "vertex",
+    "xai": "xai",
+    "meta": "meta",
 }
 # The catalog channel of each account, by the login the gateway names as the
 # account's provider.
@@ -34,8 +45,16 @@ AI_ACCOUNT_CHANNELS = {
     "codex": "codex",
     "antigravity": "antigravity",
     "kimi": "kimi",
+    "kimi-ai": "kimi",
     "xai": "xai",
+    "meta": "meta",
+    "copilot": "copilot",
+    "devin": "devin",
 }
+# The logins whose names the gateway serves behind the login's own, such as
+# ``copilot/gpt-6.2-sol``, each on the channel of its own name. They serve
+# other vendors' models, and the table of known models does not cover them.
+AI_PREFIXED_CHANNELS = ("copilot", "devin")
 
 # The channel of a signed-in Claude account, whose subscription keeps a
 # prompt cache one hour.
@@ -49,6 +68,9 @@ AI_KIND_VENDORS = {
     "anthropic": ("https://api.anthropic.com", "anthropic"),
     "openai": ("https://api.openai.com/v1", "openai"),
     "gemini": ("https://generativelanguage.googleapis.com", "google"),
+    "vertex": ("https://aiplatform.googleapis.com", "google-vertex"),
+    "xai": ("https://api.x.ai/v1", "xai"),
+    "meta": ("https://api.meta.ai/v1", "meta"),
 }
 # The endpoint id of a kind's own endpoint.
 AI_KIND_ENDPOINT = "api"
@@ -60,7 +82,10 @@ AI_LOGIN_PRICE_PROVIDERS = {
     "codex": "openai",
     "antigravity": "google",
     "kimi": "moonshotai",
+    "kimi-ai": "moonshotai",
     "xai": "xai",
+    "meta": "meta",
+    "copilot": "github-copilot",
 }
 
 # The prices a person set on the AI page, by served name.

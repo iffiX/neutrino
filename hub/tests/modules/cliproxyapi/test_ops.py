@@ -347,6 +347,7 @@ def test_every_render_carries_the_stored_ollama_providers(box):
             "name": "ollama-d1",
             "base-url": "http://127.0.0.1:40001/v1",
             "models": [{"name": "a:1", "alias": "a:1"}],
+            "priority": -1,
         }
     ]
     assert "ollama-d1" in CliproxyApiConfigApplier().render_with_stored_key()

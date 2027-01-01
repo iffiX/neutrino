@@ -42,7 +42,7 @@ started. The requests name the file and nothing of the person or the machine.
 | Feature | Destination | What is sent |
 | --- | --- | --- |
 | Installing a module | the module's sources and their mirrors ([module_install.md](../agent/module_install.md), "Sources") | reads of public files |
-| The AI gateway | each provider the administrator adds | the account's prompts, with that provider's key |
+| The AI gateway | each provider the administrator adds, and the vendor of each account signed in | the account's prompts, with that provider's key or that account's token |
 | A virtual network | the coordination server of the network in use | that network's own signalling, with the key given |
 | A way to the hub from outside | the tunnel, frp or DDNS provider set up; DDNS also reads the hub's public address from a public address service every 5 minutes | the provider's account or token, and the records to write |
 | The proxy | each node, and the test address each node is checked through | one read through the node every minute |

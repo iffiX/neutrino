@@ -189,6 +189,7 @@
   "code.protocol_too_old": "相手はプロトコル{peer}ですが、ハブが受け付けるのは{min}～{hub}です。相手を更新してください。",
   "code.provider_kind_unknown": "このパネルには{kind}というプロバイダーの種類がありません。",
   "code.provider_name_needed": "プロバイダーには名前が必要です。",
+  "code.account_order_mismatch": "アカウントのリストが変わりました。再読み込みしてください。",
   "code.provider_order_mismatch": "プロバイダーのリストが変わりました。再読み込みしてください。",
   "code.provider_unknown": "{provider}というプロバイダーはありません。",
   "code.rdp_configure_failed": "デスクトップを設定できませんでした：{detail}",

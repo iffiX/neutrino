@@ -364,7 +364,9 @@ gateway listens on the hub's loopback alone.
 | Key | English | Chinese |
 | --- | --- | --- |
 | `ui.ai.providers_hint`, the Providers panel's line under its title ([hub_components/ai.md](../hub_components/ai.md), "How a request routes") | Accounts serve first, then these providers from the top while the accounts are limited. | 先用账号；账号受限时，从上到下用这些提供方。 |
-| `ui.ai.accounts_hint`, the Accounts panel's line under its title | Accounts serve before the providers' API keys. | 账号先于提供方的 API 密钥使用。 |
+| `ui.ai.accounts_hint`, the Accounts panel's line under its title | Accounts serve from the top, the next one while the one above is limited, and all of them before the providers' API keys. | 从上到下使用，一个受限后换下一个；都先于提供方的 API 密钥。 |
+| `ui.ai.kind_anthropic`, `ui.ai.kind_openai`, `ui.ai.kind_gemini`, `ui.ai.kind_vertex`, `ui.ai.kind_xai`, `ui.ai.kind_meta`, `ui.ai.kind_custom`, the provider form's kinds, each with the API it speaks | Anthropic — /v1/messages, OpenAI — /v1/responses, Gemini — generateContent, Vertex AI — generateContent, xAI — /responses, Meta — /responses, OpenAI-compatible — /chat/completions | the same, but OpenAI 兼容 — /chat/completions |
+| `code.account_order_mismatch`, over the accounts whose order changed elsewhere | The account list changed; reload. | 账号列表已经变了，请重新加载。 |
 | `ui.ai.cost_today`, `ui.ai.equivalent_cost_today`, today's line on Activity ([ui_behavior.md](ui_behavior.md), "The Activity panel of the AI page") | actual cost today, equivalent cost today | 今日实际费用、今日等效费用 |
 | `ui.ai.view_models`, the view chip of the Models table | Models | 模型 |
 | `ui.usage.header_cost`, `ui.usage.header_equivalent_cost`, the tables' two cost columns, the **Models** panel's and the **Details** figures' ([hub_components/ai.md](../hub_components/ai.md), "Cost") | Actual cost, Equivalent cost | 实际费用、等效费用 |
@@ -381,7 +383,7 @@ gateway listens on the hub's loopback alone.
 | `ui.ai.limited_until`, an account's status while the gateway cools it, `{time}` the clock time it serves again, with the date when that is not today | limited until {time} | 受限至 {time} |
 | `ui.ai.plan`, a Codex account's plan as the vendor names it | {plan} plan | {plan} 套餐 |
 | `ui.ai.plan_until`, the end of that subscription | until {date} | {date} 到期 |
-| `ui.ai.quota_5h`, `ui.ai.quota_7d`, `ui.ai.quota_month`, the words under an account's rings | 5 h, 7 days, Month | 5 小时、7 天、本月 |
+| `ui.ai.quota_5h`, `ui.ai.quota_1d`, `ui.ai.quota_7d`, `ui.ai.quota_month`, the words under an account's rings | 5 h, 1 day, 7 days, Month | 5 小时、1 天、7 天、本月 |
 | `ui.ai.quota_7d_model`, the word under a model's own weekly ring, `{model}` its family such as `Fable` | {model} 7 days | {model} 7 天 |
 | `ui.ai.quota_7d_scope`, the word under the weekly ring of a usage scope no model has claimed yet | One model 7 days | 单个模型 7 天 |
 | `ui.ai.quota_not_started`, under a ring in place of its reset, a window not started | not started | 未开始 |

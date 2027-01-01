@@ -105,6 +105,8 @@ class AiProviderRegistry:
     """Reads and edits the stored AI providers."""
 
     def __init__(self):
+        # The stored order: ids of stored providers and of machines' Ollama.
+        self._order: list = []
         self._records = self._read()
         self._vault = SecretVault()
 
@@ -119,6 +121,25 @@ class AiProviderRegistry:
             The stored records.
         """
         return list(self._records)
+
+    def serving_order(self, ollama_ids) -> list[str]:
+        """Every provider's id in the order the gateway serves them.
+
+        Args:
+            ollama_ids: The ids of the providers generated from the machines'
+                Ollama now.
+
+        Returns:
+            The Ollama ids the stored order lacks, then the stored order, a
+            machine with no provider now among it, then the stored providers
+            it lacks.
+        """
+        stored = [record.id for record in self._records]
+        return [
+            *(entry for entry in ollama_ids if entry not in self._order),
+            *self._order,
+            *(entry for entry in stored if entry not in self._order),
+        ]
 
     def get(self, provider_id: str) -> AiProviderRecord | None:
         """Look one provider up.
@@ -231,20 +252,23 @@ class AiProviderRegistry:
         """Store a new served order.
 
         Args:
-            provider_ids: Every stored id exactly once, in the new order.
+            provider_ids: Every stored id exactly once, in the new order, with
+                the ids of machines' Ollama among them.
 
         Returns:
             The records, reordered.
 
         Raises:
-            ValueError: If the ids are not a permutation of what is stored.
+            ValueError: If a stored id is missing or named twice.
         """
         with _WRITE_LOCK:
             self._records = self._read()
             stored = {record.id: record for record in self._records}
-            if sorted(provider_ids) != sorted(stored):
+            ordered = [entry for entry in provider_ids if entry in stored]
+            if sorted(ordered) != sorted(stored):
                 raise ValueError("the ids are not a permutation of the stored ones")
-            self._records = [stored[provider_id] for provider_id in provider_ids]
+            self._records = [stored[provider_id] for provider_id in ordered]
+            self._order = list(provider_ids)
             self._write()
             return list(self._records)
 
@@ -262,6 +286,7 @@ class AiProviderRegistry:
             if self.get(provider_id) is None:
                 raise KeyError(provider_id)
             self._records = [r for r in self._records if r.id != provider_id]
+            self._order = [entry for entry in self._order if entry != provider_id]
             self._write()
 
     def open_api_key(self, record: AiProviderRecord) -> str:
@@ -290,7 +315,9 @@ class AiProviderRegistry:
         try:
             data = read_config(AI_PROVIDERS_PATH)
         except FileNotFoundError:
+            self._order = []
             return []
+        self._order = [str(entry) for entry in data.get("order") or []]
         return [
             AiProviderRecord.from_dict(entry) for entry in data.get("providers", [])
         ]
@@ -298,5 +325,8 @@ class AiProviderRegistry:
     def _write(self) -> None:
         write_config(
             AI_PROVIDERS_PATH,
-            {"providers": [record.to_dict() for record in self._records]},
+            {
+                "providers": [record.to_dict() for record in self._records],
+                "order": self._order,
+            },
         )

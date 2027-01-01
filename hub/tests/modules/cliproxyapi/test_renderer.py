@@ -22,13 +22,22 @@ def _provider(**overrides) -> AiProviderRecord:
     return AiProviderRecord(**base)
 
 
-def _render(providers, api_keys, management_key: str = "") -> dict:
+def _render(
+    providers,
+    api_keys,
+    management_key: str = "",
+    order: "list | None" = None,
+    ollama_providers: "list | tuple" = (),
+) -> dict:
+    """The document, the providers serving in the list's order unless one is given."""
     text = CliproxyApiConfigRenderer(
         config=CliproxyApiConfig(listen_port=8317),
         providers=providers,
         api_keys=api_keys,
         client_keys=["client-key-1"],
         management_key=management_key,
+        order=[provider.id for provider in providers] if order is None else order,
+        ollama_providers=ollama_providers,
     ).render()
     return yaml.safe_load(text)
 
@@ -40,6 +49,7 @@ def test_the_container_modules_keys_follow_the_client_keys():
         api_keys={},
         client_keys=["client-key-1"],
         management_key="",
+        order=[],
         module_keys=["module-key-1"],
     ).render()
 
@@ -153,39 +163,67 @@ def test_a_device_key_is_one_of_the_gateways_keys(monkeypatch, tmp_path):
         api_keys={},
         client_keys=["client-key-1"],
         management_key="",
+        order=[],
     ).render()
 
     assert yaml.safe_load(text)["api-keys"] == ["client-key-1", key.open_key()]
 
 
-def test_a_machines_ollama_follows_the_stored_providers_with_no_key():
-    text = CliproxyApiConfigRenderer(
-        config=CliproxyApiConfig(listen_port=8317),
-        providers=[
-            _provider(id="p1", kind="custom", name="Relay", base_url="https://a/v1")
-        ],
-        api_keys={"p1": "k1"},
-        client_keys=["client-key-1"],
-        management_key="",
+def test_the_machines_ollama_serve_from_their_places_in_the_order_with_no_key():
+    document = _render(
+        [_provider(id="p1", kind="custom", name="Relay", base_url="https://a/v1")],
+        {"p1": "k1"},
+        order=["ollama:0a1b", "ollama:gone", "p1", "ollama:2c3d"],
         ollama_providers=[
+            {"device_id": "2c3d", "address": "127.0.0.1:40002", "models": ["a:1"]},
             {
                 "device_id": "0a1b",
                 "address": "127.0.0.1:40001",
                 "models": ["qwen2.5:0.5b", "smollm2:135m"],
-            }
+            },
         ],
-    ).render()
+    )
 
-    entries = yaml.safe_load(text)["openai-compatibility"]
-    assert [entry["name"] for entry in entries] == ["relay", "ollama-0a1b"]
-    assert entries[1] == {
+    entries = document["openai-compatibility"]
+    # A machine with no provider now takes no number.
+    assert [(entry["name"], entry["priority"]) for entry in entries] == [
+        ("ollama-0a1b", -1),
+        ("relay", -2),
+        ("ollama-2c3d", -3),
+    ]
+    assert entries[0] == {
         "name": "ollama-0a1b",
         "base-url": "http://127.0.0.1:40001/v1",
         "models": [
             {"name": "qwen2.5:0.5b", "alias": "qwen2.5:0.5b"},
             {"name": "smollm2:135m", "alias": "smollm2:135m"},
         ],
+        "priority": -1,
     }
+
+
+def test_a_native_kind_lands_in_its_own_block():
+    document = _render(
+        [
+            _provider(id="p1", kind="xai"),
+            _provider(id="p2", kind="meta"),
+            _provider(id="p3", kind="vertex", models=[{"name": "gemini-4-neon"}]),
+        ],
+        {"p1": "k1", "p2": "k2", "p3": "k3"},
+    )
+
+    assert document["xai-api-key"] == [
+        {"api-key": "k1", "priority": -1, "base-url": "https://api.x.ai/v1"}
+    ]
+    assert document["meta-api-key"] == [{"api-key": "k2", "priority": -2}]
+    assert document["vertex-api-key"] == [
+        {
+            "api-key": "k3",
+            "priority": -3,
+            "models": [{"name": "gemini-4-neon", "alias": "gemini-4-neon"}],
+        }
+    ]
+    assert "openai-compatibility" not in document
 
 
 def test_each_stored_provider_written_is_a_tier_of_its_own_down_the_list():
@@ -210,7 +248,11 @@ def test_each_stored_provider_written_is_a_tier_of_its_own_down_the_list():
     ]
     assert document["claude-api-key"][0]["priority"] == -2
     assert document["codex-api-key"] == [
-        {"api-key": "k3", "priority": -3},
+        {
+            "api-key": "k3",
+            "priority": -3,
+            "base-url": "https://api.openai.com/v1",
+        },
     ]
     assert document["gemini-api-key"][0]["priority"] == -4
     assert "routing" not in document

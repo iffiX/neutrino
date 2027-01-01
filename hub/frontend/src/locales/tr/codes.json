@@ -189,6 +189,7 @@
   "code.protocol_too_old": "Karşı taraf {peer} protokolünü kullanıyor; bu hub {min} ile {hub} arasını kabul ediyor. Karşı tarafı güncelleyin.",
   "code.provider_kind_unknown": "Bu panelde böyle bir sağlayıcı türü yok: {kind}",
   "code.provider_name_needed": "Sağlayıcının bir adı olmalıdır.",
+  "code.account_order_mismatch": "Hesap listesi değişti; yeniden yükleyin.",
   "code.provider_order_mismatch": "Sağlayıcı listesi değişti; yeniden yükleyin.",
   "code.provider_unknown": "Böyle bir sağlayıcı yok: {provider}",
   "code.rdp_configure_failed": "Masaüstü ayarlanamadı: {detail}",

@@ -761,6 +761,7 @@ class AiVendorEndpointView(BaseModel):
     base_url: str
     price_provider: str
     is_plan: bool = False
+    kind: str = "custom"
     models: list[str] = Field(default_factory=list)
 
 
@@ -772,9 +773,14 @@ class AiVendorView(BaseModel):
 
 
 class AiProviderListView(BaseModel):
-    """The AI page's provider section, and the vendor presets of its form."""
+    """The AI page's provider section, and the vendor presets of its form.
+
+    ``order`` is the order the gateway tries the providers in: the ids of the
+    stored ones and, as ``ollama:<device id>``, of the machines' Ollama.
+    """
 
     providers: list[AiProviderView]
+    order: list[str] = Field(default_factory=list)
     vendors: list[AiVendorView] = Field(default_factory=list)
 
 
@@ -890,7 +896,7 @@ class AiProviderCreate(BaseModel):
 
 
 class AiProviderOrderUpdate(BaseModel):
-    """The served order being saved: every provider id, in the new order."""
+    """The serving order being saved, the machines' Ollama among the providers."""
 
     provider_ids: list[str]
 
@@ -1133,6 +1139,12 @@ class CliproxyApiAccountRequest(BaseModel):
     """A request naming one signed-in account by its token file."""
 
     name: str
+
+
+class CliproxyApiAccountOrderUpdate(BaseModel):
+    """The accounts' serving order being saved, each by its token file."""
+
+    names: list[str]
 
 
 class CliproxyApiLoginRequest(BaseModel):

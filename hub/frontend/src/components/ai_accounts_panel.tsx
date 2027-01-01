@@ -70,6 +70,7 @@ const QUOTA_ERROR_PERCENT = 100;
 /** The word under the ring of each window the hub names. */
 const WINDOW_WORD_KEYS: Record<string, string> = {
   "5h": "ui.ai.quota_5h",
+  "1d": "ui.ai.quota_1d",
   "7d": "ui.ai.quota_7d",
   month: "ui.ai.quota_month",
 };

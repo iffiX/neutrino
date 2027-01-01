@@ -17,6 +17,7 @@ from fastapi.testclient import TestClient
 from neutrino_hub.exceptions import AgentOfflineError, VaultLockedError
 from neutrino_hub.modules.cliproxyapi import accounts as accounts_module
 from neutrino_hub.modules.cliproxyapi import ops as cliproxyapi_ops
+from neutrino_hub.modules.cliproxyapi.accounts import CliproxyApiAccountClient
 from neutrino_hub.modules.cliproxyapi import usage_store as usage_store_module
 from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiConfigApplier
 from neutrino_hub.modules.cliproxyapi.usage_store import CliproxyApiUsageStore
@@ -32,6 +33,7 @@ from neutrino_hub.web.routers.hub import ai_gateway as cliproxyapi_router
 from tests.conftest import unlock_vault
 
 LOGIN_PATH = "/api/hub/ai/gateway/account_login"
+ORDER_PATH = "/api/hub/ai/gateway/account/order/set"
 
 
 # --- the client keys: sealed where they are stored, whole where shown ---
@@ -344,6 +346,25 @@ AUTH_URL_ANSWER = {
         "&state=1fcbe3daac3266d8345939083d1e5f68"
     ),
 }
+# GET /v8/management/oauth/auth-url?provider=copilot: a device flow too.
+COPILOT_URL_ANSWER = {
+    "expires_in": 899,
+    "flow": "device",
+    "state": "cpl-1788515872655562421",
+    "status": "ok",
+    "url": "https://github.com/login/device",
+    "user_code": "WDJB-MJHT",
+}
+# A Devin login's quota, as the gateway keeps its vendor's answer.
+DEVIN_QUOTA = {
+    "observed_at": "2027-01-01T08:00:00Z",
+    "signals": {
+        "daily_quota_remaining_percent": "80",
+        "daily_quota_reset_at": "2027-01-02T00:00:00Z",
+        "weekly_quota_remaining_percent": "35",
+        "weekly_quota_reset_at": "2027-01-04T00:00:00Z",
+    },
+}
 # GET /v0/management/kimi-auth-url: a device flow the gateway finishes itself.
 DEVICE_URL_ANSWER = {
     "expires_in": 1800,
@@ -371,6 +392,8 @@ class StubGateway:
         self.is_down = False
         # What api-call answers: the gateway's own status, and its body.
         self.api_call_answer = (200, {"status_code": 200, "header": {}, "body": "{}"})
+        # What a refresh of an account answers, in the same shape.
+        self.refresh_answer = (200, {"status": "ok"})
 
     def request(self, method, url, **kwargs):
         path = httpx.URL(url).path
@@ -387,6 +410,18 @@ class StubGateway:
                     entry["disabled"] = body.get("disabled")
                     return _response(200, {"status": "ok"})
             return _response(404, {"error": "auth file not found"})
+        if path == "/v0/management/auth-files/fields" and method == "PATCH":
+            body = kwargs.get("json") or {}
+            for entry in self.files:
+                if entry["name"] == body.get("name"):
+                    entry["priority"] = body["priority"]
+                    return _response(200, {"status": "ok"})
+            return _response(404, {"error": "auth file not found"})
+        if path == "/v8/management/oauth/auth-url":
+            assert params["provider"] == "copilot"
+            return _response(200, COPILOT_URL_ANSWER)
+        if path == "/v8/management/credentials/refresh" and method == "POST":
+            return _response(*self.refresh_answer)
         if path == "/v0/management/api-call" and method == "POST":
             return _response(*self.api_call_answer)
         if path.endswith("-auth-url"):
@@ -503,6 +538,111 @@ def test_lists_an_account_without_its_file_or_history(
     assert "recent_requests" not in account
 
 
+def three_accounts(*priorities) -> list:
+    """Accounts ``a``, ``b`` and ``c``, each with its priority, None for no such field."""
+    return [
+        {
+            **ACCOUNT_ROW,
+            "name": f"{letter}.json",
+            **({} if priority is None else {"priority": priority}),
+        }
+        for letter, priority in zip("abc", priorities)
+    ]
+
+
+def _priority_writes(gateway) -> list:
+    return [call[3] for call in gateway.calls if call[1].endswith("/auth-files/fields")]
+
+
+def test_accounts_are_listed_in_serving_order(accounts_client, accounts_gateway):
+    accounts_gateway.files = three_accounts(1, None, 2)
+
+    listed = accounts_client.get("/api/hub/ai/gateway/account").json()["accounts"]
+
+    assert [account["name"] for account in listed] == ["c.json", "a.json", "b.json"]
+    # A read writes nothing.
+    assert _priority_writes(accounts_gateway) == []
+
+
+def test_an_order_is_written_to_each_account_that_moves(
+    accounts_client, accounts_gateway
+):
+    accounts_gateway.files = three_accounts(3, 2, 1)
+
+    answer = accounts_client.post(
+        ORDER_PATH, json={"names": ["b.json", "a.json", "c.json"]}
+    )
+
+    assert answer.status_code == 200
+    assert [account["name"] for account in answer.json()["accounts"]] == [
+        "b.json",
+        "a.json",
+        "c.json",
+    ]
+    assert _priority_writes(accounts_gateway) == [
+        {"name": "b.json", "priority": 3},
+        {"name": "a.json", "priority": 2},
+    ]
+    assert AccountsRuntime.wakes == [1]
+
+
+@pytest.mark.parametrize(
+    "names, params",
+    [
+        (["a.json"], {"missing": ["b.json", "c.json"], "unknown": [], "duplicate": []}),
+        (
+            ["a.json", "b.json", "c.json", "d.json"],
+            {"missing": [], "unknown": ["d.json"], "duplicate": []},
+        ),
+        (
+            ["a.json", "b.json", "c.json", "a.json"],
+            {"missing": [], "unknown": [], "duplicate": ["a.json"]},
+        ),
+    ],
+)
+def test_an_order_that_is_not_the_signed_in_accounts_is_refused(
+    accounts_client, accounts_gateway, names, params
+):
+    accounts_gateway.files = three_accounts(3, 2, 1)
+
+    answer = accounts_client.post(ORDER_PATH, json={"names": names})
+
+    assert answer.status_code == 400
+    assert answer.json()["detail"] == {
+        "code": "account_order_mismatch",
+        "params": params,
+    }
+    assert _priority_writes(accounts_gateway) == []
+    assert AccountsRuntime.wakes == []
+
+
+@pytest.mark.parametrize(
+    "priorities, written",
+    [
+        # An earlier version's accounts: the order the list had.
+        ((None, None, None), {"a.json": 3, "b.json": 2, "c.json": 1}),
+        # A new sign-in goes last.
+        ((None, 2, 1), {"b.json": 3, "c.json": 2, "a.json": 1}),
+        # One signed out leaves a gap, which is no reason to write.
+        ((5, 3, 1), {}),
+    ],
+)
+def test_the_order_is_settled_where_an_account_has_no_tier_of_its_own(
+    accounts_gateway, priorities, written
+):
+    accounts_gateway.files = three_accounts(*priorities)
+    client = CliproxyApiAccountClient(port=8317, management_key="k")
+
+    settled = client.settle_order()
+
+    assert {
+        call["name"]: call["priority"] for call in _priority_writes(accounts_gateway)
+    } == written
+    assert [account.name for account in settled] == [
+        account.name for account in client.list_accounts()
+    ]
+
+
 def test_deleting_an_account_signs_it_out(accounts_client, accounts_gateway):
     """A revocation acts at once and answers with what is left."""
     accounts_gateway.files = [ACCOUNT_ROW]
@@ -545,6 +685,26 @@ def test_starting_a_device_login_carries_the_code_to_type(accounts_client):
     assert body["flow"] == "device"
     assert body["user_code"] == "DNUT-SUG9"
     assert body["expires_in"] == 1800
+
+
+def test_copilots_login_starts_on_the_route_the_gateway_has_for_it(accounts_client):
+    body = accounts_client.post(
+        "/api/hub/ai/gateway/account_login/start", json={"kind": "copilot"}
+    ).json()
+    assert (body["kind"], body["flow"], body["user_code"]) == (
+        "copilot",
+        "device",
+        "WDJB-MJHT",
+    )
+    assert body["state"] == COPILOT_URL_ANSWER["state"]
+
+
+@pytest.mark.parametrize("kind", ["kimi-ai", "meta", "devin"])
+def test_the_other_logins_start_on_their_own_routes(
+    accounts_client, accounts_gateway, kind
+):
+    accounts_client.post("/api/hub/ai/gateway/account_login/start", json={"kind": kind})
+    assert accounts_gateway.calls[-1][1] == f"/v0/management/{kind}-auth-url"
 
 
 def test_an_unknown_kind_is_refused(accounts_client):
@@ -774,6 +934,38 @@ def test_an_xai_login_has_no_refresh(accounts_client, accounts_gateway):
     assert _api_calls(accounts_gateway) == []
     listed = accounts_client.get("/api/hub/ai/gateway/account").json()["accounts"]
     assert listed[0]["has_quota_read"] is False
+
+
+def test_devins_windows_come_from_a_refresh_of_the_account(
+    accounts_client, accounts_gateway
+):
+    devin = {**ACCOUNT_ROW, "name": "devin-person.json", "provider": "devin"}
+    accounts_gateway.files = [devin]
+    accounts_gateway.refresh_answer = (
+        200,
+        {"status": "ok", "auth": {**devin, "quota": DEVIN_QUOTA}},
+    )
+
+    answer = accounts_client.post(SCAN_PATH, json={"name": "devin-person.json"})
+
+    assert answer.status_code == 200
+    (account,) = answer.json()["accounts"]
+    assert account["has_quota_read"] is True
+    assert [
+        (window["name"], window["used_share"], window["resets_at"])
+        for window in account["windows"]
+    ] == [
+        ("1d", 0.2, "2027-01-02T00:00:00Z"),
+        ("7d", 0.65, "2027-01-04T00:00:00Z"),
+    ]
+    assert _api_calls(accounts_gateway) == []
+
+    accounts_gateway.refresh_answer = (502, {"error": "refresh failed"})
+    failed = accounts_client.post(SCAN_PATH, json={"name": "devin-person.json"})
+    assert failed.json()["detail"] == {
+        "code": "quota_read_failed",
+        "params": {"status": 0},
+    }
 
 
 def test_a_failed_refresh_keeps_the_stored_read(accounts_client, accounts_gateway):

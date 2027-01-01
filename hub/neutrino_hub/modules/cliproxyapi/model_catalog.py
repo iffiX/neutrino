@@ -34,18 +34,22 @@ def catalog_entry(entry: dict) -> "dict | None":
         entry: The entry as the gateway keeps it.
 
     Returns:
-        ``{id, context_length, output_limit}``: the window its
-        ``context_length``, else its ``inputTokenLimit``, and the longest
-        answer its ``max_completion_tokens``, else its ``outputTokenLimit``,
-        each 0 where it names none; None for an entry with no id.
+        ``{id, context_length, input_limit, output_limit}``: the window its
+        ``context_length``, else its ``inputTokenLimit``, the longest prompt
+        its ``inputTokenLimit`` beside a larger ``context_length``, and the
+        longest answer its ``max_completion_tokens``, else its
+        ``outputTokenLimit``, each 0 where it names none; None for an entry
+        with no id.
     """
     model = str(entry.get("id", "") or "")
     if not model:
         return None
+    window = _count(entry.get("context_length"))
+    prompt = _count(entry.get("inputTokenLimit"))
     return {
         "id": model,
-        "context_length": _count(entry.get("context_length"))
-        or _count(entry.get("inputTokenLimit")),
+        "context_length": window or prompt,
+        "input_limit": prompt if prompt < window else 0,
         "output_limit": _count(entry.get("max_completion_tokens"))
         or _count(entry.get("outputTokenLimit")),
     }
@@ -55,9 +59,10 @@ def read_model_catalog() -> "dict | None":
     """The stored catalog read.
 
     Returns:
-        ``{channels: {<channel>: [{id, context_length, output_limit}]},
-        accounts: [{name, provider, models}]}``; None while none is stored
-        or it does not read.
+        ``{channels: {<channel>: [{id, context_length, input_limit,
+        output_limit}]}, accounts: [{name, provider, models}]}``, the
+        accounts in serving order; None while none is stored or it does not
+        read.
     """
     try:
         held = json.loads(_catalog_path().read_text(encoding="utf-8"))
@@ -76,6 +81,8 @@ def read_model_catalog() -> "dict | None":
 def refresh_model_catalog(*, port: int, management_key: str) -> "bool | None":
     """Read the catalog from the gateway and store it when it changed.
 
+    The accounts get a tier each first, where one has none of its own.
+
     Args:
         port: Where the gateway listens.
         management_key: The key that unlocks the management API.
@@ -92,7 +99,7 @@ def refresh_model_catalog(*, port: int, management_key: str) -> "bool | None":
                 "provider": account.provider,
                 "models": sorted(client.account_models(account.name)),
             }
-            for account in client.list_accounts()
+            for account in client.settle_order()
             if account.name
         ]
         channels = {}

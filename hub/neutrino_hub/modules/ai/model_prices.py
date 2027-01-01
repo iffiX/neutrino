@@ -44,7 +44,11 @@ from neutrino_hub.modules.ai.constants import (
     AI_PRICES_SNAPSHOT_PATH,
     AI_PRICES_URL,
 )
-from neutrino_hub.modules.ai.vendors import endpoint_of, price_providers
+from neutrino_hub.modules.ai.vendors import (
+    endpoint_of,
+    login_upstream_name,
+    price_providers,
+)
 from neutrino_hub.modules.cliproxyapi.constants import CLIPROXYAPI_MODEL_PRICES_RELATIVE
 from neutrino_hub.utils import constants
 from neutrino_hub.utils.constants import UTILS_FETCH_HEADERS
@@ -561,7 +565,9 @@ class AiRecordPricer:
         model = str(record.get("model", "") or "")
         served = str(record.get("alias", "") or "") or model
         price_provider, is_value = self._upstream(upstream_id)
-        price = self._price(price_provider, model, served)
+        login = str(self._accounts.get(upstream_id, "") or "")
+        upstream = login_upstream_name(login, model)
+        price = self._price(price_provider, upstream, served)
         counts = _breakdown_counts(record.get("token_breakdown"))
         if price is None or counts is None:
             return AiRecordCharge(kind=AI_CHARGE_UNPRICED)

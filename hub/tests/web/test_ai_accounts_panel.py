@@ -63,7 +63,7 @@ def test_the_row_words_say_what_ui_text_writes(language):
         catalog.update(json.loads((LOCALES_DIR / language / name).read_text("utf-8")))
     words = ui_text_words()[language]
 
-    assert len(words) == 18
+    assert len(words) == 19
     for key, sentence in words.items():
         assert catalog[key] == sentence
 
@@ -83,14 +83,14 @@ def test_the_accounts_are_a_table_by_the_agents_tables_measure():
     assert 'ai_accounts_box ${isCards ? "ai_accounts_box--cards" : ""}' in source
     assert "container: ai_accounts / inline-size;" in rule(style, ".ai_accounts_box")
     columns = re.findall(r'<col className="ai_accounts_col--(\w+)" />', source)
-    assert columns == ["service", "identity", "windows", "side", "actions"]
+    assert columns == ["grip", "service", "identity", "windows", "side", "actions"]
     # The measure reads the colgroup's widths; the lines lay out on the same
     # widths, the room left between the windows and the three lines.
-    for column, width in zip(columns, (92, 180, 288, 164)):
+    for column, width in zip(columns, (28, 92, 180, 288, 164)):
         assert f"width: {width}px;" in rule(style, f".ai_accounts_col--{column}")
     assert (
-        "grid-template-columns: 92px 180px 288px minmax(0, 1fr) 164px max-content;"
-        in rule(style, ".ai_accounts tbody")
+        "grid-template-columns: 28px 92px 180px 288px minmax(0, 1fr) 164px "
+        "max-content;" in rule(style, ".ai_accounts tbody")
     )
     # No header row: the hidden one keeps the padding the measure reads.
     assert '<thead className="ai_accounts_head">' in source
@@ -101,17 +101,19 @@ def test_a_narrow_box_turns_each_account_into_a_card_on_one_grid():
     style = flat(STYLE_PATH)
     cards = ".ai_accounts_box--cards"
 
-    assert "grid-template-columns: max-content minmax(0, 1fr) max-content;" in rule(
-        style, f"{cards} .ai_accounts tbody"
+    assert (
+        "grid-template-columns: max-content max-content minmax(0, 1fr) max-content;"
+        in (rule(style, f"{cards} .ai_accounts tbody"))
     )
     assert "grid-template-columns: subgrid;" in rule(style, ".ai_account_row")
     assert "border-radius: var(--radius-md);" in rule(style, f"{cards} .ai_account_row")
-    assert "grid-area: 1 / 1;" in rule(style, f"{cards} .ai_account_cell--service")
-    assert "grid-area: 1 / 2;" in rule(style, f"{cards} .ai_account_cell--identity")
+    assert "grid-area: 1 / 1;" in rule(style, f"{cards} .ai_account_cell--grip")
+    assert "grid-area: 1 / 2;" in rule(style, f"{cards} .ai_account_cell--service")
+    assert "grid-area: 1 / 3;" in rule(style, f"{cards} .ai_account_cell--identity")
     windows = rule(style, f"{cards} .ai_account_cell--windows")
-    assert "grid-row: 2;" in windows and "grid-column: 2;" in windows
+    assert "grid-row: 2;" in windows and "grid-column: 3;" in windows
     side = rule(style, f"{cards} .ai_account_cell--side")
-    assert "grid-row: 1 / span 2;" in side and "grid-column: 3;" in side
+    assert "grid-row: 1 / span 2;" in side and "grid-column: 4;" in side
     assert "grid-row: 3;" in rule(style, f"{cards} .ai_account_cell--actions")
 
 

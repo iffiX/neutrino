@@ -54,6 +54,9 @@ const PROVIDER_KINDS: AiProviderKind[] = [
   "anthropic",
   "openai",
   "gemini",
+  "vertex",
+  "xai",
+  "meta",
   "custom",
 ];
 
@@ -62,6 +65,9 @@ const PROVIDER_URL_PLACEHOLDERS: Record<AiProviderKind, string> = {
   anthropic: "https://api.anthropic.com",
   openai: "https://api.openai.com/v1",
   gemini: "https://generativelanguage.googleapis.com",
+  vertex: "https://aiplatform.googleapis.com",
+  xai: "https://api.x.ai/v1",
+  meta: "https://api.meta.ai/v1",
   custom: "https://relay.example.com/v1",
 };
 
@@ -76,6 +82,9 @@ const PROVIDER_KIND_LABEL_KEYS: Record<AiProviderKind, string> = {
   anthropic: "ui.ai.kind_anthropic",
   openai: "ui.ai.kind_openai",
   gemini: "ui.ai.kind_gemini",
+  vertex: "ui.ai.kind_vertex",
+  xai: "ui.ai.kind_xai",
+  meta: "ui.ai.kind_meta",
   custom: "ui.ai.kind_custom",
 };
 
@@ -420,7 +429,7 @@ function ProviderForm({
   };
 
   const fillEndpoint = (endpoint: AiVendorEndpointView) => {
-    setKind("custom");
+    setKind(endpoint.kind);
     setBaseUrl(endpoint.base_url);
     setModelsText(endpoint.models.join("\n"));
   };

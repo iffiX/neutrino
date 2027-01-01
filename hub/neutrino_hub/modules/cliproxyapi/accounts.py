@@ -19,7 +19,9 @@ quota read store is a file. The parsing of the windows is pure.
 
 import json
 import math
+import operator
 import re
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from urllib.parse import parse_qs, urlparse
@@ -29,20 +31,25 @@ import httpx
 from neutrino_hub.exceptions import AiAccountRefusedError
 from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_ACCOUNT_QUOTA_RELATIVE,
+    CLIPROXYAPI_ACCOUNT_REFRESH_PATH,
     CLIPROXYAPI_ACCOUNT_TIMEOUT_S,
     CLIPROXYAPI_API_CALL_PATH,
     CLIPROXYAPI_API_CALL_TIMEOUT_S,
+    CLIPROXYAPI_AUTH_FILE_FIELDS_PATH,
     CLIPROXYAPI_AUTH_FILE_MODELS_PATH,
     CLIPROXYAPI_AUTH_FILE_STATUS_PATH,
     CLIPROXYAPI_AUTH_FILES_PATH,
     CLIPROXYAPI_AUTH_STATUS_PATH,
     CLIPROXYAPI_AUTH_URL_PATH,
+    CLIPROXYAPI_AUTH_URL_V8_KINDS,
+    CLIPROXYAPI_AUTH_URL_V8_PATH,
     CLIPROXYAPI_CODEX_ACCOUNT_HEADER,
     CLIPROXYAPI_LOGIN_KINDS,
     CLIPROXYAPI_MODEL_DEFINITIONS_PATH,
     CLIPROXYAPI_OAUTH_CALLBACK_PATH,
     CLIPROXYAPI_OAUTH_SESSION_PATH,
     CLIPROXYAPI_QUOTA_READS,
+    CLIPROXYAPI_QUOTA_REFRESHED,
     CLIPROXYAPI_TOKEN_WORD,
     CLIPROXYAPI_WINDOW_NAMES,
     CLIPROXYAPI_WINDOW_READ,
@@ -72,6 +79,8 @@ CLAUDE_USAGE_SCOPES = CLAUDE_SIGNAL_PREFIX + "usage-scopes"
 # The signal header groups of a Codex login, each one window.
 CODEX_SIGNAL_GROUPS = ("primary", "secondary")
 CODEX_SIGNAL_PREFIX = "x-codex-"
+# The signal fields of a Devin login's windows, by window.
+DEVIN_SIGNAL_WINDOWS = {"daily": "1d", "weekly": "7d"}
 # The windows a Claude read and a Kimi read name, by the field holding each.
 CLAUDE_READ_WINDOWS = {
     "five_hour": "5h",
@@ -84,7 +93,7 @@ CLAUDE_READ_WINDOWS = {
 CLAUDE_LIMIT_SHARED = {"session": "5h", "weekly_all": "7d"}
 CLAUDE_LIMIT_SCOPED = "weekly_scoped"
 # The windows an account row shows first, in this order.
-WINDOW_RANKS = {"5h": 0, "7d": 1, "month": 2}
+WINDOW_RANKS = {"5h": 0, "1d": 1, "7d": 2, "month": 3}
 # A model's own weekly window: this, then the model's family.
 MODEL_WEEK_PREFIX = "7d_"
 # A usage scope no model has claimed yet: this, then the scope's id.
@@ -96,6 +105,9 @@ CODEX_READ_WINDOWS = ("primary_window", "secondary_window")
 SHARE_DIGITS = 4
 # Times before this are read as seconds, after it as milliseconds.
 MILLISECONDS_FROM = 10**11
+# Held through a read of the accounts and the writes of their priorities. A
+# settle inside another thread's writes reads an order half written.
+ORDER_LOCK = threading.Lock()
 
 
 @dataclass
@@ -119,6 +131,8 @@ class CliproxyApiAccount:
             quota read names.
         signal_windows: The windows the gateway's signals give, each
             ``{name, used_share, resets_at, seen_at, origin}``.
+        priority: The account's tier, the highest served first; 0 for an
+            account the hub has not given one.
     """
 
     name: str
@@ -140,6 +154,7 @@ class CliproxyApiAccount:
     subscription_ends_at: str = ""
     vendor_account_id: str = ""
     signal_windows: list = field(default_factory=list)
+    priority: int = 0
 
 
 @dataclass
@@ -209,20 +224,69 @@ class CliproxyApiAccountClient:
         """Every account the gateway is holding a token file for.
 
         Returns:
-            The accounts, by name.
+            The accounts in serving order: the highest priority first, and
+            by name inside one.
 
         Raises:
             AiAccountRefusedError: If the gateway does not answer.
         """
         payload = self._call("GET", CLIPROXYAPI_AUTH_FILES_PATH)
-        return [_account(entry) for entry in payload.get("files") or []]
+        return sorted(
+            [_account(entry) for entry in payload.get("files") or []],
+            key=operator.attrgetter("priority"),
+            reverse=True,
+        )
+
+    def settle_order(self) -> list[CliproxyApiAccount]:
+        """Give every account a tier of its own, in the order they serve now.
+
+        An account with no priority is one that signed in since, or one of an
+        earlier version, and goes after those that have one. An order where
+        each account has a tier of its own is left as it is.
+
+        Returns:
+            The accounts, in serving order.
+
+        Raises:
+            AiAccountRefusedError: If the gateway does not answer.
+        """
+        with ORDER_LOCK:
+            accounts = self.list_accounts()
+            tiers = {account.priority for account in accounts}
+            if len(tiers) < len(accounts) or min(tiers, default=1) < 1:
+                self._write_order(accounts)
+        return accounts
+
+    def set_order(self, names: list[str]) -> None:
+        """Serve the accounts in a new order, with no restart.
+
+        Args:
+            names: Every account's token file exactly once, the first served
+                first.
+
+        Raises:
+            AiAccountRefusedError: ``account_order_mismatch {missing,
+                unknown, duplicate}`` when the names are not the accounts the
+                gateway has, ``gateway_unreachable`` when it does not answer.
+        """
+        with ORDER_LOCK:
+            held = {account.name: account for account in self.list_accounts()}
+            if sorted(names) != sorted(held):
+                raise AiAccountRefusedError(
+                    "account_order_mismatch",
+                    missing=sorted(set(held) - set(names)),
+                    unknown=sorted(set(names) - set(held)),
+                    duplicate=sorted({name for name in names if names.count(name) > 1}),
+                )
+            self._write_order([held[name] for name in names])
 
     def model_definitions(self, channel: str) -> list:
         """One channel's entries in the gateway's model catalog.
 
         Args:
-            channel: ``claude``, ``codex``, ``gemini``, ``antigravity``,
-                ``kimi`` or ``xai``.
+            channel: The channel, such as ``claude``, as
+                :data:`AI_ACCOUNT_CHANNELS` and
+                :data:`AI_PROVIDER_KIND_CHANNELS` name it.
 
         Returns:
             The catalog's entries, each as the gateway keeps it.
@@ -330,6 +394,8 @@ class CliproxyApiAccountClient:
                 does not answer.
         """
         provider = account.provider.lower()
+        if provider == CLIPROXYAPI_QUOTA_REFRESHED:
+            return self._refreshed_windows(account)
         if provider not in CLIPROXYAPI_QUOTA_READS:
             raise AiAccountRefusedError(
                 "quota_read_unsupported", provider=account.provider
@@ -357,6 +423,41 @@ class CliproxyApiAccountClient:
         if not windows:
             raise AiAccountRefusedError("quota_read_unparsed")
         return windows
+
+    def _write_order(self, accounts: list) -> None:
+        """Write each account's priority, the number of accounts for the first and 1 for the last, where it changes."""
+        for index, account in enumerate(accounts):
+            priority = len(accounts) - index
+            if account.priority == priority:
+                continue
+            self._call(
+                "PATCH",
+                CLIPROXYAPI_AUTH_FILE_FIELDS_PATH,
+                json={"name": account.name, "priority": priority},
+                missing_code="unknown_account",
+                missing_params={"name": account.name},
+            )
+            account.priority = priority
+
+    def _refreshed_windows(self, account: CliproxyApiAccount) -> list:
+        """An account's windows after the gateway read them from the vendor."""
+        payload = self._call(
+            "POST",
+            CLIPROXYAPI_ACCOUNT_REFRESH_PATH,
+            json={"name": account.name},
+            missing_code="unknown_account",
+            missing_params={"name": account.name},
+            failed_code="quota_read_failed",
+            failed_params={"status": 0},
+            timeout_s=CLIPROXYAPI_API_CALL_TIMEOUT_S,
+        )
+        windows = _account(_object(payload.get("auth"))).signal_windows
+        if not windows:
+            raise AiAccountRefusedError("quota_read_unparsed")
+        return [
+            {key: window[key] for key in ("name", "used_share", "resets_at")}
+            for window in windows
+        ]
 
     def _api_call(self, request: dict) -> tuple:
         """One request the gateway sends on the hub's behalf.
@@ -413,9 +514,15 @@ class CliproxyApiAccountClient:
         """
         if kind not in CLIPROXYAPI_LOGIN_KINDS:
             raise AiAccountRefusedError("unsupported_kind", kind=kind)
+        is_v8 = kind in CLIPROXYAPI_AUTH_URL_V8_KINDS
         payload = self._call(
             "GET",
-            CLIPROXYAPI_AUTH_URL_PATH.format(kind=kind),
+            (
+                CLIPROXYAPI_AUTH_URL_V8_PATH
+                if is_v8
+                else CLIPROXYAPI_AUTH_URL_PATH.format(kind=kind)
+            ),
+            params={"provider": kind} if is_v8 else None,
             missing_code="unsupported_kind",
             missing_params={"kind": kind},
         )
@@ -510,6 +617,9 @@ class CliproxyApiAccountClient:
         json: dict | None = None,
         missing_code: str = "gateway_unreachable",
         missing_params: dict | None = None,
+        failed_code: str = "",
+        failed_params: dict | None = None,
+        timeout_s: float = CLIPROXYAPI_ACCOUNT_TIMEOUT_S,
     ) -> dict:
         """One management API call.
 
@@ -520,6 +630,10 @@ class CliproxyApiAccountClient:
             json: The body, when the route takes one.
             missing_code: What a 404 means for this route.
             missing_params: What that wording needs.
+            failed_code: What any other status but a 2xx means for this
+                route; empty reads it as ``gateway_unreachable``.
+            failed_params: What that wording needs.
+            timeout_s: How long the answer may take.
 
         Returns:
             The decoded body, empty when the answer carried none.
@@ -534,7 +648,7 @@ class CliproxyApiAccountClient:
                 headers=self._headers,
                 params=params,
                 json=json,
-                timeout=CLIPROXYAPI_ACCOUNT_TIMEOUT_S,
+                timeout=timeout_s,
             )
         except httpx.HTTPError as error:
             raise AiAccountRefusedError(
@@ -542,6 +656,8 @@ class CliproxyApiAccountClient:
             ) from error
         if response.status_code == 404:
             raise AiAccountRefusedError(missing_code, **(missing_params or {}))
+        if not response.is_success and failed_code:
+            raise AiAccountRefusedError(failed_code, **(failed_params or {}))
         if not response.is_success:
             raise AiAccountRefusedError(
                 "gateway_unreachable", reason=f"answered {response.status_code}"
@@ -581,9 +697,12 @@ def has_quota_read(provider: str) -> bool:
         provider: The login, as the gateway names the account's provider.
 
     Returns:
-        True for Claude, Codex, Kimi and Antigravity.
+        True for Claude, Codex, Kimi, Antigravity and Devin.
     """
-    return provider.lower() in CLIPROXYAPI_QUOTA_READS
+    provider = provider.lower()
+    return (
+        provider in CLIPROXYAPI_QUOTA_READS or provider == CLIPROXYAPI_QUOTA_REFRESHED
+    )
 
 
 def signal_windows(provider: str, quota, model_quotas=None) -> list:
@@ -602,8 +721,9 @@ def signal_windows(provider: str, quota, model_quotas=None) -> list:
     Returns:
         ``{name, used_share, resets_at, seen_at, origin}`` per window whose
         fields parse: a Claude login's ``5h`` and ``7d`` and one weekly
-        window per scope of its usage scopes, and a Codex login's primary
-        and secondary groups, each named by its window.
+        window per scope of its usage scopes, a Codex login's primary and
+        secondary groups, each named by its window, and a Devin login's
+        ``1d`` and ``7d``.
     """
     provider = provider.lower()
     snapshots = [_snapshot(quota)] + [
@@ -619,6 +739,8 @@ def signal_windows(provider: str, quota, model_quotas=None) -> list:
             windows = _claude_signal_windows(signals, scope_names)
         elif provider == "codex":
             windows = _codex_signal_windows(signals, seen_at)
+        elif provider == CLIPROXYAPI_QUOTA_REFRESHED:
+            windows = _devin_signal_windows(signals)
         else:
             windows = []
         for window in windows:
@@ -681,6 +803,22 @@ def _codex_signal_windows(signals: dict, seen_at: str) -> list:
                 _window_name(minutes),
                 _share(signals.get(prefix + "used-percent"), percent=True),
                 reset,
+            )
+        )
+    return windows
+
+
+def _devin_signal_windows(signals: dict) -> list:
+    """A Devin snapshot's windows, each from the percent that remains."""
+    windows = []
+    for field_name, name in DEVIN_SIGNAL_WINDOWS.items():
+        remaining = str(signals.get(f"{field_name}_quota_remaining_percent", ""))
+        share = _share(remaining.removesuffix("%"), percent=True)
+        windows.append(
+            _window(
+                name,
+                None if share is None else round(1 - share, SHARE_DIGITS),
+                signals.get(f"{field_name}_quota_reset_at"),
             )
         )
     return windows
@@ -869,7 +1007,7 @@ def merged_windows(signals: list, read: "dict | None") -> list:
 
     Returns:
         ``{name, used_share, resets_at, seen_at, origin}`` per window:
-        ``5h``, ``7d`` and ``month`` first, then the signals' and then the
+        ``5h``, ``1d``, ``7d`` and ``month`` first, then the signals' and then the
         read's, each in its own order.
     """
     found = {window["name"]: window for window in signals}
@@ -1101,4 +1239,5 @@ def _account(entry: dict) -> CliproxyApiAccount:
         signal_windows=signal_windows(
             provider, entry.get("quota"), entry.get("model_quotas")
         ),
+        priority=int(entry.get("priority", 0) or 0),
     )

@@ -194,6 +194,59 @@ def test_an_order_that_is_not_a_permutation_is_refused(client):
     assert [p["id"] for p in listed] == [stored["id"]]
 
 
+def test_the_machines_ollama_and_the_providers_are_one_order(client):
+    relay = client.post(
+        "/api/hub/ai/provider/add",
+        json={"name": "relay", "kind": "custom", "base_url": ""},
+    ).json()["id"]
+    first, second = (DeviceRegistry().create(name).id for name in ("one", "two"))
+    write_ollama_providers(
+        [{"device_id": first, "address": "127.0.0.1:40001", "models": ["a:1"]}]
+    )
+    # A machine the order lacks comes before the stored providers.
+    assert client.get("/api/hub/ai").json()["order"] == [f"ollama:{first}", relay]
+
+    wanted = [relay, f"ollama:{second}", f"ollama:{first}"]
+    saved = client.post("/api/hub/ai/provider/order/set", json={"provider_ids": wanted})
+    assert saved.status_code == 200
+    assert saved.json()["order"] == wanted
+
+    # A machine with no Ollama now keeps its place; a new one goes to the
+    # top, a new provider to the end.
+    write_ollama_providers([])
+    added = client.post(
+        "/api/hub/ai/provider/add",
+        json={"name": "late", "kind": "custom", "base_url": ""},
+    ).json()["id"]
+    third = DeviceRegistry().create("three").id
+    write_ollama_providers(
+        [{"device_id": third, "address": "127.0.0.1:40003", "models": ["a:1"]}]
+    )
+    assert client.get("/api/hub/ai").json()["order"] == [
+        f"ollama:{third}",
+        *wanted,
+        added,
+    ]
+
+    # A provider removed and a machine removed leave the order.
+    client.post("/api/hub/ai/provider/remove", json={"provider_id": relay})
+    DeviceRegistry().forget(second)
+    assert client.get("/api/hub/ai").json()["order"] == [
+        f"ollama:{third}",
+        f"ollama:{first}",
+        added,
+    ]
+
+
+def test_an_order_naming_no_machine_of_the_hub_is_refused(client):
+    refused = client.post(
+        "/api/hub/ai/provider/order/set", json={"provider_ids": ["ollama:absent"]}
+    )
+
+    assert refused.status_code == 400
+    assert refused.json()["detail"]["params"]["unknown"] == ["ollama:absent"]
+
+
 def test_provider_refusals(client):
     unknown_kind = client.post(
         "/api/hub/ai/provider/add",
@@ -738,8 +791,30 @@ def test_the_provider_list_carries_the_presets_and_each_providers_vendor(client)
         "base_url": "https://api.moonshot.cn/v1",
         "price_provider": "moonshotai-cn",
         "is_plan": False,
+        "kind": "custom",
         "models": ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"],
     }
+    assert {
+        vendor["id"]
+        for vendor in listed["vendors"]
+        for endpoint in vendor["endpoints"]
+        if endpoint["kind"] != "custom"
+    } == {"xai"}
+
+
+def test_a_stored_custom_xai_provider_keeps_its_kind_and_its_vendor(client):
+    for name, kind in (("old", "custom"), ("new", "xai")):
+        client.post(
+            "/api/hub/ai/provider/add",
+            json={"name": name, "kind": kind, "base_url": "https://api.x.ai/v1"},
+        )
+
+    listed = client.get("/api/hub/ai").json()["providers"]
+
+    assert [(row["name"], row["kind"], row["vendor"]) for row in listed] == [
+        ("old", "custom", "xai"),
+        ("new", "xai", "xai"),
+    ]
 
 
 def test_a_provider_saved_from_a_preset_is_stored_in_the_records_own_shape(

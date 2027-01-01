@@ -632,7 +632,8 @@ export interface TokensResponse {
   tokens: TokenView[];
 }
 
-export type AiProviderKind = "anthropic" | "openai" | "gemini" | "custom";
+export type AiProviderKind =
+  "anthropic" | "openai" | "gemini" | "vertex" | "xai" | "meta" | "custom";
 
 /** One model alias a provider serves: real name in, served alias out. */
 export interface AiProviderModel {
@@ -665,6 +666,8 @@ export interface AiVendorEndpointView {
   price_provider: string;
   /** Whether the endpoint is a coding plan, its requests an API value. */
   is_plan: boolean;
+  /** The kind a provider of this endpoint is made with. */
+  kind: AiProviderKind;
   models: string[];
 }
 
