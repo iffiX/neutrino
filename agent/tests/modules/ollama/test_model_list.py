@@ -5,13 +5,25 @@ module's setting, and its trained length; an embedding model left out and a
 model naming no capabilities kept; ``/api/show`` asked once per digest; the
 list asked again only once a manifest changed, the last read failed or the
 list is old; the last list while a read fails; None before the first; and a
-report that waits for a slow read no longer than it is told to.
+report that waits for a slow read no longer than it is told to. Both reads of
+the module go straight to loopback whatever proxy the system names, and a
+refusal or an answer that is no HTTP is an ``OSError``.
 """
 
+import http.server
+import socket
 import threading
 import time
+import urllib.request
 
-from neutrino_agent.modules.ollama.model_list import OllamaModelList, shown_model
+import pytest
+
+from neutrino_agent.modules.ollama.model_list import (
+    OllamaModelList,
+    api_answer,
+    shown_model,
+)
+from neutrino_agent.modules.ollama.runner import server_version
 
 SHOWN = {
     "qwen2.5:7b": {
@@ -164,3 +176,83 @@ def test_a_length_that_is_no_number_counts_as_none():
         "modelfile_context_length": 0,
         "trained_context_length": 0,
     }
+
+
+# --- the reads on loopback ---
+
+
+@pytest.fixture
+def serve():
+    """Starts a server on loopback that answers every request the same; gives its port and the paths asked."""
+    servers = []
+
+    def start(status: int, body: bytes):
+        asked = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                asked.append(self.path)
+                self.send_response(status)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *arguments):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        servers.append(server)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        return server.server_address[1], asked
+
+    yield start
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+@pytest.mark.parametrize("source", ["environment", "system"])
+def test_no_read_goes_to_a_proxy(serve, monkeypatch, source):
+    ollama, asked = serve(200, b'{"models": [], "version": "0.40.21"}')
+    proxy, proxied = serve(503, b"")
+    address = f"http://127.0.0.1:{proxy}"
+    for name in ("http_proxy", "no_proxy", "NO_PROXY"):
+        monkeypatch.delenv(name, raising=False)
+    # A default opener made by another test keeps the proxies it saw.
+    monkeypatch.setattr(urllib.request, "_opener", None)
+    if source == "environment":
+        monkeypatch.setenv("http_proxy", address)
+    else:
+        monkeypatch.setattr(urllib.request, "getproxies", lambda: {"http": address})
+        monkeypatch.setattr(urllib.request, "proxy_bypass", lambda *given: False)
+
+    assert api_answer(ollama, "/api/tags")["models"] == []
+    assert server_version(ollama) == "0.40.21"
+
+    assert (asked, proxied) == (["/api/tags", "/api/version"], [])
+
+
+def test_a_refusal_is_an_error_and_names_no_version(serve):
+    port, _asked = serve(404, b"{}")
+
+    with pytest.raises(OSError):
+        api_answer(port, "/api/tags")
+    assert server_version(port) is None
+
+
+def test_a_program_that_speaks_no_http_is_an_error_and_names_no_version():
+    with socket.create_server(("127.0.0.1", 0)) as listener:
+
+        def answer():
+            for _ in range(2):
+                connection, _address = listener.accept()
+                with connection:
+                    connection.recv(4096)
+                    connection.sendall(b"SSH-2.0-other\r\n")
+
+        threading.Thread(target=answer, daemon=True).start()
+        port = listener.getsockname()[1]
+
+        with pytest.raises(OSError):
+            api_answer(port, "/api/tags")
+        assert server_version(port) is None

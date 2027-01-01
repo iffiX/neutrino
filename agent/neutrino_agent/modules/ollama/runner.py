@@ -24,12 +24,9 @@ from __future__ import annotations
 
 import dataclasses
 import functools
-import json
 import os
 import subprocess
 import time
-import urllib.error
-import urllib.request
 
 from neutrino_agent.constants import (
     AGENT_ARTIFACT_KIND_TAR_ZST,
@@ -59,7 +56,7 @@ from neutrino_agent.modules.ollama.constants import (
 )
 from neutrino_agent.modules.ollama.darwin_applier import OllamaDarwinApplier
 from neutrino_agent.modules.ollama.linux_applier import OllamaLinuxApplier
-from neutrino_agent.modules.ollama.model_list import OllamaModelList
+from neutrino_agent.modules.ollama.model_list import OllamaModelList, api_answer
 from neutrino_agent.modules.ollama.windows_applier import OllamaWindowsApplier
 from neutrino_agent.modules.shared.base import ModuleRunner, ModuleStep
 from neutrino_agent.modules.shared.conflict import conflict
@@ -98,13 +95,9 @@ def server_version(port: int, timeout_s: float = OLLAMA_PROBE_TIMEOUT_S):
         The version ``/api/version`` names, empty when it names none; None
         when nothing answers as Ollama does.
     """
-    url = f"http://{OLLAMA_HOST}:{port}{OLLAMA_VERSION_PATH}"
     try:
-        with urllib.request.urlopen(url, timeout=timeout_s) as answer:
-            document = json.loads(answer.read(4096).decode("utf-8"))
-    except (OSError, ValueError, urllib.error.URLError):
-        return None
-    if not isinstance(document, dict):
+        document = api_answer(port, OLLAMA_VERSION_PATH, timeout_s=timeout_s)
+    except (OSError, ValueError):
         return None
     return str(document.get("version", "") or "")
 

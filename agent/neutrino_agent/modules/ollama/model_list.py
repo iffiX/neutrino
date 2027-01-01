@@ -15,11 +15,11 @@ pure.
 # agent still imports on the Python 3.9 that older Raspbian ships.
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import threading
 import time
-import urllib.error
 import urllib.request
 
 from neutrino_agent.modules.ollama.constants import (
@@ -34,20 +34,29 @@ from neutrino_agent.modules.ollama.constants import (
     OLLAMA_TAGS_PATH,
 )
 
+# Opens loopback with no proxy, whatever proxy the system names.
+LOOPBACK_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-def api_answer(port: int, path: str, body: "dict | None" = None) -> dict:
+
+def api_answer(
+    port: int,
+    path: str,
+    body: "dict | None" = None,
+    timeout_s: float = OLLAMA_API_TIMEOUT_S,
+) -> dict:
     """One answer of Ollama's API on loopback.
 
     Args:
         port: The server's port.
         path: The route.
         body: What a ``POST`` sends; None for a ``GET``.
+        timeout_s: How long the read waits.
 
     Returns:
         The answer's object.
 
     Raises:
-        OSError: When the server does not answer, or refuses.
+        OSError: When the server does not answer in HTTP, or refuses.
         ValueError: For an answer that is no JSON object.
     """
     request = urllib.request.Request(
@@ -55,8 +64,11 @@ def api_answer(port: int, path: str, body: "dict | None" = None) -> dict:
         data=None if body is None else json.dumps(body).encode("utf-8"),
         headers={"Content-Type": "application/json"},
     )
-    with urllib.request.urlopen(request, timeout=OLLAMA_API_TIMEOUT_S) as answer:
-        found = json.loads(answer.read(OLLAMA_API_ANSWER_LIMIT_BYTES))
+    try:
+        with LOOPBACK_OPENER.open(request, timeout=timeout_s) as answer:
+            found = json.loads(answer.read(OLLAMA_API_ANSWER_LIMIT_BYTES))
+    except http.client.HTTPException as error:
+        raise OSError(f"{path} answered no HTTP: {error!r}") from error
     if not isinstance(found, dict):
         raise ValueError(f"{path} answered no object")
     return found
