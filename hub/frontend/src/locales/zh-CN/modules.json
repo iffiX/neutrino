@@ -836,5 +836,8 @@
   "ui.openidea.apply_hint": "在这个系统上为每个勾选的账户启动 OpenIDEA。",
   "ui.modules.step.artifact.openidea.server": "安装 OpenIDEA 服务端",
   "ui.modules.step.artifact.openidea.frontend": "安装 OpenIDEA 网页",
-  "ui.modules.step.artifact.openidea.desktop": "安装 OpenIDEA 桌面版"
+  "ui.modules.step.artifact.openidea.desktop": "安装 OpenIDEA 桌面版",
+  "ui.ai.thread_turns": "增量发送",
+  "ui.ai.thread_turns_count": "{continued} / {total} 轮",
+  "ui.ai.thread_turns_title": "最近 7 天：{total} 轮里有 {continued} 轮只发了新内容"
 }

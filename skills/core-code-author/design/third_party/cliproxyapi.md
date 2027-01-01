@@ -12,7 +12,7 @@ gateway's own source stays as its release holds it.
 | Package | What it holds |
 | --- | --- |
 | `cmd/neutrino_gateway/` | The library's one exported function, `cliproxy_plugin_init_v2`. |
-| `gateway/` | The plugin's side of the plugin interface: registration, routing, sending, and the stream back to the tool. |
+| `gateway/` | The plugin's side of the plugin interface: registration, routing, sending, the stream back to the tool, and the list of continued requests. |
 | `thread/` | Comparing a request with the answers kept before, and the bodies of the create and the continue request. |
 | `guard/` | The limits on the patterns in a JSON schema. |
 | `jsonscan/` | A scanner over JSON text that copies nothing. |
@@ -65,6 +65,37 @@ the plugin repeats the value the create request had. Its list of those models,
 
 Each attempt is one usage record of the gateway. A refused one is a record with
 `failed` true.
+
+## What the hub counts
+
+An account row of the **Accounts** panel shows the share of a Claude account's
+Claude Code turns that went as `continue`, over the last 7 days
+([ai.md](../hub_components/ai.md), "Quota on an account row"). The two numbers
+have two sources:
+
+| Number | Source |
+| --- | --- |
+| the turns | the usage records the hub's collector already takes from the gateway every 10 seconds |
+| those of them that continued | `GET /v0/management/plugins/neutrino-gateway/continued-requests`, the plugin's route of the gateway's management API: `{"requests": [<request id>]}` |
+
+An id is the gateway's own id of the tool's request, `trace_id` in the
+executor's call and `request_id` in every usage record of the request. The
+plugin lists an id before the continuation goes, and removes it when the
+continuation is refused. At most 4096 ids stay listed, the newest ones.
+
+The hub reads the queue first and then the route, and adds the turns to
+`cliproxyapi/thread_turns.json` under the state root, `{accounts: {<token file>:
+{<UTC hour>: [total, continued]}}}`.
+
+| Rule | Reason |
+| --- | --- |
+| The account, the time and the outcome come from the usage record. The plugin adds the ids alone. | The record has everything but the kind of the turn. The gateway gives a plugin no field of a nested request's record to write: `usage_measurements` belong to the record of the plugin's own execution, and the gateway queues none for an execution that calls `host.model.execute_stream`. |
+| A turn is one request of Claude Code with an attempt that succeeded: `provider` `claude`, `endpoint` `POST /v1/messages`, a `user_agent` from `claude-cli/` and an `auth_index` of a signed-in account. Its failed attempts add nothing, and a request with no success is no turn. | A refused continuation and the whole conversation after it are one turn of the person. |
+| A turn the plugin left alone counts in the total. | A new top-level field of Claude Code makes the plugin pass every turn by, and the share falls to 0. |
+| A request to a Haiku model counts in neither number. | Claude Code sends its titles and summaries there, each a conversation of one request with nothing to continue. No field of the record tells one from a turn of a person who chose Haiku. |
+| The plugin offers the route while `thread.is_enabled` is true. Without the route the hub counts no turn and the row has no number. | The route is then the one answer to whether the plugin is on. Turns sent with the plugin off would lower the share of the plugin's own work. |
+| A poll whose route does not answer counts none of its turns. | Their kind is unknown, and both numbers leave them out. |
+| The hub keeps two counts per account and hour, for 7 days. An account removed in the panel loses its counts. | An hour's counts take about 25 bytes, so an account's file part stays under 6 KB. No id and no text is stored. |
 
 ## The guard
 

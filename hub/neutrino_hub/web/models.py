@@ -1102,6 +1102,13 @@ class CliproxyApiQuotaWindowView(BaseModel):
     origin: str
 
 
+class CliproxyApiThreadTurnsView(BaseModel):
+    """A Claude account's Claude Code turns of the last 7 days, and how many the gateway sent as the new messages alone."""
+
+    total: int
+    continued: int
+
+
 class CliproxyApiAccountView(BaseModel):
     """One subscription account the gateway holds a token file for.
 
@@ -1124,6 +1131,8 @@ class CliproxyApiAccountView(BaseModel):
     subscription_ends_at: str = ""
     has_quota_read: bool = False
     windows: list[CliproxyApiQuotaWindowView] = Field(default_factory=list)
+    # None for another login, with no turn, and while the gateway plugin is off.
+    thread_turns: CliproxyApiThreadTurnsView | None = None
     failed_count: int = 0
     success_count: int = 0
     created_at: str = ""

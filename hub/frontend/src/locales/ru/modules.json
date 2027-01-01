@@ -836,5 +836,8 @@
   "ui.openidea.apply_hint": "Запускает OpenIDEA для каждой отмеченной учётной записи на этой машине.",
   "ui.modules.step.artifact.openidea.server": "Установка сервера OpenIDEA",
   "ui.modules.step.artifact.openidea.frontend": "Установка веб-страницы OpenIDEA",
-  "ui.modules.step.artifact.openidea.desktop": "Установка OpenIDEA для рабочего стола"
+  "ui.modules.step.artifact.openidea.desktop": "Установка OpenIDEA для рабочего стола",
+  "ui.ai.thread_turns": "Только новое",
+  "ui.ai.thread_turns_count": "{continued} / {total}",
+  "ui.ai.thread_turns_title": "За 7 дней: {continued} из {total} запросов только с новым содержимым"
 }

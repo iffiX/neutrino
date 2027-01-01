@@ -27,7 +27,7 @@
 }
 
 .ai_accounts_col--windows {
-  width: 288px;
+  width: 380px;
 }
 
 .ai_accounts_col--side {
@@ -43,7 +43,7 @@
 
 .ai_accounts tbody {
   display: grid;
-  grid-template-columns: 28px 92px 180px 288px minmax(0, 1fr) 164px max-content;
+  grid-template-columns: 28px 92px 180px 380px minmax(0, 1fr) 164px max-content;
 }
 
 .ai_account_row {
@@ -279,7 +279,7 @@
 }
 
 /* A phone: the card's parts stacked in the same order, the service and the
-   label, the windows three across, the three lines right-aligned, then the
+   label, the windows four across, the three lines right-aligned, then the
    buttons. */
 @container ai_accounts (max-width: 520px) {
   .ai_accounts_box--cards .ai_account_cell--windows {
@@ -288,7 +288,7 @@
 
   .ai_accounts_box--cards .ai_account_windows {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .ai_accounts_box--cards .ai_account_window {

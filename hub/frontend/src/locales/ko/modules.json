@@ -836,5 +836,8 @@
   "ui.openidea.apply_hint": "이 머신에서 선택한 각 계정의 OpenIDEA를 시작합니다.",
   "ui.modules.step.artifact.openidea.server": "OpenIDEA 서버 설치",
   "ui.modules.step.artifact.openidea.frontend": "OpenIDEA 웹 페이지 설치",
-  "ui.modules.step.artifact.openidea.desktop": "OpenIDEA 데스크톱 설치"
+  "ui.modules.step.artifact.openidea.desktop": "OpenIDEA 데스크톱 설치",
+  "ui.ai.thread_turns": "증분 전송",
+  "ui.ai.thread_turns_count": "{continued} / {total}회",
+  "ui.ai.thread_turns_title": "최근 7일: {total}회 중 {continued}회는 새 내용만 전송"
 }

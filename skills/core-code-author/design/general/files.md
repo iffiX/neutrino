@@ -184,7 +184,9 @@ overrides both, which is what makes a second instance testable. Details of the f
         cliproxyapi/        the AI gateway's accounts and tokens, and what the
                             hub read from it: its usage, its catalog, and
                             account_quota.json, each account's last quota
-                            read from its vendor; and model_prices.json,
+                            read from its vendor; thread_turns.json, each
+                            Claude account's Claude Code turns by the hour,
+                            for 7 days; and model_prices.json,
                             the last price list read from models.dev that
                             passed the hub's checks
         netbird/            the hub's own NetBird configuration and profile

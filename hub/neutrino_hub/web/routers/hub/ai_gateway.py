@@ -30,6 +30,11 @@ from neutrino_hub.modules.cliproxyapi.ops import (
     load_module_keys,
     save_config,
 )
+from neutrino_hub.modules.cliproxyapi.thread_turns import (
+    CLAUDE_PROVIDER,
+    forget_thread_turns,
+    read_thread_turns,
+)
 from neutrino_hub.modules.cliproxyapi.usage_store import (
     USAGE_RANGE_BUCKETS,
     CliproxyApiUsageStore,
@@ -74,6 +79,7 @@ from neutrino_hub.web.models import (
     CliproxyApiLoginView,
     CliproxyApiSettingsUpdate,
     CliproxyApiStatusView,
+    CliproxyApiThreadTurnsView,
     CliproxyApiUsageBucket,
     CliproxyApiUsageKey,
     CliproxyApiUsageModel,
@@ -377,9 +383,11 @@ def read_accounts() -> CliproxyApiAccountsView:
     """
     accounts = _account_call(lambda client: client.list_accounts())
     reads = read_quota_store()
+    turns = _thread_turns(accounts)
     return CliproxyApiAccountsView(
         accounts=[
-            _account_view(account, reads.get(account.name)) for account in accounts
+            _account_view(account, reads.get(account.name), turns.get(account.name))
+            for account in accounts
         ],
         login_kinds=list(CLIPROXYAPI_LOGIN_KINDS),
     )
@@ -393,7 +401,7 @@ def delete_account(
 
     The gateway's catalog is read again for the context lengths.
 
-    The account's stored quota read goes with it.
+    The account's stored quota read and its counted turns go with it.
 
     Args:
         request: The account's token file, as the list reports it.
@@ -408,6 +416,7 @@ def delete_account(
     """
     _account_call(lambda client: client.delete_account(request.name))
     forget_quota_read(request.name)
+    forget_thread_turns(request.name)
     runtime.model_catalog.wake()
     return read_accounts()
 
@@ -738,10 +747,23 @@ def _device_names() -> dict[str, str]:
     return names
 
 
+def _thread_turns(accounts: list[CliproxyApiAccount]) -> dict:
+    """The Claude accounts' counted turns by token file, empty while the gateway plugin is off."""
+    held = read_thread_turns()
+    turns = {
+        account.name: held[account.name]
+        for account in accounts
+        if account.provider.lower() == CLAUDE_PROVIDER and account.name in held
+    }
+    if turns and _account_client().continued_requests() is None:
+        return {}
+    return turns
+
+
 def _account_view(
-    account: CliproxyApiAccount, read: "dict | None"
+    account: CliproxyApiAccount, read: "dict | None", turns: "dict | None"
 ) -> CliproxyApiAccountView:
-    """One account's row: the gateway's record, and its windows from the signals and its stored read."""
+    """One account's row: the gateway's record, its windows from the signals and its stored read, and its counted turns."""
     return CliproxyApiAccountView(
         name=account.name,
         provider=account.provider,
@@ -760,6 +782,7 @@ def _account_view(
             CliproxyApiQuotaWindowView(**window)
             for window in merged_windows(account.signal_windows, read)
         ],
+        thread_turns=turns and CliproxyApiThreadTurnsView(**turns),
         failed_count=account.failed_count,
         success_count=account.success_count,
         created_at=account.created_at,

@@ -836,5 +836,8 @@
   "ui.openidea.apply_hint": "Startet OpenIDEA für jedes markierte Konto auf diesem Rechner.",
   "ui.modules.step.artifact.openidea.server": "OpenIDEA-Server installieren",
   "ui.modules.step.artifact.openidea.frontend": "OpenIDEA-Webseite installieren",
-  "ui.modules.step.artifact.openidea.desktop": "OpenIDEA Desktop installieren"
+  "ui.modules.step.artifact.openidea.desktop": "OpenIDEA Desktop installieren",
+  "ui.ai.thread_turns": "Inkrementell",
+  "ui.ai.thread_turns_count": "{continued} / {total}",
+  "ui.ai.thread_turns_title": "Letzte 7 Tage: {continued} von {total} Anfragen nur mit neuem Inhalt"
 }

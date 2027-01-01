@@ -30,7 +30,7 @@ UI_BEHAVIOR = DESIGN_DIR / "ui/ui_behavior.md"
 # The account rows' words in ui_text.md.
 ROW_KEY_PATTERN = re.compile(
     r"^(state\.paused|ui\.ai\.(limited_until|plan|plan_until|quota_[a-z0-9_]+"
-    r"|refresh|pause|resume)|code\.quota_read_[a-z]+)$"
+    r"|thread_turns[a-z_]*|refresh|pause|resume)|code\.quota_read_[a-z]+)$"
 )
 
 
@@ -63,7 +63,7 @@ def test_the_row_words_say_what_ui_text_writes(language):
         catalog.update(json.loads((LOCALES_DIR / language / name).read_text("utf-8")))
     words = ui_text_words()[language]
 
-    assert len(words) == 19
+    assert len(words) == 22
     for key, sentence in words.items():
         assert catalog[key] == sentence
 
@@ -86,10 +86,10 @@ def test_the_accounts_are_a_table_by_the_agents_tables_measure():
     assert columns == ["grip", "service", "identity", "windows", "side", "actions"]
     # The measure reads the colgroup's widths; the lines lay out on the same
     # widths, the room left between the windows and the three lines.
-    for column, width in zip(columns, (28, 92, 180, 288, 164)):
+    for column, width in zip(columns, (28, 92, 180, 380, 164)):
         assert f"width: {width}px;" in rule(style, f".ai_accounts_col--{column}")
     assert (
-        "grid-template-columns: 28px 92px 180px 288px minmax(0, 1fr) 164px "
+        "grid-template-columns: 28px 92px 180px 380px minmax(0, 1fr) 164px "
         "max-content;" in rule(style, ".ai_accounts tbody")
     )
     # No header row: the hidden one keeps the padding the measure reads.

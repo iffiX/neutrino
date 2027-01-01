@@ -836,5 +836,8 @@
   "ui.openidea.apply_hint": "在這個系統上為每個勾選的帳戶啟動 OpenIDEA。",
   "ui.modules.step.artifact.openidea.server": "安裝 OpenIDEA 伺服器端",
   "ui.modules.step.artifact.openidea.frontend": "安裝 OpenIDEA 網頁",
-  "ui.modules.step.artifact.openidea.desktop": "安裝 OpenIDEA 桌面版"
+  "ui.modules.step.artifact.openidea.desktop": "安裝 OpenIDEA 桌面版",
+  "ui.ai.thread_turns": "增量傳送",
+  "ui.ai.thread_turns_count": "{continued} / {total} 輪",
+  "ui.ai.thread_turns_title": "最近 7 天：{total} 輪裡有 {continued} 輪只傳了新內容"
 }

@@ -5,7 +5,8 @@ once — reading the queue empties it — so one collector in the panel process
 is the whole pipeline. Each poll maps the records' client key, upstream key
 and credential handle to the ids the panel knows, prices each record at the
 prices in force at that poll, folds them into the store, and everything that
-shows usage reads the store rather than the gateway.
+shows usage reads the store rather than the gateway. The same records give
+each Claude account's count of Claude Code turns.
 """
 
 import logging
@@ -37,6 +38,10 @@ from neutrino_hub.modules.cliproxyapi.ops import (
 from neutrino_hub.modules.cliproxyapi.renderer import (
     engine_entry_name,
     engine_provider_id,
+)
+from neutrino_hub.modules.cliproxyapi.thread_turns import (
+    add_thread_turns,
+    claude_code_turns,
 )
 from neutrino_hub.modules.cliproxyapi.usage_store import CliproxyApiUsageStore
 from neutrino_hub.utils.monotonic_wait import MonotonicEvent
@@ -143,7 +148,7 @@ class PanelUsageCollector:
         self._refresh_account_ids(
             port=config.listen_port, management_key=management_key
         )
-        return self._store.ingest(
+        folded = self._store.ingest(
             records,
             key_ids=key_ids,
             key_names={key.id: key.name for key in keys},
@@ -152,6 +157,25 @@ class PanelUsageCollector:
             engine_ids=_engine_ids(),
             pricer=self._pricer(),
         )
+        self._count_thread_turns(
+            records, port=config.listen_port, management_key=management_key
+        )
+        return folded
+
+    def _count_thread_turns(
+        self, records: list, *, port: int, management_key: str
+    ) -> None:
+        """Count the records' Claude Code turns while the gateway plugin is on."""
+        turns = claude_code_turns(records, self._account_ids)
+        if not turns:
+            return
+        # Read after the queue. The plugin lists a request before the gateway
+        # queues its record.
+        continued = CliproxyApiAccountClient(
+            port=port, management_key=management_key
+        ).continued_requests()
+        if continued is not None:
+            add_thread_turns(turns, continued)
 
     def _pricer(self) -> AiRecordPricer:
         """The records' pricer, at the prices in force now and the prices a person set now."""

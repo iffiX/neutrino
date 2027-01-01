@@ -12,6 +12,7 @@ from neutrino_hub.modules.cliproxyapi.config import (
     CliproxyApiConfig,
 )
 from neutrino_hub.modules.cliproxyapi.constants import CLIPROXYAPI_CLIENT_KEY_AAD
+from neutrino_hub.modules.cliproxyapi.thread_turns import read_thread_turns
 from neutrino_hub.modules.cliproxyapi.usage_store import CliproxyApiUsageStore
 from neutrino_hub.modules.credentials.vault import seal_bytes
 from neutrino_hub.web import usage_collector as collector_module
@@ -132,8 +133,14 @@ class FakeAccountClient:
     def __init__(self, *, port, management_key):
         pass
 
+    # The ids the gateway plugin lists; None while it is off.
+    continued: "frozenset | None" = None
+
     def list_accounts(self):
         return [ACCOUNT]
+
+    def continued_requests(self):
+        return self.continued
 
 
 class UnreachableAccountClient:
@@ -204,6 +211,32 @@ def test_an_account_served_record_lands_on_its_token_file(
     assert day["requests"] == 1
     assert day["input_tokens"] == 80
     assert "claude-person.json" in data["providers"]
+
+
+def test_a_poll_counts_the_turns_while_the_plugin_is_on(collector, monkeypatch):
+    """A refused attempt and the one sent after it are one turn."""
+    turn = {
+        **ACCOUNT_ANSWER[0],
+        "endpoint": "POST /v1/messages",
+        "user_agent": "claude-cli/2.1.358 (external, cli)",
+        "model": "claude-opus-5-6",
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+    }
+    answer = [
+        {**turn, "request_id": "one"},
+        {**turn, "request_id": "two", "failed": True},
+        {**turn, "request_id": "two"},
+        {**turn, "request_id": "three"},
+    ]
+    monkeypatch.setattr(
+        collector_module.httpx, "get", lambda *a, **k: FakeResponse(answer)
+    )
+    assert collector.poll_once() == 4
+    assert read_thread_turns() == {}
+
+    monkeypatch.setattr(FakeAccountClient, "continued", frozenset({"three"}))
+    assert collector.poll_once() == 4
+    assert read_thread_turns() == {"claude-person.json": {"total": 3, "continued": 1}}
 
 
 def test_an_unlistable_account_leaves_the_record_unattributed(

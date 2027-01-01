@@ -1770,7 +1770,7 @@ In a box that holds every column, the accounts are a table, one line per
 account as the Agents table's rows are, in the card's blocks: the grip (28 px), the service
 (92 px), the label or email with the plan under it (180 px), the account's
 windows ([hub_components/ai.md](../hub_components/ai.md), "Quota on an account
-row") in cells of 84 px, three across (288 px), then the counts, the status
+row") in cells of 84 px, four across (380 px), then the counts, the status
 and the time the windows were seen stacked and right-aligned (164 px), and
 the buttons at the line's right end, each in one column on every line. The
 room the columns leave stands between the windows and the three lines, so
@@ -1786,6 +1786,7 @@ three lines and the buttons stand in columns every card shares.
 | The status | a `StatusDot` with its word: `ok` `state.serving`; `warn` `ui.ai.limited_until {time}` while the view's `is_unavailable` is true and its `next_retry_after` is set; `error` `state.unavailable` while it is unavailable with no time; `idle` `state.paused` while `is_disabled` is true. The gateway's `status_message` is the dot's title |
 | The plan | on a Codex row, `ui.ai.plan {plan}` and `ui.ai.plan_until {date}` after the label, faint, each while the view names it |
 | The windows | one cell of one width per window: a ring gauge, 30 px, the used percent inside and under it the window's word, `ui.ai.quota_5h`, `ui.ai.quota_1d`, `ui.ai.quota_7d`, `ui.ai.quota_month`, `ui.ai.quota_7d_model {model}` for a `7d_` window with its family's first letter in capitals, or an Antigravity model's name, then `ui.ai.quota_resets {time}` faint, or `ui.ai.quota_not_started` faint for a window not started, the time the clock time today and else the date alone, with the whole time as the cell's title; the ring `ok` under 80 percent, `warn` from 80 and `error` at 100, as the Agents page's rings take tones |
+| The turns | after the windows, on a Claude row whose `thread_turns` is not null: one more cell with the same ring, the percent `continued` is of `total` inside and `ui.ai.thread_turns` under it, then `ui.ai.thread_turns_count {continued, total}` faint, with `ui.ai.thread_turns_title {continued, total}` as the cell's title; the ring `ok` at every percent |
 | The buttons | **Refresh**, **Pause** or **Resume**, then **Delete**, ghost `button--small`s right-aligned at the line's end or at the card's foot, as the Agents table's actions are |
 | The grip | the one of the Providers rows, gone while there is one account; a drop writes `POST /api/hub/ai/gateway/account/order/set` at once |
 | **Refresh** | `ui.ai.refresh`, on a Claude, Codex, Kimi.com, Antigravity or Devin row; busy while its read runs, then the row redrawn from the route's answer |
@@ -1797,7 +1798,7 @@ three lines and the buttons stand in columns every card shares.
 | The 15-second read sends no request to a vendor. Only **Refresh** does. | The windows of a Claude or Codex row follow the account's own requests through the gateway's signals, and the vendors' endpoints are read at a press alone ([hub_components/ai.md](../hub_components/ai.md), "Quota on an account row"). |
 | A row with no window draws no rings and no updated line. | A Kimi.com or Antigravity row has windows only after its first **Refresh**, and an xAI, Kimi.ai, Meta or Copilot row has none. |
 | A row draws every window its view holds, in the view's order, and a window not started as a ring at 0 percent. A window whose reset time has passed is drawn the same, at 0 percent and not started. | A window the vendor names is a limit the account has, used or not ([hub_components/ai.md](../hub_components/ai.md), "Quota on an account row"). Past its reset the vendor has started the window again, and the share seen before it is no longer used. |
-| In a panel under 520 px wide the card stacks in the same order: the service and the label, the windows three across, the three lines right-aligned, then the buttons at the foot's right. | The windows and the three lines side by side leave a phone's rings no room. |
+| In a panel under 520 px wide the card stacks in the same order: the service and the label, the windows four across, the three lines right-aligned, then the buttons at the foot's right. | The windows and the three lines side by side leave a phone's rings no room. |
 
 ## The Models panel of the AI page
 

@@ -297,6 +297,7 @@ function AccountRow({
   const health = describeAccount(value);
   const hasMessage = value.status_message.length > 0;
   const newestSeenAt = newestSeen(value.windows);
+  const turns = value.thread_turns;
 
   const write = async (path: string, action: "refresh" | "pause") => {
     setPending(action);
@@ -347,7 +348,7 @@ function AccountRow({
         )}
       </td>
       <td className="ai_account_cell--windows">
-        {value.windows.length > 0 && (
+        {(value.windows.length > 0 || turns !== null) && (
           <span className="ai_account_windows">
             {value.windows.map((window) => {
               const isStarted = isWindowStarted(window);
@@ -385,6 +386,28 @@ function AccountRow({
                 </span>
               );
             })}
+            {turns !== null && (
+              <span
+                className="ai_account_window"
+                title={t("ui.ai.thread_turns_title", {
+                  continued: turns.continued,
+                  total: turns.total,
+                })}
+              >
+                <DeviceGauge
+                  label={t("ui.ai.thread_turns")}
+                  reading={(turns.continued / turns.total) * 100}
+                  warnAt={Infinity}
+                  errorAt={Infinity}
+                />
+                <span className="ai_account_resets faint">
+                  {t("ui.ai.thread_turns_count", {
+                    continued: turns.continued,
+                    total: turns.total,
+                  })}
+                </span>
+              </span>
+            )}
           </span>
         )}
       </td>

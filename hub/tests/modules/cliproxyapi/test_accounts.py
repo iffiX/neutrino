@@ -10,8 +10,12 @@ fields the read takes.
 
 from datetime import datetime, timezone
 
+import httpx
+import pytest
+
 from neutrino_hub.modules.cliproxyapi import accounts as accounts_module
 from neutrino_hub.modules.cliproxyapi.accounts import (
+    CliproxyApiAccountClient,
     _account,
     forget_quota_read,
     merged_windows,
@@ -539,6 +543,33 @@ def test_a_read_is_stored_by_token_file_and_removed_with_its_account(
     assert (tmp_path / "cliproxyapi/account_quota.json").stat().st_mode & 0o777 == 0o600
     forget_quota_read("claude-person.json")
     assert set(read_quota_store()) == {"kimi-person.json"}
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "listed"),
+    [
+        (200, {"requests": ["one", "two"]}, {"one", "two"}),
+        (200, {"requests": []}, set()),
+        (200, {"requests": "one"}, None),
+        (404, {}, None),
+        (502, {}, None),
+    ],
+)
+def test_the_continued_requests_are_none_without_the_plugin(
+    monkeypatch, status, body, listed
+):
+    def request(method, url, **kwargs):
+        del kwargs
+        assert (method, url) == (
+            "GET",
+            "http://127.0.0.1:18317/v0/management/plugins/neutrino-gateway"
+            "/continued-requests",
+        )
+        return httpx.Response(status, json=body)
+
+    monkeypatch.setattr(accounts_module.httpx, "request", request)
+    client = CliproxyApiAccountClient(port=18317, management_key="mk-test")
+    assert client.continued_requests() == listed
 
 
 def test_merged_windows_put_5h_7d_and_month_first():

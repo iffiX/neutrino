@@ -836,5 +836,8 @@
   "ui.openidea.apply_hint": "Starts OpenIDEA for each checked account on this machine.",
   "ui.modules.step.artifact.openidea.server": "Install the OpenIDEA server",
   "ui.modules.step.artifact.openidea.frontend": "Install the OpenIDEA web page",
-  "ui.modules.step.artifact.openidea.desktop": "Install OpenIDEA desktop"
+  "ui.modules.step.artifact.openidea.desktop": "Install OpenIDEA desktop",
+  "ui.ai.thread_turns": "Incremental",
+  "ui.ai.thread_turns_count": "{continued} / {total} turns",
+  "ui.ai.thread_turns_title": "Last 7 days: {continued} of {total} turns sent only new content"
 }

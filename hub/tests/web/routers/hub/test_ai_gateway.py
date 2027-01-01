@@ -20,6 +20,10 @@ from neutrino_hub.modules.cliproxyapi import ops as cliproxyapi_ops
 from neutrino_hub.modules.cliproxyapi.accounts import CliproxyApiAccountClient
 from neutrino_hub.modules.cliproxyapi import usage_store as usage_store_module
 from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiConfigApplier
+from neutrino_hub.modules.cliproxyapi.thread_turns import (
+    add_thread_turns,
+    read_thread_turns,
+)
 from neutrino_hub.modules.cliproxyapi.usage_store import CliproxyApiUsageStore
 from neutrino_hub.modules.clients.ai_keys import ensure_client_key
 from neutrino_hub.modules.clients.registry import Client, ClientRegistry
@@ -34,6 +38,7 @@ from tests.conftest import unlock_vault
 
 LOGIN_PATH = "/api/hub/ai/gateway/account_login"
 ORDER_PATH = "/api/hub/ai/gateway/account/order/set"
+CONTINUED_PATH = "/v0/management/plugins/neutrino-gateway/continued-requests"
 
 
 # --- the client keys: sealed where they are stored, whole where shown ---
@@ -392,6 +397,8 @@ class StubGateway:
         self.is_down = False
         # What api-call answers: the gateway's own status, and its body.
         self.api_call_answer = (200, {"status_code": 200, "header": {}, "body": "{}"})
+        # The ids the gateway plugin lists; None for a gateway without it.
+        self.continued = None
         # What a refresh of an account answers, in the same shape.
         self.refresh_answer = (200, {"status": "ok"})
 
@@ -422,6 +429,8 @@ class StubGateway:
             return _response(200, COPILOT_URL_ANSWER)
         if path == "/v8/management/credentials/refresh" and method == "POST":
             return _response(*self.refresh_answer)
+        if path == CONTINUED_PATH and self.continued is not None:
+            return _response(200, {"requests": self.continued})
         if path == "/v0/management/api-call" and method == "POST":
             return _response(*self.api_call_answer)
         if path.endswith("-auth-url"):
@@ -536,6 +545,33 @@ def test_lists_an_account_without_its_file_or_history(
     assert account["success_count"] == 12
     assert "path" not in account
     assert "recent_requests" not in account
+
+
+def test_a_claude_account_has_its_turns_while_the_plugin_is_on(
+    accounts_client, accounts_gateway
+):
+    """No turn, another login and a plugin that is off each give null."""
+    hour = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H")
+    names = ("claude-person.json", "codex-person.json")
+    add_thread_turns(
+        [(name, hour, request_id) for name in names for request_id in ("one", "two")],
+        {"two"},
+    )
+    accounts_gateway.files = [
+        ACCOUNT_ROW,
+        {**ACCOUNT_ROW, "name": "claude-idle.json"},
+        {**ACCOUNT_ROW, "name": "codex-person.json", "provider": "codex"},
+    ]
+
+    def turns() -> dict:
+        listed = accounts_client.get("/api/hub/ai/gateway/account").json()["accounts"]
+        return {account["name"]: account["thread_turns"] for account in listed}
+
+    nothing = dict.fromkeys(("claude-idle.json", *names))
+    assert turns() == nothing
+    accounts_gateway.continued = []
+    counted = {"total": 2, "continued": 1}
+    assert turns() == {**nothing, "claude-person.json": counted}
 
 
 def three_accounts(*priorities) -> list:
@@ -662,6 +698,8 @@ def test_every_codex_account_is_given_its_websocket_once(accounts_gateway):
 
 def test_deleting_an_account_signs_it_out(accounts_client, accounts_gateway):
     """A revocation acts at once and answers with what is left."""
+    hour = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H")
+    add_thread_turns([("claude-person.json", hour, "one")], set())
     accounts_gateway.files = [ACCOUNT_ROW]
     answer = accounts_client.post(
         "/api/hub/ai/gateway/account/remove", json={"name": "claude-person.json"}
@@ -669,6 +707,7 @@ def test_deleting_an_account_signs_it_out(accounts_client, accounts_gateway):
     assert answer.status_code == 200
     assert answer.json()["accounts"] == []
     assert accounts_gateway.files == []
+    assert read_thread_turns() == {}
     assert AccountsRuntime.wakes == [1]
 
 

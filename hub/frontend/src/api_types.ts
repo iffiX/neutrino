@@ -745,10 +745,20 @@ export interface CliproxyApiAccountView {
   /** Whether a **Refresh** reads the vendor's quota for the login. */
   has_quota_read: boolean;
   windows: CliproxyApiQuotaWindowView[];
+  /** A Claude login's Claude Code turns of the last 7 days; null for the rest
+   * and with none. */
+  thread_turns: CliproxyApiThreadTurnsView | null;
   failed_count: number;
   success_count: number;
   created_at: string;
   updated_at: string;
+}
+
+/** How many turns the gateway sent, and how many of them as the new messages
+ * alone. */
+export interface CliproxyApiThreadTurnsView {
+  total: number;
+  continued: number;
 }
 
 /** One limit window of an account: a gateway signal or the last read. */

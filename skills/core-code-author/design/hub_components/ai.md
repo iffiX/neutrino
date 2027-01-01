@@ -162,6 +162,7 @@ reads from the vendor through it.
 | each window as the vendor reads it now | the vendor's usage endpoint, read through `POST /v0/management/api-call` at a press of **Refresh** | Claude, Codex, Kimi.com and Antigravity |
 | the same | `quota.signals` of the answer to `POST /v8/management/credentials/refresh` at a press of **Refresh**, at which the gateway reads the vendor itself | Devin |
 | paused | the entry's `disabled`, written by **Pause** and **Resume** | every login |
+| the Claude Code turns of the last 7 days, and how many of them went as new messages alone | the usage records and the gateway plugin's list ([cliproxyapi.md](../third_party/cliproxyapi.md), "What the hub counts") | Claude, while the plugin is on |
 
 A window has a name, a used share from 0 to 1, a reset time and the time it
 was seen. A row shows the windows the vendor names for the account, and no

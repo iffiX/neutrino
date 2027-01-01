@@ -388,6 +388,9 @@ gateway listens on the hub's loopback alone.
 | `ui.ai.quota_7d_scope`, the word under the weekly ring of a usage scope no model has claimed yet | One model 7 days | 单个模型 7 天 |
 | `ui.ai.quota_not_started`, under a ring in place of its reset, a window not started | not started | 未开始 |
 | `ui.ai.quota_resets`, under a ring | resets {time} | {time} 重置 |
+| `ui.ai.thread_turns`, the word under the ring of a Claude account's turns | Incremental | 增量发送 |
+| `ui.ai.thread_turns_count`, under that word | {continued} / {total} turns | {continued} / {total} 轮 |
+| `ui.ai.thread_turns_title`, the title of that ring's cell | Last 7 days: {continued} of {total} turns sent only new content | 最近 7 天：{total} 轮里有 {continued} 轮只发了新内容 |
 | `ui.ai.quota_updated`, after the rings, `{ago}` the newest window's time | updated {ago} | 更新于 {ago} |
 | `ui.ai.refresh`, an account row's read of its quota | Refresh | 刷新 |
 | `ui.ai.pause`, `ui.ai.resume`, an account row's pause and its undo | Pause, Resume | 暂停、恢复 |

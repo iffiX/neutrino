@@ -44,6 +44,7 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_AUTH_URL_V8_KINDS,
     CLIPROXYAPI_AUTH_URL_V8_PATH,
     CLIPROXYAPI_CODEX_ACCOUNT_HEADER,
+    CLIPROXYAPI_CONTINUED_REQUESTS_PATH,
     CLIPROXYAPI_LOGIN_KINDS,
     CLIPROXYAPI_MODEL_DEFINITIONS_PATH,
     CLIPROXYAPI_OAUTH_CALLBACK_PATH,
@@ -362,6 +363,21 @@ class CliproxyApiAccountClient:
             missing_code="unknown_account",
             missing_params={"name": name},
         )
+
+    def continued_requests(self) -> "frozenset | None":
+        """The requests the gateway plugin sent as their new messages alone.
+
+        Returns:
+            The gateway's ids of the newest ones; None while the plugin is
+            off or the gateway does not answer.
+        """
+        try:
+            listed = self._call("GET", CLIPROXYAPI_CONTINUED_REQUESTS_PATH).get(
+                "requests"
+            )
+        except AiAccountRefusedError:
+            return None
+        return frozenset(map(str, listed)) if isinstance(listed, list) else None
 
     def set_disabled(self, name: str, *, is_disabled: bool) -> None:
         """Pause an account, or resume it; the token file keeps the state across restarts.

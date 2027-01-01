@@ -74,6 +74,11 @@ CLIPROXYAPI_WEBSOCKET_PROVIDER = "codex"
 # hub with an account's token and through the account's proxy.
 CLIPROXYAPI_AUTH_FILE_STATUS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files/status"
 CLIPROXYAPI_API_CALL_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/api-call"
+# The gateway plugin's list of the requests it continued. The gateway has the
+# route while the plugin continues conversations.
+CLIPROXYAPI_CONTINUED_REQUESTS_PATH = (
+    f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/plugins/neutrino-gateway/continued-requests"
+)
 # How long a quota read through the gateway may take; the gateway's own
 # limit on the vendor's answer is 60 seconds.
 CLIPROXYAPI_API_CALL_TIMEOUT_S = 75
@@ -156,6 +161,10 @@ CLIPROXYAPI_MODEL_CATALOG_RELATIVE = "cliproxyapi/model_catalog.json"
 # read from models.dev that passed the hub's checks, beside the usage store.
 CLIPROXYAPI_ACCOUNT_QUOTA_RELATIVE = "cliproxyapi/account_quota.json"
 CLIPROXYAPI_MODEL_PRICES_RELATIVE = "cliproxyapi/model_prices.json"
+# Each Claude account's Claude Code turns by the hour, beside the usage store,
+# and how many days of them are kept.
+CLIPROXYAPI_THREAD_TURNS_RELATIVE = "cliproxyapi/thread_turns.json"
+CLIPROXYAPI_THREAD_TURNS_DAYS_KEPT = 7
 # How often the catalog is read again, as the gateway downloads a new one.
 CLIPROXYAPI_CATALOG_INTERVAL_S = 3 * 3600
 # How soon a catalog read that failed at the panel's start is tried again.

@@ -836,5 +836,8 @@
   "ui.openidea.apply_hint": "このマシンで、チェックした各アカウントのOpenIDEAを起動します。",
   "ui.modules.step.artifact.openidea.server": "OpenIDEAサーバーをインストール",
   "ui.modules.step.artifact.openidea.frontend": "OpenIDEAのWebページをインストール",
-  "ui.modules.step.artifact.openidea.desktop": "OpenIDEAデスクトップ版をインストール"
+  "ui.modules.step.artifact.openidea.desktop": "OpenIDEAデスクトップ版をインストール",
+  "ui.ai.thread_turns": "差分送信",
+  "ui.ai.thread_turns_count": "{continued} / {total} 回",
+  "ui.ai.thread_turns_title": "直近 7 日：{total} 回のうち {continued} 回は新しい内容だけを送信"
 }

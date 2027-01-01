@@ -836,5 +836,8 @@
   "ui.openidea.apply_hint": "Bu makinede işaretlenen her hesap için OpenIDEA'yı başlatır.",
   "ui.modules.step.artifact.openidea.server": "OpenIDEA sunucusunu yükle",
   "ui.modules.step.artifact.openidea.frontend": "OpenIDEA web sayfasını yükle",
-  "ui.modules.step.artifact.openidea.desktop": "OpenIDEA masaüstünü yükle"
+  "ui.modules.step.artifact.openidea.desktop": "OpenIDEA masaüstünü yükle",
+  "ui.ai.thread_turns": "Artımlı",
+  "ui.ai.thread_turns_count": "{continued} / {total} tur",
+  "ui.ai.thread_turns_title": "Son 7 gün: {total} turun {continued} tanesi yalnızca yeni içerik gönderdi"
 }
