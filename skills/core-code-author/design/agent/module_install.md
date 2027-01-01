@@ -371,7 +371,7 @@ One method chooses among the sources of every download:
 | A source fails when it sends no byte for 20 seconds, answers with an error, or serves a file whose digest differs; the download resumes on the next ranked source by a Range request. The hub's last source left is tried over several connections before it fails ("A slow download"). A source that did not answer the probe in time has not failed, and the next measure asks it again. | The bytes are the same on every source, and a source slow to answer once can be the fastest later. |
 | A source that answers a Range request with the whole file serves a download from its start alone, and is never moved to while a download runs. | It cannot resume at an offset. |
 | A source that serves under 2 MB/s goes on over several connections ("A slow download"). | One connection to a far server can hold 10 to 90 KB/s on a line that takes many of them. |
-| The digest is checked when the last byte arrives. A mismatch drops that source and fetches the file again from the next one. Where the bytes came over several connections or from an earlier start, the first mismatch fetches the file again and drops no source. | A source serving other bytes is wrong for this file alone. A damaged partial says nothing about the source. |
+| The digest is checked when the last byte arrives. A mismatch drops that source and fetches the file again from the next one. Where the bytes came over several connections, the first mismatch fetches the file again and drops no source. | A source serving other bytes is wrong for this file alone. |
 | When every source fails, the download fails `download_failed {file, sources}`, each source as `{source, reason, detail}`, `reason` being `unreachable`, `timeout`, `stalled`, `digest_mismatch`, `http_<status>` or `pull_failed`, and `detail` the tool's own last line where one exists. | A person reading the failure sees each address and why it failed. |
 | Nothing remembers a past result: each download probes again. | A network changes, and a stored ranking outlives the network it measured. |
 | Every ranking the agent makes writes one line to the agent's log: what it ranked, each source with its speed, its latency and its total, or with its failure's reason, and the source chosen, such as `source set pypi: https://pypi.org/simple 2.1 MB/s latency 180 ms total 1.00, https://mirrors.aliyun.com/pypi/simple timeout; chose https://pypi.org/simple`. | A slow install then shows in the log which source it used and what the others measured. |
@@ -394,7 +394,8 @@ roots the system has fetched so far, and a probe of docker.io failed
 
 The hub's fetcher is `utils/source_fetch.py`, and it does all of this, with
 `utils/range_fetch.py` for several connections, `utils/download_route.py` for
-the ways to a source's bytes and `utils/partial_file.py` for a cut download.
+the ways to a source's bytes and `utils/partial_file.py` for the file they
+arrive in.
 The agent's is `modules/shared/source_fetch.py`, standard library only: it
 probes and ranks, since the agent downloads no file itself and hands the
 chosen source to Podman, to npm or to a container's environment.
@@ -437,17 +438,13 @@ download alone:
 | Only a public IPv4 address is read from the hosts file. | The file is a third party's. |
 | A GitHub file whose probe reached nothing is tried after the ranked sources, over several connections. | `github.com` can be unreachable while its API and its file servers serve. |
 
-### A cut download
+### A download that ends early
 
 | Rule | Reason |
 | --- | --- |
-| A checked download arrives in `.partial_<digest>` beside the file's place, with the record `.partial_<digest>.json`: the file's name, its size and the ranges held. The record is written every 2 seconds. | The next download of that digest in that directory goes on with it, after a failure, a restart of the panel or a power cut. |
-| Both files have mode 0600 and lie in a directory the hub alone writes. They are opened without following a link, and a link or another account's file at the name is deleted. | A planted name must not lead a root process to another file. |
-| Ranges are written in place, and the disk's free room is checked before the first byte. | The file needs its own size and no second copy. |
-| The digest of the whole file is checked at the end, whatever the record says. | A record can name bytes a power cut took. |
-| The record stays locked while a download runs. A second download of the same digest writes a temporary file of its own. | Two processes, such as the panel and `nhub update`, must not write one file. |
-| A `none:` digest keeps no partial. | Nothing would tell a damaged file. |
-| A partial is deleted when its file is placed, when the caller no longer wants its digest or its name, when the disk is full, and after 7 days. | An old partial takes room nobody uses. |
+| A download writes its ranges in place into one temporary file, `.partial_<random>`, beside the file's place. | The file needs its own size and no second copy. |
+| A download that failed or was stopped deletes that file, and the next one starts at the first byte. | A download ends whole or not at all, and nothing has to be read back, locked or aged. |
+| The caller can stop a download. It ends at the next byte, or within 20 seconds on a source that sends none, and the caller does not wait for that. | A person who cancels an update is not held by a dead line. |
 
 ## The file a probe reads
 
@@ -483,7 +480,7 @@ owner:
 1. The cache fetches each artifact of the version the state names into the
    module cache, with the method of "Choosing a source", and writes
    `hub: fetching <file> from <host>` into the module's output.
-1. The cache checks the digest and the head, keeps no file that differs, and
+1. The cache checks the digest and the head, keeps nothing that differs, and
    refuses a file larger than 2 GiB with `module_fetch_too_large`.
 1. The agent opens `package {module, artifact, digest}` for each artifact,
    and the hub streams the cached file with that digest down

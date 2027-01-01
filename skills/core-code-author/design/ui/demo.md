@@ -24,7 +24,8 @@ stays in `hub/frontend/src/` and the client's page in
 | Address | What the panel opens on |
 | --- | --- |
 | `?access=new`, `?access=ranges`, `?access=ranges_console` | The Access page of a hub with no way in, or of one whose virtual networks overlap. |
-| `?update=one`, `?update=sixteen`, `?update=resumed` | The Settings page with an update downloading: over one connection, over 16 on a slow line, or picked up after a restart. |
+| `?update=one`, `?update=sixteen`, `?update=stalled`, `?update=installing` | The Settings page with an update downloading over one connection, over 16 on a slow line, or stopped arriving, or with its install started. |
+| `?update=client`, `?update=client_stalled`, on `/demo/` and on `/demo/desktop.html` | Nothing in the panel: the client's Settings page with the client's own update downloading, or stopped arriving. |
 
 ## The language
 

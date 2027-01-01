@@ -44,7 +44,7 @@ The document has these parts:
 | `overlay_routes` | on a desktop: null while the routes switch is off, no network is on, or its routes are not read; else `is_routes_accepted`, `state` (`accepted` or `held`), `accepted[]` and `overlaps[]`, each `{route, network, name}` ("The subnet routes") |
 | `join_link_serial` | on a desktop alone: how many `neutrino://enroll/` links the system handed the client since its start ("The Hubs page"); never the link |
 | `ssh_machines[]`, `ssh_jump_hosts[]`, `ssh_forwards[]` | on a desktop alone ("The SSH page"): one row per machine with an `ssh` entry, `hub_id`, `device_id`, `name`, `host` (without `.nt`), `is_healthy` (false while the hub reports an account's entry unhealthy) and `accounts[]` (`account`, `local_port`, `key_file` the full path of the account's key file, the default first); one row per jump host, `name`, `host`, `port`, `account`, `key_file`, `via_hub_id` and `via_device_id`, in the order they were added; and one row per port forward, its fields, `state`, `code` and `params`, in the order they were added |
-| `client_update` | `version` (the newest client when it is newer than this one, else empty), `job` (empty, `checking` or `updating`), `checked_at` (when the last check ended; null before the first) and `last_error`; on a desktop and on Android ("The Settings page") |
+| `client_update` | `version` (the newest client when it is newer than this one, else empty), `job` (empty, `checking` or `updating`), `checked_at` (when the last check ended; null before the first), `download` (`{site, received_bytes, total_bytes, speed_bytes}` from the press of **Update** until the installer has the package, else null) and `last_error`; on a desktop and on Android ("The Settings page") |
 
 `apps[].job`, `services[].job`, `hubs[].jobs` and `client_update.job` are
 the only places a running action is recorded. A button reads its own job from there and from nowhere else.
@@ -1607,9 +1607,14 @@ with this client's version, and `ui.update.newer` after it once
 `client_update.version` names a newer client, then one button at the
 card's bottom right. While no newer client is known the button is **Check
 for updates** with the refresh glyph, its job `ui.job.checking`; once one is
-known it is **Update to `<version>`** (`ui.update.to`), its job
-`ui.job.updating`. A check that ends with nothing newer leaves the line
-`ui.update.on_newest` under the row, and a failure writes its code there.
+known it is **Update to `<version>`** (`ui.update.to`). While the package
+downloads, its bar stands under the row with `ui.update.progress` at the
+left, `ui.update.speed` at the right and `ui.update.site` under them, and the
+button row is the spinner with `ui.job.downloading` at the left and **Cancel**
+(`ui.cancel`) at the right. Once the installer has the package, the button is
+the job's indicator, `ui.job.updating`. A check that ends with nothing newer
+leaves the line `ui.update.on_newest` under the row, and a failure writes its
+code there.
 The four cards, About, Update, Network and the settings card
 (`ui.settings_title`), wear one title: the card header's bold title in the text colour, as the hub
 panel's Settings cards do.
@@ -1620,6 +1625,8 @@ panel's Settings cards do.
 | A check reads `latest.json` from every site at once and takes the first valid answer, as the hub's does; `checked_at` is set when the check ends, and a failure writes its code in `last_error`, `download_failed {file}` when no site answered. | The check is the hub's own read of the same file. |
 | The core fetches `SHA256SUMS` and the package from the same sites, ranked and moved between as every download is ([agent/module_install.md](agent/module_install.md), "Choosing a source"). | A person in the mainland reaches CNB faster, and anyone else GitHub; the digest makes the two equal. |
 | On a desktop, **Update** reads the release's `SHA256SUMS` and picks the package of this system, its family and its architecture by the name `install.sh` and `install.ps1` match: the deb, the rpm or the Arch package on Linux by `/etc/os-release`, the `.msi` on Windows, the `.pkg` on macOS. A release with none for this machine writes `update_no_package {os, arch}`. It downloads the package into a directory of its own under the system's temporary directory and checks it against `SHA256SUMS`; a package no site served whole writes `download_failed {file}`. | The update is the package the install scripts would pick, checked as they check it. |
+| A download ends whole or cancelled. **Cancel** sends `/api/client/update/stop`, ends the job at once, deletes what came and leaves the card as it was before the press. It is there until the installer has the package. | A person on a dead line gets the card back, and a half package is of no use. |
+| The numbers are told twice a second, the speed over the last 5 seconds. | A download that receives nothing reads `0 B/s`. |
 | It then hands the package to the system's installer, which asks for the administrator's consent as any install does ("How each system takes the package"); the installer closes the client and brings it back ("A client upgraded while it runs comes back"). A consent refused writes `update_declined`; an installer that ends in an error while the client still runs writes `update_install_failed {exit_code}`. The job ends when the installer ends or the client quits for it. | The update is the install a person would run by hand, with its one consent. |
 | `nclient update install` asks its `[y/N]` before it posts, and both `update` commands wait for the job's end and print its code or the version. | A command line is read by a person or a script, and both want the outcome. |
 | On Android, **Update** downloads the release's APK, checks it against `SHA256SUMS`, and hands it to the system's package installer, which asks the person once to allow installs from the app and to confirm every install. | Android installs an app's update only through its own installer and with the person's confirmation. |

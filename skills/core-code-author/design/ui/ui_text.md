@@ -1120,6 +1120,7 @@ Terminals page").
 
 | Key | English | Chinese |
 | --- | --- | --- |
+| `ui.settings.update_preparing` | Downloading | 正在下载 |
 | `ui.settings.update_download_progress` | {percent}%, {done} of {total} | {percent}%，{done} / {total} |
 | `ui.settings.update_download_speed` | {speed}/s, {left} left | {speed}/s，剩余 {left} |
 | `ui.settings.update_download_site` | from {site} | 来自 {site} |

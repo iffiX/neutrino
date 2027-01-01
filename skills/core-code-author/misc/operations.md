@@ -194,12 +194,7 @@ Settings has an Update panel; `sudo nhub update` does the same from a
 terminal, and `sudo nhub update --package <file>` installs a package file
 somebody brought. That file keeps its release name, `neutrino-hub_<version>_<arch>.deb`
 for a deb, since the version is read off the name; any other name is rejected
-with `package_name_mismatch`, and a path with no file with `package_missing`. A
-slow download runs over several connections, and one cut by a restart or a
-lost line goes on at the next **Install** or `nhub update`, from the
-`.partial_` file in that directory
-([../design/agent/module_install.md](../design/agent/module_install.md), "A
-slow download", "A cut download"). Either way the panel process only stages: it downloads the
+with `package_name_mismatch`, and a path with no file with `package_missing`. Either way the panel process only stages: it downloads the
 package into `/var/lib/neutrino/hub/hub_update/`, checks it against the release's
 `SHA256SUMS`, keeps the running version's own package beside it, and starts
 the transient unit `neutrino_hub_update` with `update.sh` from that directory.

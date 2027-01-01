@@ -386,12 +386,15 @@ task's lines. The numbers come from `download` of `GET
 | Part | Content |
 | --- | --- |
 | The bar | a `meter` in the accent tone, as wide as the dialog |
-| The first line | `ui.settings.update_download_progress {percent, done, total}` at the left, and `ui.settings.update_download_speed {speed, left}` at the right while bytes arrive |
+| The first line | `ui.settings.update_download_progress {percent, done, total}` at the left, and `ui.settings.update_download_speed {speed, left}` at the right. Once no byte came for 5 seconds the right side is `0 B/s`. |
 | The second line, faint | `ui.settings.update_download_site {site}`, or `ui.settings.update_download_site_connections {site, count}` over more than one connection |
+| The task's lines | a box eight lines high, whatever it holds, which scrolls. It has one row per step: the numbers of a running download are in the bar alone. |
+| The foot | the spinner at the left with `ui.settings.update_preparing`, then `ui.settings.update_installing`, then `ui.settings.update_restarting`; **Cancel** at the right until the install starts |
 
-A download picked up from a partial opens at the share it holds, and the
-task's lines name it. The lines hold one row per step: the numbers of a
-running download are in the bar alone.
+A download ends whole or cancelled. **Cancel** is there while the update is
+staged, the checks and the rollback's download included. It sends `POST
+/api/hub/setting/release/staging/stop` and closes the dialog, and the Update
+card is as it was before **Install**. Once the install starts it is gone.
 
 ## Empty states and loading
 
