@@ -33,6 +33,8 @@ type testHost struct {
 	// headers are the tool's, and safeguards the field its next turn carries.
 	headers    http.Header
 	safeguards string
+	// trace is the gateway's id of the next turn.
+	trace string
 
 	mu     sync.Mutex // guards what follows
 	sent   []string
@@ -169,8 +171,11 @@ func (h *testHost) turn(t *testing.T, messages ...string) (string, error) {
 	h.tool.Reset()
 	var answer streamAnswer
 	err := h.call(pluginabi.MethodExecutorExecuteStream, executorCall{
-		ExecutorRequest: pluginapi.ExecutorRequest{Model: testModel, Headers: h.headers, OriginalRequest: []byte(body)},
-		StreamID:        "tool",
+		ExecutorRequest: pluginapi.ExecutorRequest{
+			Model: testModel, Headers: h.headers, OriginalRequest: []byte(body),
+			Metadata: map[string]any{"trace_id": h.trace},
+		},
+		StreamID: "tool",
 	}, &answer)
 	if err != nil {
 		return "", err
@@ -179,6 +184,24 @@ func (h *testHost) turn(t *testing.T, messages ...string) (string, error) {
 		return h.tool.String(), errors.New(failure)
 	}
 	return h.tool.String(), nil
+}
+
+// continued reads the plugin's management route as the gateway serves it.
+func (h *testHost) continued(t *testing.T) string {
+	t.Helper()
+	var routes managementAnswer
+	if err := h.call(pluginabi.MethodManagementRegister, pluginapi.ManagementRegistrationRequest{}, &routes); err != nil {
+		t.Fatal(err)
+	}
+	// A route with a menu is served with no management key.
+	if len(routes.Routes) != 1 || routes.Routes[0].Path != continuedRequestsPath || routes.Routes[0].Menu != "" {
+		t.Fatalf("routes %+v", routes.Routes)
+	}
+	var answer pluginapi.ManagementResponse
+	if err := h.call(pluginabi.MethodManagementHandle, pluginapi.ManagementRequest{Method: http.MethodGet, Path: continuedRequestsPath}, &answer); err != nil {
+		t.Fatal(err)
+	}
+	return string(answer.Body)
 }
 
 // kinds names the thread of each request the vendor got.
@@ -244,6 +267,44 @@ func TestTurnThatIsNotTheKeptOne(t *testing.T) {
 		_, _ = host.turn(t, "a")
 		if _, err := host.turn(t, messages...); err != nil || host.kinds() != "create create" {
 			t.Errorf("%s: continued, %v", name, err)
+		}
+	}
+}
+
+func TestContinuedRequestsAreListed(t *testing.T) {
+	host := newTestHost(t, threadConfig)
+	if body := host.continued(t); body != `{"requests":[]}` {
+		t.Fatal(body)
+	}
+	host.trace = "one"
+	_, _ = host.turn(t, "a")
+	host.trace = "two"
+	_, _ = host.turn(t, "a", "answer 1", "b")
+	if body := host.continued(t); body != `{"requests":["two"]}` {
+		t.Fatal(body)
+	}
+	// A refused continuation that goes again whole is no continued request.
+	host.fault = func(n int, body string) error {
+		if strings.Contains(body, `"continue"`) {
+			return pluginabi.NewError("x", "No thread state was found", 404)
+		}
+		return nil
+	}
+	host.kinds()
+	host.trace = "three"
+	if _, err := host.turn(t, "a", "answer 1", "b", "answer 2", "c"); err != nil || host.kinds() != "continue create" {
+		t.Fatal(err)
+	}
+	if body := host.continued(t); body != `{"requests":["two"]}` {
+		t.Fatal(body)
+	}
+}
+
+func TestManagementRouteFollowsThreads(t *testing.T) {
+	for config, isOffered := range map[string]bool{threadConfig: true, "{}": false} {
+		var answer pluginRegistration
+		if err := newTestHost(t, config).call(pluginabi.MethodPluginRegister, lifecycleCall{ConfigYAML: []byte(config)}, &answer); err != nil || answer.Capabilities.ManagementAPI != isOffered {
+			t.Errorf("%s: offered %t, %v", config, answer.Capabilities.ManagementAPI, err)
 		}
 	}
 }

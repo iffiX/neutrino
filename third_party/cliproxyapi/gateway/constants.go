@@ -7,6 +7,16 @@ const (
 	// schemaVersion is the plugin contract the calls below follow.
 	schemaVersion = 16
 
+	// continuedRequestsPath is the plugin's route of the gateway's management
+	// API.
+	continuedRequestsPath = "/v0/management/plugins/" + PluginName + "/continued-requests"
+	// continuedRequestsMax is the most ids the route lists. An id is listed
+	// while its answer comes and until the hub has read its usage record.
+	continuedRequestsMax = 4096
+
+	// traceIDMetadataKey is the gateway's sdk/cliproxy/executor.TraceIDMetadataKey.
+	traceIDMetadataKey = "trace_id"
+
 	formatClaude = "claude"
 
 	claudeProvider      = "claude"

@@ -107,8 +107,13 @@ func (e *threadExecution) sendContinue(request *thread.ToolRequest, answer threa
 	if err != nil {
 		return pluginapi.HostModelStreamResponse{}, err
 	}
+	// The id is listed before the request goes, because a short answer can have
+	// its usage record before send returns.
+	id := strings.Clone(e.traceID())
+	e.plugin.continued.Add(id)
 	opened, err := e.send(body, true)
 	if err != nil {
+		e.plugin.continued.Drop(id)
 		return opened, err
 	}
 	e.answer = &thread.KeptAnswer{IsThinkingBound: answer.IsThinkingBound}
@@ -211,6 +216,13 @@ func (e *threadExecution) originDigest() thread.Digest {
 }
 
 func modelDigest(model string) thread.Digest { return thread.NameDigest("model", model) }
+
+// traceID returns the gateway's id of the tool's request. Every usage record
+// of the request has it as request_id.
+func (e *threadExecution) traceID() string {
+	id, _ := e.call.Metadata[traceIDMetadataKey].(string)
+	return id
+}
 
 func (e *threadExecution) callerScope() string {
 	scope, _ := e.call.Metadata[pluginapi.CallerScopeMetadataKey].(string)

@@ -1,7 +1,9 @@
 package gateway
 
 import (
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -16,16 +18,18 @@ import (
 
 // GatewayPlugin answers every call the gateway makes to the plugin.
 type GatewayPlugin struct {
-	config  atomic.Pointer[pluginConfig]
-	answers *thread.AnswerStore
-	pauses  *thread.PauseStore
+	config    atomic.Pointer[pluginConfig]
+	answers   *thread.AnswerStore
+	pauses    *thread.PauseStore
+	continued *ContinuedRequests
 }
 
 // NewGatewayPlugin returns a plugin with nothing kept and nothing enabled.
 func NewGatewayPlugin() *GatewayPlugin {
 	plugin := &GatewayPlugin{
-		answers: thread.NewAnswerStore(thread.AnswerAgeMax, thread.AnswerCountMax),
-		pauses:  thread.NewPauseStore(thread.PauseCountMax),
+		answers:   thread.NewAnswerStore(thread.AnswerAgeMax, thread.AnswerCountMax),
+		pauses:    thread.NewPauseStore(thread.PauseCountMax),
+		continued: NewContinuedRequests(continuedRequestsMax),
 	}
 	plugin.config.Store(&pluginConfig{})
 	return plugin
@@ -49,6 +53,12 @@ func (p *GatewayPlugin) Handle(call *wire.Call) (*wire.Result, error) {
 		return p.intercept(call)
 	case pluginabi.MethodRequestInterceptAfter:
 		return &wire.Result{Data: pluginapi.RequestInterceptResponse{}}, nil
+	case pluginabi.MethodManagementRegister:
+		return &wire.Result{Data: managementAnswer{Routes: []pluginapi.ManagementRoute{
+			{Method: http.MethodGet, Path: continuedRequestsPath},
+		}}}, nil
+	case pluginabi.MethodManagementHandle:
+		return p.listContinued()
 	}
 	return nil, pluginabi.NewError("unknown_method", "unknown method: "+call.Method())
 }
@@ -79,7 +89,21 @@ func (p *GatewayPlugin) register(call *wire.Call) (*wire.Result, error) {
 			ExecutorOutputFormats:           []string{formatClaude},
 			RequestInterceptor:              len(config.Guard.Rules) > 0,
 			RequestInterceptorOmitBodyAfter: true,
+			ManagementAPI:                   config.Thread.IsEnabled,
 		},
+	}}, nil
+}
+
+// listContinued answers the plugin's one management route.
+func (p *GatewayPlugin) listContinued() (*wire.Result, error) {
+	body, err := json.Marshal(continuedRequestsBody{Requests: p.continued.List()})
+	if err != nil {
+		return nil, fmt.Errorf("encode continued requests: %w", err)
+	}
+	return &wire.Result{Data: pluginapi.ManagementResponse{
+		StatusCode: http.StatusOK,
+		Headers:    http.Header{"Content-Type": {"application/json"}},
+		Body:       body,
 	}}, nil
 }
 

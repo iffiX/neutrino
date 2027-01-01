@@ -27,6 +27,16 @@ type pluginCapabilities struct {
 	ExecutorOutputFormats           []string `json:"executor_output_formats"`
 	RequestInterceptor              bool     `json:"request_interceptor"`
 	RequestInterceptorOmitBodyAfter bool     `json:"request_interceptor_omit_body_after"`
+	ManagementAPI                   bool     `json:"management_api"`
+}
+
+type managementAnswer struct {
+	Routes []pluginapi.ManagementRoute `json:"routes"`
+}
+
+// continuedRequestsBody is the body the plugin's management route returns.
+type continuedRequestsBody struct {
+	Requests []string `json:"requests"`
 }
 
 type routeCall struct {
