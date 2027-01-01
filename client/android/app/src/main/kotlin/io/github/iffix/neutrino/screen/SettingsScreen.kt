@@ -30,13 +30,16 @@ import io.github.iffix.neutrino.CLIENT_THEMES
 import io.github.iffix.neutrino.design.AppIcon
 import io.github.iffix.neutrino.design.ButtonTier
 import io.github.iffix.neutrino.design.CardHeader
+import io.github.iffix.neutrino.design.DotTone
 import io.github.iffix.neutrino.design.ErrorLine
 import io.github.iffix.neutrino.design.NeutrinoButton
 import io.github.iffix.neutrino.design.NeutrinoPalette
 import io.github.iffix.neutrino.design.NeutrinoTheme
 import io.github.iffix.neutrino.design.PickerField
+import io.github.iffix.neutrino.design.ProgressTrack
 import io.github.iffix.neutrino.design.ScreenColumn
 import io.github.iffix.neutrino.design.SectionLabel
+import io.github.iffix.neutrino.design.StatusDot
 import io.github.iffix.neutrino.design.SurfaceCard
 import io.github.iffix.neutrino.design.ToggleSwitch
 import io.github.iffix.neutrino.overlay.OverlayRouteChoice
@@ -45,6 +48,7 @@ import io.github.iffix.neutrino.overlay.OverlayRoutesState
 import io.github.iffix.neutrino.settings.ClientSettings
 import io.github.iffix.neutrino.update.ClientUpdate
 import io.github.iffix.neutrino.update.ClientUpdateJob
+import io.github.iffix.neutrino.update.UpdateDownload
 import io.github.iffix.neutrino.words.WordCatalog
 
 /**
@@ -63,6 +67,7 @@ import io.github.iffix.neutrino.words.WordCatalog
  * @param onSave What saving the settings does.
  * @param onCheckUpdate What Check for updates does.
  * @param onUpdate What Update to the newer version does.
+ * @param onCancelUpdate What Cancel does while the update downloads.
  */
 @Composable
 fun SettingsScreen(
@@ -75,13 +80,14 @@ fun SettingsScreen(
     onSave: (ClientSettings) -> Unit,
     onCheckUpdate: () -> Unit,
     onUpdate: () -> Unit,
+    onCancelUpdate: () -> Unit,
 ) {
     val words = NeutrinoTheme.words
     var draft by remember(saved.language, saved.theme) { mutableStateOf(saved) }
     val isDirty = draft.language != saved.language || draft.theme != saved.theme
     ScreenColumn {
         AboutCard(deviceName, platform, version)
-        UpdateCard(version, update, onCheckUpdate, onUpdate)
+        UpdateCard(version, update, onCheckUpdate, onUpdate, onCancelUpdate)
         NetworkCard(saved, routes, onSave)
         SurfaceCard(isDirty = isDirty) {
             CardHeader(words.word("ui.settings_title"), modifier = Modifier.padding(top = 12.dp))
@@ -214,7 +220,13 @@ private fun AboutCard(deviceName: String, platform: String, version: String) {
 }
 
 @Composable
-private fun UpdateCard(version: String, update: ClientUpdate, onCheckUpdate: () -> Unit, onUpdate: () -> Unit) {
+private fun UpdateCard(
+    version: String,
+    update: ClientUpdate,
+    onCheckUpdate: () -> Unit,
+    onUpdate: () -> Unit,
+    onCancelUpdate: () -> Unit,
+) {
     val words = NeutrinoTheme.words
     val newer = if (update.version.isEmpty()) {
         ""
@@ -230,11 +242,23 @@ private fun UpdateCard(version: String, update: ClientUpdate, onCheckUpdate: () 
             AboutRow(AboutFact(words.word("ui.update.current"), version + newer), hasDivider = false)
             if (isNewest) BasicText(words.word("ui.update.on_newest"), style = NeutrinoTheme.note)
             ErrorLine(update.lastError)
+            if (update.download != null) DownloadNumbers(update.download)
             Row(
                 modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 when {
+                    update.download != null -> {
+                        StatusDot(DotTone.SPIN, size = 12.dp)
+                        BasicText(
+                            words.word("ui.job.downloading"),
+                            style = NeutrinoTheme.note,
+                            modifier = Modifier.weight(1f).padding(start = 8.dp),
+                        )
+                        NeutrinoButton(words.word("ui.cancel"), onCancelUpdate)
+                    }
+
                     update.version.isNotEmpty() -> {
                         val isUpdating = update.job == ClientUpdateJob.UPDATING
                         NeutrinoButton(
@@ -264,6 +288,42 @@ private fun UpdateCard(version: String, update: ClientUpdate, onCheckUpdate: () 
                     )
                 }
             }
+        }
+    }
+}
+
+/** A package's download: its bar, how much is here with the speed and the time left, and the site. */
+@Composable
+private fun DownloadNumbers(download: UpdateDownload) {
+    val words = NeutrinoTheme.words
+    val strong = NeutrinoTheme.note.copy(color = NeutrinoTheme.palette.text)
+    val received = detailsBytes(download.receivedBytes)
+    val share = if (download.totalBytes > 0) download.receivedBytes.toFloat() / download.totalBytes else 0f
+    val done = if (download.totalBytes > 0) {
+        words.word(
+            "ui.update.progress",
+            mapOf("percent" to (100 * share).toInt(), "done" to received, "total" to detailsBytes(download.totalBytes)),
+        )
+    } else {
+        received
+    }
+    val speed = if (download.speedBytes > 0 && download.totalBytes > 0) {
+        val left = (download.totalBytes - download.receivedBytes).toDouble() / download.speedBytes
+        words.word(
+            "ui.update.speed",
+            mapOf("speed" to detailsBytes(download.speedBytes), "left" to detailsDuration(left, words)),
+        )
+    } else {
+        "${detailsBytes(download.speedBytes)}/s"
+    }
+    Column(modifier = Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ProgressTrack(share, Modifier.fillMaxWidth())
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            BasicText(done, style = strong)
+            BasicText(speed, style = strong)
+        }
+        if (download.site.isNotEmpty()) {
+            BasicText(words.word("ui.update.site", mapOf("site" to download.site)), style = NeutrinoTheme.note)
         }
     }
 }
@@ -342,6 +402,7 @@ private fun SettingsScreenPreview() {
             onSave = {},
             onCheckUpdate = {},
             onUpdate = {},
+            onCancelUpdate = {},
         )
     }
 }

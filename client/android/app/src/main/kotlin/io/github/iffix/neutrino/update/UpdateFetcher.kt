@@ -16,12 +16,13 @@ interface UpdateFetcher {
 
     /**
      * Download one file from the sites ranked by a probe of each, moving on at a stall, a failure or
-     * a digest that differs.
+     * a digest that differs. A cancelled caller ends it at the next bytes, or at a stall.
      *
      * @param urls The file's address on each site.
      * @param target Where the file is written.
      * @param sha256 The digest the file must have, lowercase hex.
+     * @param progress Told the site and the bytes as they arrive.
      * @return Ok once the file is whole and checked; `download_failed {file}` when no site served it whole.
      */
-    suspend fun download(urls: List<String>, target: File, sha256: String): ChannelResult<Unit>
+    suspend fun download(urls: List<String>, target: File, sha256: String, progress: FileProgress): ChannelResult<Unit>
 }

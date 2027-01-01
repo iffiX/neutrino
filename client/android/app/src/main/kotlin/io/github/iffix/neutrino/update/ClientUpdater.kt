@@ -7,15 +7,21 @@ import io.github.iffix.neutrino.CLIENT_UPDATE_CHECKSUMS_NAME
 import io.github.iffix.neutrino.CLIENT_UPDATE_CHECK_INTERVAL_H
 import io.github.iffix.neutrino.CLIENT_UPDATE_RETRY_COUNT
 import io.github.iffix.neutrino.CLIENT_UPDATE_RETRY_FIRST_S
+import io.github.iffix.neutrino.CLIENT_UPDATE_SPEED_TELLS
+import io.github.iffix.neutrino.CLIENT_UPDATE_TELL_MILLIS
 import io.github.iffix.neutrino.ReleaseSite
 import io.github.iffix.neutrino.channel.ChannelResult
 import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -28,7 +34,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * error shown until the last try; a press during a wait reads at once and ends the job with that read. Update reads the release's
  * `SHA256SUMS` and its APK from the same sites, checks the APK's digest, and hands it to the system's
  * package installer, which asks the person once to allow installs from the app and to confirm each
- * install. A build that stamped no site checks nothing, and says `update_not_packaged`.
+ * install. A cancel before the installer has the APK leaves the state as it was before the press. A
+ * build that stamped no site checks nothing, and says `update_not_packaged`.
  *
  * @param sites The release sites.
  * @param currentVersion This app's version.
@@ -54,6 +61,7 @@ class ClientUpdater(
     private val current = MutableStateFlow(ClientUpdate())
     private var tag = ""
     private val presses = Channel<Unit>(Channel.CONFLATED)
+    private var updateRun: Job? = null
 
     @Volatile
     private var isRetryWaiting = false
@@ -100,7 +108,18 @@ class ClientUpdater(
     fun startUpdate() {
         val version = current.value.version
         if (version.isEmpty() || !begin(ClientUpdateJob.UPDATING)) return
-        scope.launch { update(version) }
+        updateRun = scope.launch { update(version) }
+    }
+
+    /**
+     * Press Cancel: end the update while it downloads. Its thread ends by itself and removes what it
+     * downloaded. Once the installer has the APK it is too late, and the press is dropped.
+     */
+    fun cancelUpdate() {
+        val before = current.getAndUpdate {
+            if (it.download == null) it else it.copy(job = ClientUpdateJob.NONE, download = null)
+        }
+        if (before.download != null) updateRun?.cancel()
     }
 
     /**
@@ -165,28 +184,62 @@ class ClientUpdater(
     }
 
     private suspend fun update(version: String) {
+        val folder = File(directory, UUID.randomUUID().toString())
+        try {
+            val fetched = coroutineScope {
+                val progress = FileProgress()
+                val teller = launch { tell(progress) }
+                fetch(version, folder, progress).also { teller.cancel() }
+            }
+            val before = current.getAndUpdate { it.copy(download = null) }
+            if (before.download == null) return
+            val outcome = when (fetched) {
+                is ChannelResult.Refused -> fetched
+                is ChannelResult.Ok -> install(fetched.value)
+            }
+            current.update { it.copy(job = ClientUpdateJob.NONE, lastError = outcome as? ChannelResult.Refused) }
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    /** Read the release's digests, then fetch and check its APK. */
+    private suspend fun fetch(version: String, folder: File, progress: FileProgress): ChannelResult<File> {
         val files = sites.map { it.files.replace(TAG_FIELD, tag).trimEnd('/') }
         val name = CLIENT_UPDATE_APK_NAME.replace(VERSION_FIELD, version)
         val sums = fetcher.document(files.map { "$it/$CLIENT_UPDATE_CHECKSUMS_NAME" }) {
             ReleaseFiles.isListing(String(it, Charsets.UTF_8))
         }
-        val outcome = when (sums) {
-            is ChannelResult.Refused -> sums
+        if (sums is ChannelResult.Refused) return sums
+        val listing = String((sums as ChannelResult.Ok).value, Charsets.UTF_8)
+        val digest = ReleaseFiles.digestOf(listing, name)
+            ?: return ChannelResult.refused("update_no_package", "os" to os, "arch" to arch)
+        val apk = File(folder, name)
+        return when (val fetched = fetcher.download(files.map { "$it/$name" }, apk, digest, progress)) {
+            is ChannelResult.Refused -> fetched
+            is ChannelResult.Ok -> ChannelResult.Ok(apk)
+        }
+    }
 
-            is ChannelResult.Ok -> {
-                val digest = ReleaseFiles.digestOf(String(sums.value, Charsets.UTF_8), name)
-                if (digest == null) {
-                    ChannelResult.refused("update_no_package", "os" to os, "arch" to arch)
+    /** Put the download's numbers in the state while it runs, its speed taken over the last seconds. */
+    private suspend fun tell(progress: FileProgress) {
+        val received = ArrayDeque<Long>()
+        while (true) {
+            received.addLast(progress.receivedBytes)
+            if (received.size > CLIENT_UPDATE_SPEED_TELLS + 1) received.removeFirst()
+            val spanMillis = (received.size - 1).coerceAtLeast(1) * CLIENT_UPDATE_TELL_MILLIS
+            val speed = (received.last() - received.first()).coerceAtLeast(0) * 1000 / spanMillis
+            current.update {
+                if (it.download == null) {
+                    it
                 } else {
-                    val apk = File(directory, name)
-                    when (val fetched = fetcher.download(files.map { "$it/$name" }, apk, digest)) {
-                        is ChannelResult.Refused -> fetched
-                        is ChannelResult.Ok -> install(apk)
-                    }
+                    it.copy(
+                        download = UpdateDownload(progress.site, received.last(), progress.totalBytes, speed),
+                    )
                 }
             }
+            delay(CLIENT_UPDATE_TELL_MILLIS)
         }
-        current.update { it.copy(job = ClientUpdateJob.NONE, lastError = outcome as? ChannelResult.Refused) }
     }
 
     private fun begin(job: ClientUpdateJob): Boolean {
@@ -196,7 +249,11 @@ class ClientUpdater(
                 it
             } else {
                 isStarted = true
-                it.copy(job = job, lastError = null)
+                it.copy(
+                    job = job,
+                    lastError = null,
+                    download = if (job == ClientUpdateJob.UPDATING) UpdateDownload() else null,
+                )
             }
         }
         if (!isStarted) Log.i(CLIENT_LOG_TAG, "update: a step runs; the press is dropped")

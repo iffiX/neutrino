@@ -301,6 +301,7 @@ fun AppShell(
                                     onSave = onSaveSettings,
                                     onCheckUpdate = actions::checkUpdate,
                                     onUpdate = actions::updateClient,
+                                    onCancelUpdate = actions::cancelClientUpdate,
                                 )
                             }
                             composable(AppScreen.JOIN.route) {

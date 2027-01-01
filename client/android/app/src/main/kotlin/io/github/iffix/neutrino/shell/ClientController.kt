@@ -238,6 +238,8 @@ class ClientController(
 
     override fun updateClient() = updater.startUpdate()
 
+    override fun cancelClientUpdate() = updater.cancelUpdate()
+
     private fun openOnMain(address: String) = ContextCompat.getMainExecutor(context).execute { openUrl(address) }
 
     private fun reportOf(hub: HubView, test: PathTest, zone: ZoneId): String = PathTestReport.build(

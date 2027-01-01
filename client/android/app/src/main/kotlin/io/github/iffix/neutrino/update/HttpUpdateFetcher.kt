@@ -20,6 +20,7 @@ import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -61,7 +62,12 @@ class HttpUpdateFetcher(private val scope: CoroutineScope) : UpdateFetcher {
         return ChannelResult.refused("download_failed", "file" to file)
     }
 
-    override suspend fun download(urls: List<String>, target: File, sha256: String): ChannelResult<Unit> {
+    override suspend fun download(
+        urls: List<String>,
+        target: File,
+        sha256: String,
+        progress: FileProgress,
+    ): ChannelResult<Unit> {
         val probes = Channel<SiteProbe>(urls.size)
         for (url in urls) scope.launch(Dispatchers.IO) { probes.send(probe(url)) }
         val measured = mutableListOf<SiteProbe>()
@@ -75,7 +81,9 @@ class HttpUpdateFetcher(private val scope: CoroutineScope) : UpdateFetcher {
         target.delete()
         val reasons = mutableListOf<String>()
         for (url in order) {
-            val reason = withContext(Dispatchers.IO) { fetchFrom(url, target, sha256) } ?: return ChannelResult.Ok(Unit)
+            progress.site = URL(url).host
+            val reason = withContext(Dispatchers.IO) { fetchFrom(url, target, sha256, progress) { isActive } }
+                ?: return ChannelResult.Ok(Unit)
             Log.i(CLIENT_LOG_TAG, "update: $url failed: $reason")
             reasons += "$url $reason"
         }
@@ -85,7 +93,13 @@ class HttpUpdateFetcher(private val scope: CoroutineScope) : UpdateFetcher {
     }
 
     /** Fetch the rest of the file from one site and check it; null once it is whole and checked, else why not. */
-    private fun fetchFrom(url: String, target: File, sha256: String): String? {
+    private fun fetchFrom(
+        url: String,
+        target: File,
+        sha256: String,
+        progress: FileProgress,
+        isWanted: () -> Boolean,
+    ): String? {
         val connection = open(url, CLIENT_UPDATE_STALL_S * 1000L)
         try {
             val offset = target.length()
@@ -96,13 +110,17 @@ class HttpUpdateFetcher(private val scope: CoroutineScope) : UpdateFetcher {
                 HttpURLConnection.HTTP_OK -> false
                 else -> return "http_$status"
             }
+            val held = if (isAppend) offset else 0L
+            progress.receivedBytes = held
+            progress.totalBytes = held + connection.contentLengthLong.coerceAtLeast(0)
             connection.inputStream.use { input ->
                 FileOutputStream(target, isAppend).use { output ->
                     val buffer = ByteArray(CHUNK_BYTES)
-                    while (true) {
+                    while (isWanted()) {
                         val count = input.read(buffer)
                         if (count < 0) break
                         output.write(buffer, 0, count)
+                        progress.receivedBytes += count
                     }
                 }
             }

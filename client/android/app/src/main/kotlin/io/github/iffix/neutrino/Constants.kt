@@ -639,6 +639,12 @@ const val CLIENT_UPDATE_PROBE_BYTES = 1024 * 1024
 /** How long a download may go with no byte before it moves to the next site, in seconds. */
 const val CLIENT_UPDATE_STALL_S = 20L
 
+/** How often a running download tells its numbers, in milliseconds. */
+const val CLIENT_UPDATE_TELL_MILLIS = 500L
+
+/** Over how many of those its speed is taken; one that receives nothing for as long reads 0. */
+const val CLIENT_UPDATE_SPEED_TELLS = 10
+
 /** The User-Agent every request of the update check sends, as the desktop client's. */
 const val CLIENT_UPDATE_USER_AGENT = "neutrino-client"
 

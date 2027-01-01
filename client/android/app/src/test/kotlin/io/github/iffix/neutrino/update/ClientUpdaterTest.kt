@@ -4,6 +4,7 @@ import io.github.iffix.neutrino.ReleaseSite
 import io.github.iffix.neutrino.channel.ChannelResult
 import java.io.File
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -29,6 +30,7 @@ class ClientUpdaterTest {
     private val read = mutableListOf<List<String>>()
     private val downloaded = mutableListOf<Pair<List<String>, String>>()
     private val installed = mutableListOf<File>()
+    private var isStalled = false
     private var installAnswer: ChannelResult<Unit> = ChannelResult.Ok(Unit)
     private val fetcher = object : UpdateFetcher {
         override suspend fun document(urls: List<String>, isValid: (ByteArray) -> Boolean): ChannelResult<ByteArray> {
@@ -44,8 +46,19 @@ class ClientUpdaterTest {
             }
         }
 
-        override suspend fun download(urls: List<String>, target: File, sha256: String): ChannelResult<Unit> {
+        override suspend fun download(
+            urls: List<String>,
+            target: File,
+            sha256: String,
+            progress: FileProgress,
+        ): ChannelResult<Unit> {
             downloaded += urls to sha256
+            while (isStalled) {
+                progress.site = "cnb.example"
+                progress.totalBytes = 1000
+                progress.receivedBytes = minOf(progress.receivedBytes + 100, 400)
+                delay(500)
+            }
             return ChannelResult.Ok(Unit)
         }
     }
@@ -224,6 +237,49 @@ class ClientUpdaterTest {
         assertEquals("update_install_failed", updater.state.value.lastError?.code)
         updater.installFailed(ChannelResult.refused("update_declined"))
         assertEquals("update_declined", updater.state.value.lastError?.code)
+    }
+
+    private fun TestScope.downloading(): ClientUpdater {
+        documents["latest.json"] = ChannelResult.Ok("""{"tag": "v0.7.0", "version": "0.7.0"}""".toByteArray())
+        documents["SHA256SUMS"] = ChannelResult.Ok("$digest  $apk\n".toByteArray())
+        isStalled = true
+        val updater = updater()
+        updater.startCheck()
+        runCurrent()
+        updater.startUpdate()
+        runCurrent()
+        return updater
+    }
+
+    @Test
+    fun aRunningDownloadTellsItsNumbersAndReadsZeroOnceNothingComes() = runTest {
+        val updater = downloading()
+        advanceTimeBy(1_001)
+        val moving = updater.state.value.download
+        assertEquals("cnb.example", moving?.site)
+        assertEquals(1000L, moving?.totalBytes)
+        assertEquals(200L, moving?.speedBytes)
+        advanceTimeBy(8_000)
+        assertEquals(UpdateDownload("cnb.example", 400, 1000, 0), updater.state.value.download)
+        isStalled = false
+        advanceTimeBy(501)
+        assertEquals(1, installed.size)
+        assertNull(updater.state.value.download)
+        assertEquals(ClientUpdateJob.NONE, updater.state.value.job)
+    }
+
+    @Test
+    fun aCancelEndsTheUpdateAtOnceAndInstallsNothing() = runTest {
+        val updater = downloading()
+        updater.cancelUpdate()
+        assertEquals(ClientUpdate(version = "0.7.0", checkedAt = 1000.0), updater.state.value)
+        isStalled = false
+        runCurrent()
+        assertEquals(emptyList<File>(), installed)
+        assertEquals(emptyList<String>(), folder.root.resolve("update").list().orEmpty().toList())
+        updater.startUpdate()
+        runCurrent()
+        assertEquals(1, installed.size)
     }
 
     private companion object {

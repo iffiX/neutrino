@@ -245,4 +245,7 @@ interface ClientActions {
 
     /** Press Update to the newer version. */
     fun updateClient()
+
+    /** Press Cancel on the Update card while the update downloads. */
+    fun cancelClientUpdate()
 }

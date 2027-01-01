@@ -1,8 +1,6 @@
 package io.github.iffix.neutrino.screen
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -15,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,7 +24,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,6 +50,7 @@ import io.github.iffix.neutrino.design.PlotChart
 import io.github.iffix.neutrino.design.PlotMark
 import io.github.iffix.neutrino.design.PlotRow
 import io.github.iffix.neutrino.design.PlotSeries
+import io.github.iffix.neutrino.design.ProgressTrack
 import io.github.iffix.neutrino.design.ScreenColumn
 import io.github.iffix.neutrino.design.StatBox
 import io.github.iffix.neutrino.design.StatusDot
@@ -407,26 +404,11 @@ private fun TestCard(
 
 @Composable
 private fun ProgressRow(label: String, progress: Double, stage: PathTestStage) {
-    val palette = NeutrinoTheme.palette
     val words = NeutrinoTheme.words
     val small = NeutrinoTheme.body.copy(fontSize = 12.5.sp, lineHeight = 18.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         BasicText(label, style = small, maxLines = 1, modifier = Modifier.width(88.dp))
-        Box(
-            Modifier
-                .weight(1f)
-                .height(6.dp)
-                .clip(RoundedCornerShape(50))
-                .background(palette.elevated),
-        ) {
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(progress.toFloat().coerceIn(0f, 1f))
-                    .clip(RoundedCornerShape(50))
-                    .background(palette.accent),
-            )
-        }
+        ProgressTrack(progress.toFloat(), Modifier.weight(1f))
         BasicText(
             words.word("ui.test.stage.${stage.wireName}"),
             style = NeutrinoTheme.note,
