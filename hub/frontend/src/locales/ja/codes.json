@@ -268,6 +268,7 @@
   "code.untagged_main_not_removable": "タグなしのメインインターフェースは分割されたポートに属しています。そのポートの役割を変更してください。",
   "code.update_failed": "エージェントが自身を更新できませんでした。",
   "code.update_in_progress": "すでに更新が進行中です。",
+  "code.update_not_staging": "更新のインストールが始まっているため、キャンセルできません。",
   "code.update_interrupted": "更新が途中で止まりました。",
   "code.update_launch_failed": "インストールを開始できませんでした：{detail}",
   "code.uplink_address_invalid": "無効なアドレス：このアップリンクでは{address}を使えません。",

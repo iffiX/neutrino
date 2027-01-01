@@ -268,6 +268,7 @@
   "code.untagged_main_not_removable": "Основной интерфейс без тега принадлежит разделённому порту; измените роль этого порта.",
   "code.update_failed": "Агенту не удалось обновить себя.",
   "code.update_in_progress": "Обновление уже выполняется.",
+  "code.update_not_staging": "Установка обновления уже началась, отменить её нельзя.",
   "code.update_interrupted": "Обновление прервано.",
   "code.update_launch_failed": "Не удалось запустить установку: {detail}",
   "code.uplink_address_invalid": "Недопустимый адрес: этот внешний порт не может использовать {address}.",

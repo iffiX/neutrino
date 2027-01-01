@@ -1767,11 +1767,10 @@ class HubUpdateRecordView(BaseModel):
 class HubUpdateDownloadView(BaseModel):
     """The numbers of the package's download while an update is staged.
 
-    ``received_bytes`` counts what an earlier start left; ``total_bytes`` is
-    0 while no site named the size; ``site`` is the host serving it.
+    ``total_bytes`` is 0 while no site named the size; ``site`` is the host
+    serving it.
     """
 
-    file: str
     site: str
     received_bytes: int
     total_bytes: int
@@ -1783,10 +1782,10 @@ class HubReleaseView(BaseModel):
     """The hub's own version, and the last update of it, for the Settings tab.
 
     ``task_id`` names the staging task while one runs, so a page that opens
-    mid-update can follow it, and ``download`` is what that task downloads. ``package_family`` is the kind of package the
-    hub was installed from, ``deb``, ``rpm``, ``arch``, ``msi`` or ``pkg``,
-    empty in a checkout; ``log_root`` is the directory the hub writes its
-    logs to.
+    mid-update can follow it, and ``download`` is what that task downloads.
+    ``package_family`` is the kind of package the hub was installed from,
+    ``deb``, ``rpm``, ``arch``, ``msi`` or ``pkg``, empty in a checkout;
+    ``log_root`` is the directory the hub writes its logs to.
     """
 
     current: str

@@ -110,7 +110,7 @@
   "ui.settings.update_none_published": "まだリリースは公開されていません。",
   "ui.settings.update_on_newest": "このハブは最新バージョンです。",
   "ui.settings.update_output": "インストールログ",
-  "ui.settings.update_preparing": "パッケージをダウンロードして検証しています…",
+  "ui.settings.update_preparing": "ダウンロード中",
   "ui.settings.update_reason.disk_space_short": "ディスク容量が足りません",
   "ui.settings.update_reason.health_gate_failed": "新しいバージョンが制限時間内に応答しませんでした",
   "ui.settings.update_reason.package_fetch_failed": "パッケージファイルを読み書きできませんでした",

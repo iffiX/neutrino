@@ -2108,7 +2108,6 @@ export type HubPackageFamily = "" | "deb" | "rpm" | "arch" | "msi" | "pkg";
 
 /** The numbers of the package's download while an update is staged. */
 export interface HubUpdateDownload {
-  file: string;
   /** The host serving it. */
   site: string;
   received_bytes: number;

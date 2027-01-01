@@ -24,7 +24,6 @@ from neutrino_hub.modules.hub_update.installer import (
 )
 from neutrino_hub.modules.hub_update.release import HubRelease
 from neutrino_hub.modules.hub_update.state import HubUpdateStateFile
-from neutrino_hub.utils.partial_file import PartialFile
 from tests.conftest import FakeSourceFetcher
 
 ASSET = "neutrino-hub_{version}_amd64.deb"
@@ -564,43 +563,14 @@ def test_a_rollback_a_release_carries_but_cannot_be_fetched_refuses(tmp_path, ro
     assert not (roots[0] / "hub_update" / previous.asset_name).exists()
 
 
-def cut_download(directory: Path, file: str, digest: str, size: int) -> Path:
-    """Leave the partial of a download cut at its middle."""
-    directory.mkdir(parents=True, exist_ok=True)
-    partial = PartialFile(directory=directory, file=file, name=digest)
-    partial.set_size(size)
-    partial.write(0, b"x" * (size // 2))
-    partial.close(is_kept=True)
-    return directory / f".partial_{digest}"
-
-
-def test_a_partial_stays_while_its_package_is_wanted(tmp_path, roots):
-    wanted = release("0.3.1", b"new")
+def test_the_temporary_file_of_a_killed_download_is_dropped(tmp_path, roots):
     directory = roots[0] / "hub_update"
-    target = cut_download(directory, wanted.asset_name, "a" * 64, 100)
-    rollback = cut_download(directory, "neutrino-hub_0.3.0_amd64.deb", "b" * 64, 100)
-    older = cut_download(directory, "neutrino-hub_0.2.9_amd64.deb", "c" * 64, 100)
+    directory.mkdir(parents=True)
+    (directory / ".partial_k3x9").write_bytes(b"x")
 
-    make_installer(tmp_path, checker=Checker())._prune(
-        keep={wanted.asset_name, "neutrino-hub_0.3.0_amd64.deb"}
-    )
+    make_installer(tmp_path, checker=Checker())._prune(keep=set())
 
-    assert target.exists() and rollback.exists()
-    assert not older.exists() and not Path(f"{older}.json").exists()
-
-
-def test_the_room_a_partial_takes_counts_as_free(roots):
-    cut_download(roots[0] / "hub_update", "hub.deb", "a" * 64, 2_000_000)
-    usage = SimpleNamespace(free=3_500_000)
-
-    installer_module.check_space(
-        1_000_000, is_rollback_fetched=False, disk_usage=lambda path: usage
-    )
-    _, free = installer_module.free_bytes(
-        1_000_000, is_rollback_fetched=False, disk_usage=lambda path: usage
-    )
-
-    assert free >= 4_500_000
+    assert list(directory.iterdir()) == []
 
 
 def test_a_staging_tells_the_download_s_numbers(tmp_path, roots):
@@ -613,9 +583,7 @@ def test_a_staging_tells_the_download_s_numbers(tmp_path, roots):
         wanted, current="0.3.0", port=8080, https_port=8444, on_download=told.append
     )
 
-    assert [(item.file, item.received_bytes) for item in told] == [
-        (wanted.asset_name, 11)
-    ]
+    assert [item.received_bytes for item in told] == [11]
 
 
 def test_too_little_room_refuses_before_anything_is_fetched(tmp_path, roots):

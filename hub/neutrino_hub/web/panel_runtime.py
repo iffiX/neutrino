@@ -74,8 +74,6 @@ from neutrino_hub.modules.devices.ollama_lengths import (
     read_ollama_lengths,
 )
 from neutrino_hub.modules.devices.constants import (
-    AGENT_MODULE_CACHE_DIR,
-    AGENT_PACKAGE_CACHE_DIR,
     DEVICE_OLLAMA_CONTEXT_LENGTH_KEY,
     DEVICE_OLLAMA_KEPT_MODELS_KEY,
     DEVICE_OLLAMA_MODULE,
@@ -148,15 +146,13 @@ from neutrino_hub.web.constants import (
     WEB_PROXY_SCOPE_UNUSED,
 )
 from neutrino_hub.platforms.detect import is_linux, process_controller
-from neutrino_hub.modules.hub_update.constants import HUB_UPDATE_DIR_NAME
-from neutrino_hub.utils.constants import UTILS_GENERATED_DIR, UTILS_STATE_ROOT
+from neutrino_hub.utils.constants import UTILS_GENERATED_DIR
 from neutrino_hub.utils.json_file import (
     CONFIG_WRITE_LOCK,
     read_config,
     set_config_write_hook,
     write_config,
 )
-from neutrino_hub.utils.partial_file import drop_partials
 from neutrino_hub.utils.source_fetch import DownloadProgress
 from neutrino_hub.utils.subprocess_run import command_failure_text
 from neutrino_hub.web.auth import PanelTokenStore, SessionStore, session_secret
@@ -208,12 +204,6 @@ from neutrino_hub.web.task_stream import TaskStreamRegistry
 from neutrino_hub.modules.router.constants import ROUTER_NFT_PATH
 
 LOGGER = logging.getLogger(__name__)
-# Where a cut download of the panel's leaves its partial.
-PARTIAL_DIRS = (
-    UTILS_STATE_ROOT / HUB_UPDATE_DIR_NAME,
-    AGENT_MODULE_CACHE_DIR,
-    AGENT_PACKAGE_CACHE_DIR,
-)
 
 
 class PanelRuntime:
@@ -235,6 +225,8 @@ class PanelRuntime:
         self.tasks = TaskStreamRegistry(on_change=self._publish_task)
         # The numbers of the hub's own package download, None before the first.
         self.hub_download: "DownloadProgress | None" = None
+        # Ends the hub's own staging once set, None when none can be ended.
+        self.hub_staging_stop: "threading.Event | None" = None
         self.services = process_controller()
         self.listening_ports = ListeningPortReader()
         # The proxy's part, from the edition table: its stats client, its
@@ -431,7 +423,7 @@ class PanelRuntime:
         # and never wants the thread.
         self.link_sampler = PanelLinkSampler(runtime=self)
         self.release_sampler = PanelReleaseSampler(
-            store=self.module_releases, on_read=self._after_release_read
+            store=self.module_releases, on_read=self.auto_update_online
         )
         # A client row whose link expired unused is removed by a sweep.
         self.enrollment_sweeper = PanelEnrollmentSweeper(events=self.events)
@@ -1514,12 +1506,6 @@ class PanelRuntime:
     def _traffic_interface(self) -> str:
         """The interface the traffic history card draws."""
         return traffic_interface(network=self.network())
-
-    def _after_release_read(self) -> None:
-        """Run the automatic update, and drop the partials past their age."""
-        for directory in PARTIAL_DIRS:
-            drop_partials(directory)
-        self.auto_update_online()
 
     def _push_desired_states(self) -> list[dict]:
         """Hand every online device the state the network now composes.

@@ -268,6 +268,7 @@
   "code.untagged_main_not_removable": "Etiketsiz ana arayüz bölünmüş porta aittir; bunun yerine portun rolünü değiştirin.",
   "code.update_failed": "Ajan kendini güncelleyemedi.",
   "code.update_in_progress": "Zaten bir güncelleme sürüyor.",
+  "code.update_not_staging": "Güncellemenin kurulumu başladı, artık iptal edilemez.",
   "code.update_interrupted": "Güncelleme yarıda kesildi.",
   "code.update_launch_failed": "Kurulum başlatılamadı: {detail}",
   "code.uplink_address_invalid": "Geçersiz adres: bu üst bağlantı şu adresi kullanamaz: {address}",

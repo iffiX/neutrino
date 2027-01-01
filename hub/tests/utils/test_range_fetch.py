@@ -1,4 +1,4 @@
-"""A slow or a cut download, against one loopback server.
+"""A slow download, or one that ends early, against one loopback server.
 
 The server speaks HTTP/1.1 with connections kept open, and a test tells it how
 fast each connection is and what breaks. The fetcher's clock runs a number of
@@ -8,12 +8,7 @@ the server's connections look that many times slower.
 
 import errno
 import hashlib
-import json
-import os
 import random
-import signal
-import subprocess
-import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,13 +16,15 @@ from pathlib import Path
 
 import pytest
 
-from neutrino_hub.exceptions import DownloadFailedError, DownloadTooLargeError
-from neutrino_hub.utils import partial_file
+from neutrino_hub.exceptions import (
+    DownloadFailedError,
+    DownloadStoppedError,
+    DownloadTooLargeError,
+)
 from neutrino_hub.utils.partial_file import PartialFile
 from neutrino_hub.utils.range_fetch import RangeFetch
-from neutrino_hub.utils.source_fetch import SourceFetcher, unchecked_digest
+from neutrino_hub.utils.source_fetch import SourceFetcher
 
-HUB_DIR = Path(__file__).resolve().parents[2]
 BODY = random.Random(7).randbytes(3 * 1024 * 1024)
 HEX = hashlib.sha256(BODY).hexdigest()
 DIGEST = "sha256:" + HEX
@@ -197,7 +194,7 @@ def fast_clock() -> float:
     return time.monotonic() * CLOCK_FACTOR
 
 
-def fetch(directory, server, *, sources=None, digest=DIGEST, **options):
+def fetch(directory, server, *, sources=None, digest=DIGEST, stop=None, **options):
     lines, told = [], []
     settings = {"probe_bytes": 64 * 1024, "stall_s": 40.0, "clock": fast_clock}
     settings.update(options)
@@ -209,6 +206,7 @@ def fetch(directory, server, *, sources=None, digest=DIGEST, **options):
         limit=10 * 1024 * 1024,
         on_line=lines.append,
         on_progress=told.append,
+        stop=stop,
     )
     return download, lines, told
 
@@ -441,128 +439,37 @@ def test_a_source_that_sends_nothing_or_two_sizes_fails(tmp_path):
         )
 
 
-# --- a cut download ---
+# --- a download that ends early ---
 
 
-def test_a_download_whose_source_vanished_goes_on_at_the_next_start(tmp_path, serve):
-    vanishing = serve()
-    threading.Timer(0.5, vanishing.close).start()
-    with pytest.raises(DownloadFailedError) as raised:
-        fetch(tmp_path, vanishing)
-    record = json.loads((tmp_path / f".partial_{HEX}.json").read_text())
-    held = sum(end - start for start, end in record["ranges"])
-
-    back = serve()
-    download, lines, told = fetch(tmp_path, back)
-
-    assert raised.value.params["sources"][0]["reason"] == "unreachable"
-    assert record["size"] == len(BODY) and held > 100_000
-    assert download.path.read_bytes() == BODY
-    assert back.sent <= len(BODY) - held + 64 * 1024
-    assert lines[0].startswith("hub: picked up file.bin at ")
-    assert told[0].received_bytes >= held
-    assert partials(tmp_path) == [download.path.name]
-
-
-def test_a_killed_process_s_download_goes_on(tmp_path, serve):
-    slow = serve(chunk_s=CHUNK / 300_000)
-    code = (
-        "import sys, time; from pathlib import Path;"
-        "from neutrino_hub.utils.source_fetch import SourceFetcher;"
-        "SourceFetcher(probe_bytes=65536).fetch_file(file='file.bin',"
-        " sources=[sys.argv[1]], digest=sys.argv[2], directory=Path(sys.argv[3]),"
-        " limit=1 << 30)"
-    )
-    process = subprocess.Popen(
-        [sys.executable, "-c", code, slow.url, DIGEST, str(tmp_path)], cwd=HUB_DIR
-    )
-    record = tmp_path / f".partial_{HEX}.json"
-    ends_at = time.monotonic() + 15
-    while not (record.exists() and record.stat().st_size):
-        assert process.poll() is None and time.monotonic() < ends_at
-        time.sleep(0.02)
-    process.send_signal(signal.SIGKILL)
-    process.wait()
-    held = sum(end - start for start, end in json.loads(record.read_text())["ranges"])
-    modes = {item.stat().st_mode & 0o777 for item in tmp_path.iterdir()}
-
-    slow.sent, slow.chunk_s = 0, 0
-    download, _, _ = fetch(tmp_path, slow)
-
-    assert modes == {0o600}
-    assert held > 192 * 1024
-    assert download.path.read_bytes() == BODY
-    # The killed process's connections took a few more bytes meanwhile.
-    assert slow.sent <= len(BODY) - held + 192 * 1024
-
-
-def test_a_partial_with_every_byte_is_checked_with_no_request(tmp_path):
-    partial = PartialFile(directory=tmp_path, file="file.bin", name=HEX)
-    partial.set_size(len(BODY))
-    partial.write(0, BODY)
-    partial.close(is_kept=True)
-
-    download, _, _ = fetch(tmp_path, None, sources=["http://127.0.0.1:9/file.bin"])
-
-    assert download.path.read_bytes() == BODY
-
-
-def test_a_damaged_partial_is_fetched_again_from_the_same_source(tmp_path, serve):
-    partial = PartialFile(directory=tmp_path, file="file.bin", name=HEX)
-    partial.set_size(len(BODY))
-    partial.write(0, bytes(len(BODY)))
-    partial.close(is_kept=True)
-
-    download, _, _ = fetch(tmp_path, serve(chunk_s=0))
-
-    assert download.path.read_bytes() == BODY
-
-
-def test_a_download_with_no_digest_leaves_no_partial(tmp_path, serve):
+def test_a_download_every_source_failed_leaves_nothing(tmp_path, serve):
     vanishing = serve()
     threading.Timer(0.3, vanishing.close).start()
 
-    with pytest.raises(DownloadFailedError):
-        fetch(tmp_path, vanishing, digest=unchecked_digest(vanishing.url))
+    with pytest.raises(DownloadFailedError) as raised:
+        fetch(tmp_path, vanishing)
 
+    assert raised.value.params["sources"][0]["reason"] == "unreachable"
     assert partials(tmp_path) == []
 
 
-def test_two_downloads_of_one_file_at_once_both_finish(tmp_path, serve):
-    slow = serve()
-    found = []
-    threads = [
-        threading.Thread(target=lambda: found.append(fetch(tmp_path, slow)[0]))
-        for _ in range(2)
-    ]
-    for thread in threads:
-        thread.start()
-    for thread in threads:
-        thread.join()
+@pytest.mark.parametrize(
+    "behaviour",
+    [{"chunk_s": CHUNK / 1_000_000}, {"chunk_s": SLOW_CHUNK_S}, {"stalls": 99}],
+)
+def test_a_stopped_download_ends_and_leaves_nothing(tmp_path, serve, behaviour):
+    stop = threading.Event()
+    threading.Timer(0.3, stop.set).start()
 
-    assert [download.path.read_bytes() == BODY for download in found] == [True, True]
-    assert found[0].path != found[1].path
-    assert len(partials(tmp_path)) == 2
+    started = time.monotonic()
+    with pytest.raises(DownloadStoppedError):
+        fetch(tmp_path, serve(**behaviour), stop=stop)
+
+    assert time.monotonic() - started < 5.0
+    assert partials(tmp_path) == []
 
 
 # --- the disk ---
-
-
-def test_a_disk_with_no_room_stops_the_download_before_its_first_byte(
-    tmp_path, serve, monkeypatch
-):
-    server = serve(chunk_s=0)
-
-    class Usage:
-        free = len(BODY) - 1
-
-    monkeypatch.setattr(partial_file.shutil, "disk_usage", lambda path: Usage)
-    with pytest.raises(OSError) as raised:
-        fetch(tmp_path, server)
-
-    assert raised.value.errno == errno.ENOSPC
-    assert server.asked == ["bytes=0-65535"]
-    assert partials(tmp_path) == []
 
 
 @pytest.mark.parametrize("chunk_s", [0, SLOW_CHUNK_S])
@@ -598,23 +505,3 @@ def test_a_size_past_the_limit_is_refused_over_several_connections(tmp_path, ser
         )
 
     assert partials(tmp_path) == []
-
-
-@pytest.mark.parametrize("suffix", ["", ".json"])
-@pytest.mark.parametrize("link", [os.symlink, os.link])
-def test_a_link_planted_at_the_partial_s_name_is_not_followed(
-    tmp_path, serve, suffix, link
-):
-    victim = tmp_path / "victim"
-    victim.write_bytes(b"keep me")
-    victim.chmod(0o644)
-    directory = tmp_path / "cache"
-    directory.mkdir()
-    link(victim, directory / f".partial_{HEX}{suffix}")
-
-    download, _, _ = fetch(directory, serve(chunk_s=0))
-
-    assert download.path.read_bytes() == BODY
-    assert not download.path.is_symlink()
-    assert victim.read_bytes() == b"keep me"
-    assert victim.stat().st_mode & 0o777 == 0o644

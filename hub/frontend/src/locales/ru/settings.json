@@ -110,7 +110,7 @@
   "ui.settings.update_none_published": "Ни одной версии ещё не выпущено.",
   "ui.settings.update_on_newest": "На этом хабе последняя версия.",
   "ui.settings.update_output": "Журнал установки",
-  "ui.settings.update_preparing": "Загрузка и проверка пакета…",
+  "ui.settings.update_preparing": "Загрузка",
   "ui.settings.update_reason.disk_space_short": "на диске не хватило места",
   "ui.settings.update_reason.health_gate_failed": "новая версия не ответила за отведённое время",
   "ui.settings.update_reason.package_fetch_failed": "не удалось прочитать или записать файл пакета",

@@ -110,7 +110,7 @@
   "ui.settings.update_none_published": "아직 게시된 버전이 없습니다.",
   "ui.settings.update_on_newest": "이 허브는 최신 버전입니다.",
   "ui.settings.update_output": "설치 로그",
-  "ui.settings.update_preparing": "설치 패키지를 다운로드하고 확인하는 중…",
+  "ui.settings.update_preparing": "다운로드 중",
   "ui.settings.update_reason.disk_space_short": "디스크 공간 부족",
   "ui.settings.update_reason.health_gate_failed": "새 버전이 제한 시간 안에 응답하지 않음",
   "ui.settings.update_reason.package_fetch_failed": "설치 패키지 파일을 읽거나 쓸 수 없음",

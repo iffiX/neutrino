@@ -12,12 +12,14 @@ not come up; every turn it takes is a line in the state file's steps, which
 the panel reads when it is back.
 """
 
+import contextlib
 import hashlib
 import os
 import shlex
 import shutil
 import subprocess
 import tempfile
+import threading
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -107,7 +109,7 @@ from neutrino_hub.platforms.detect import hub_os
 from neutrino_hub.system.machine import distribution_family
 from neutrino_hub.system.systemd_ctl import held_unit_state
 from neutrino_hub.utils import constants
-from neutrino_hub.utils.partial_file import drop_partials, partial_bytes
+from neutrino_hub.utils.partial_file import PARTIAL_PREFIX
 from neutrino_hub.utils.source_fetch import DownloadProgress, SourceFetcher
 from neutrino_hub.utils.subprocess_run import run
 
@@ -837,7 +839,7 @@ def check_space(
     for root, needed in space_needed(
         asset_size, is_rollback_fetched=is_rollback_fetched
     ).items():
-        free = _free_at(root, disk_usage)
+        free = disk_usage(_existing_parent(root)).free
         if free < needed:
             raise HubUpdateError(
                 HUB_UPDATE_REASON_SPACE_SHORT,
@@ -868,7 +870,7 @@ def free_bytes(
     for root, needed in space_needed(
         asset_size, is_rollback_fetched=is_rollback_fetched
     ).items():
-        free = _free_at(root, disk_usage)
+        free = disk_usage(_existing_parent(root)).free
         if tightest is None or free - needed < tightest[1] - tightest[0]:
             tightest = (needed, free)
     return tightest or (0, 0)
@@ -1282,6 +1284,7 @@ class HubUpdateInstaller:
         https_port: int,
         on_progress: Callable[[str], None] | None = None,
         on_download: Callable[[DownloadProgress], None] | None = None,
+        stop: threading.Event | None = None,
         started_at: str = "",
     ) -> HubUpdatePlan:
         """Stage a release: room, the package, its digest, the rollback.
@@ -1293,6 +1296,7 @@ class HubUpdateInstaller:
             https_port: The panel's HTTPS port, for the gate.
             on_progress: Told one line per step taken, when given.
             on_download: Told the numbers of the download running, when given.
+            stop: Ends the download running once set.
             started_at: When the update was asked for; empty is now.
 
         Returns:
@@ -1302,8 +1306,9 @@ class HubUpdateInstaller:
             HubUpdateError: ``disk_space_short``, ``download_failed`` naming
                 each source of the package or of the rollback and why it
                 failed, or ``package_fetch_failed`` when the file cannot be
-                written. A cut download leaves its partial, which the next
-                staging goes on with.
+                written; nothing half-written remains.
+            DownloadStoppedError: When ``stop`` was set; nothing
+                half-written remains.
         """
         started_at = started_at or stamp_now()
         staging = HubUpdateStagingSteps(on_progress)
@@ -1323,10 +1328,12 @@ class HubUpdateInstaller:
             staging.say(
                 f"downloading {release.asset_name}  {_size_text(release.asset_size)}"
             )
-            self._download(release, target, say=staging.say, on_download=on_download)
+            self._download(
+                release, target, say=staging.say, on_download=on_download, stop=stop
+            )
             staging.say("checked")
         rollback = self._ensure_rollback(
-            current, say=staging.say, on_download=on_download
+            current, say=staging.say, on_download=on_download, stop=stop
         )
         return HubUpdatePlan(
             from_version=current,
@@ -1548,13 +1555,7 @@ class HubUpdateInstaller:
         return self.directory / asset_name(current, asset=self._asset)
 
     def _prune(self, *, keep: set[str]) -> None:
-        """Drop every package but the ones named, the partial of any other
-        one, and an earlier run's files."""
-
-        def is_dropped(name: str, file: str) -> bool:
-            return file not in keep
-
-        drop_partials(self.directory, is_dropped=is_dropped)
+        """Drop every package but the ones named, and an earlier run's files."""
         for entry in self.directory.iterdir():
             if entry.name in keep or not entry.is_file():
                 continue
@@ -1563,8 +1564,13 @@ class HubUpdateInstaller:
                 HUB_UPDATE_SCRIPT_NAME_WINDOWS,
                 HUB_UPDATE_LOG_NAME,
                 HUB_UPDATE_PID_NAME,
-            ) or (entry.suffix in PACKAGE_SUFFIXES or entry.name.startswith(".tmp_")):
-                entry.unlink(missing_ok=True)
+            ) or (
+                entry.suffix in PACKAGE_SUFFIXES
+                or entry.name.startswith((".tmp_", PARTIAL_PREFIX))
+            ):
+                # Windows deletes no file a cancelled download still holds open.
+                with contextlib.suppress(PermissionError):
+                    entry.unlink(missing_ok=True)
 
     def _ensure_rollback(
         self,
@@ -1572,10 +1578,12 @@ class HubUpdateInstaller:
         *,
         say: Callable[[str], None],
         on_download: Callable[[DownloadProgress], None] | None = None,
+        stop: threading.Event | None = None,
     ) -> Path | None:
         """The running version's package, fetched when a release carries it.
 
         Raises:
+            DownloadStoppedError: When ``stop`` was set.
             HubUpdateError: ``download_failed`` when a release carries it and
                 no release site served it, or its release could not be read.
         """
@@ -1597,7 +1605,7 @@ class HubUpdateInstaller:
             f"downloading rollback {previous.asset_name}  "
             f"{_size_text(previous.asset_size)}"
         )
-        self._download(previous, rollback, say=say, on_download=on_download)
+        self._download(previous, rollback, say=say, on_download=on_download, stop=stop)
         say("checked")
         say(f"rollback package {current} ready")
         return rollback
@@ -1617,6 +1625,7 @@ class HubUpdateInstaller:
         *,
         say: Callable[[str], None],
         on_download: Callable[[DownloadProgress], None] | None = None,
+        stop: threading.Event | None = None,
     ) -> None:
         """Take one release's package down from the release sites, checked.
 
@@ -1629,11 +1638,13 @@ class HubUpdateInstaller:
             destination: Where the package belongs.
             say: Told the fetcher's ``hub: fetching`` lines.
             on_download: Told the download's numbers, when given.
+            stop: Ends the download once set.
 
         Raises:
+            DownloadStoppedError: When ``stop`` was set.
             HubUpdateError: ``download_failed`` when no site served the
                 package, naming each and why; ``package_fetch_failed`` when
-                the file cannot be written.
+                the file cannot be written. Nothing remains either way.
         """
         try:
             download = self._fetcher.fetch_file(
@@ -1644,6 +1655,7 @@ class HubUpdateInstaller:
                 limit=HUB_UPDATE_FETCH_LIMIT_BYTES,
                 on_line=say,
                 on_progress=on_download,
+                stop=stop,
             )
         except DownloadFailedError as error:
             raise HubUpdateError(error.code, **error.params) from error
@@ -1832,16 +1844,6 @@ def _existing_parent(path: Path) -> Path:
     while not candidate.exists() and candidate != candidate.parent:
         candidate = candidate.parent
     return candidate
-
-
-def _free_at(root: Path, disk_usage) -> int:
-    """The room an update finds at a root. The partials of a cut download
-    count as free, since the update goes on with them or deletes them."""
-    free = disk_usage(_existing_parent(root)).free
-    state = constants.UTILS_STATE_ROOT
-    if _device_of(root) == _device_of(state):
-        free += partial_bytes(state / HUB_UPDATE_DIR_NAME)
-    return free
 
 
 def _size_text(size: int) -> str:

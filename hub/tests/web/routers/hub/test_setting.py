@@ -23,6 +23,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -36,6 +37,7 @@ import neutrino_hub.utils.json_file
 from neutrino_hub.exceptions import (
     AgentOfflineError,
     DownloadFailedError,
+    DownloadStoppedError,
     NetworkApplyError,
     VaultLockedError,
 )
@@ -49,11 +51,13 @@ from neutrino_hub.web import channel_state, identity
 from neutrino_hub.web.auth import SessionStore, hash_password
 from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.identity import ensure_hub_identity
+from neutrino_hub.web.models import HubUpdateRequest
 from neutrino_hub.web.panel_port import read_panel_port
 from neutrino_hub.web.routers.hub import auth as auth_router
 from neutrino_hub.modules.transport import ops as transport_ops
 from neutrino_hub.web.routers.hub import setting as settings_router
 from neutrino_hub.web.routers.hub.setting import _checked_member, _renamed_member
+from neutrino_hub.web.task_stream import TaskStreamRegistry
 from tests.conftest import FakeChannelSessions
 
 # --- the port: the write happens first and the restart is queued behind ---
@@ -1536,6 +1540,7 @@ class _UpdateRuntime:
         self.settings = {"listen_port": 8090}
         self.tasks = _UpdateTasks()
         self.hub_download = None
+        self.hub_staging_stop = threading.Event()
 
     def note_hub_download(self, progress):
         self.hub_download = progress
@@ -1595,6 +1600,7 @@ class _Installer:
         self.prepared = []
         self.launched = []
         self.prepare_failure = None
+        self.is_stalled = False
 
     def is_unit_active(self):
         return self.is_active
@@ -1625,8 +1631,14 @@ class _Installer:
         https_port,
         on_progress,
         on_download,
+        stop,
         started_at,
     ):
+        if self.is_stalled:
+            on_progress("downloading neutrino-hub_0.3.1_amd64.deb  1 MB")
+            stop.wait(10)
+            on_progress("a line said after the cancel")
+            raise DownloadStoppedError("stopped")
         on_progress("downloading neutrino-hub_0.3.1_amd64.deb  1 MB")
         on_progress("hub: fetching neutrino-hub_0.3.1_amd64.deb from github.com")
         on_progress(
@@ -1792,7 +1804,6 @@ def test_the_view_holds_the_numbers_of_the_download_while_the_staging_runs(
 
     runtime = _UpdateRuntime()
     runtime.hub_download = DownloadProgress(
-        file="neutrino-hub_0.3.1_amd64.deb",
         site="github.com",
         received_bytes=40,
         total_bytes=100,
@@ -1803,7 +1814,6 @@ def test_the_view_holds_the_numbers_of_the_download_while_the_staging_runs(
     assert settings_router.read_release(runtime).download is None
     runtime.tasks.running_stream = SimpleNamespace(id="update-task")
     assert settings_router.read_release(runtime).download.model_dump() == {
-        "file": "neutrino-hub_0.3.1_amd64.deb",
         "site": "github.com",
         "received_bytes": 40,
         "total_bytes": 100,
@@ -2019,7 +2029,9 @@ def test_the_staging_task_relays_progress_and_hands_over(update_box, monkeypatch
 
     lines = asyncio.run(
         _drained(
-            settings_router._update_source(installer, found, port=8090, https_port=8091)
+            settings_router._update_source(
+                installer, found, port=8090, https_port=8091, runtime=_UpdateRuntime()
+            )
         )
     )
 
@@ -2043,7 +2055,11 @@ def test_the_staging_writes_each_line_into_the_record_as_it_goes(update_box):
     asyncio.run(
         _drained(
             settings_router._update_source(
-                installer, _Release("0.3.1"), port=8090, https_port=8091
+                installer,
+                _Release("0.3.1"),
+                port=8090,
+                https_port=8091,
+                runtime=_UpdateRuntime(),
             )
         )
     )
@@ -2062,7 +2078,11 @@ def test_no_line_of_the_update_names_the_systems_service_manager(update_box):
     lines = asyncio.run(
         _drained(
             settings_router._update_source(
-                installer, _Release("0.3.1"), port=8090, https_port=8091
+                installer,
+                _Release("0.3.1"),
+                port=8090,
+                https_port=8091,
+                runtime=_UpdateRuntime(),
             )
         )
     )
@@ -2070,6 +2090,42 @@ def test_no_line_of_the_update_names_the_systems_service_manager(update_box):
     for line in lines:
         for word in ("systemd", "launchd", "PowerShell"):
             assert word not in line
+
+
+@pytest.mark.parametrize("before", [None, "installed"])
+def test_a_cancelled_staging_puts_the_record_back_and_installs_nothing(
+    update_box, before
+):
+    opened, installer, runtime = update_box
+    installer.checker.latest_release = _Release("0.3.1")
+    previous = before and _record(before, finished_at="2026-09-20T15:10:00Z")
+    if previous:
+        installer.state.save(previous)
+    installer.is_stalled = True
+    runtime.tasks = TaskStreamRegistry()
+
+    async def cancelled():
+        started = await settings_router.install_release(
+            HubUpdateRequest(version="0.3.1"), runtime
+        )
+        stream = runtime.tasks.get(started.task_id)
+        while not stream.buffer:
+            await asyncio.sleep(0.01)
+        return stream, await settings_router.stop_staging(runtime)
+
+    stream, view = asyncio.run(cancelled())
+
+    assert stream.exit_code == 1
+    assert stream.buffer == [
+        "downloading neutrino-hub_0.3.1_amd64.deb  1 MB\n",
+        "cancelled\n",
+    ]
+    assert view.task_id is None and view.download is None
+    assert installer.state.load() == previous
+    assert installer.launched == []
+    refused = opened.post("/api/hub/setting/release/staging/stop")
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "update_not_staging"
 
 
 def test_a_staging_that_fails_records_why_and_ends_the_task_failed(update_box):
@@ -2094,7 +2150,11 @@ def test_a_staging_that_fails_records_why_and_ends_the_task_failed(update_box):
         asyncio.run(
             _drained(
                 settings_router._update_source(
-                    installer, found, port=8090, https_port=8091
+                    installer,
+                    found,
+                    port=8090,
+                    https_port=8091,
+                    runtime=_UpdateRuntime(),
                 )
             )
         )

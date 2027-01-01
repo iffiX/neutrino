@@ -110,7 +110,7 @@
   "ui.settings.update_none_published": "Es wurde noch keine Version veröffentlicht.",
   "ui.settings.update_on_newest": "Dieser Hub ist auf der neuesten Version.",
   "ui.settings.update_output": "Installationsprotokoll",
-  "ui.settings.update_preparing": "Paket wird heruntergeladen und geprüft…",
+  "ui.settings.update_preparing": "Download läuft",
   "ui.settings.update_reason.disk_space_short": "auf dem Datenträger war nicht genug Platz",
   "ui.settings.update_reason.health_gate_failed": "die neue Version hat nicht in der vorgegebenen Zeit geantwortet",
   "ui.settings.update_reason.package_fetch_failed": "die Paketdatei konnte nicht gelesen oder geschrieben werden",

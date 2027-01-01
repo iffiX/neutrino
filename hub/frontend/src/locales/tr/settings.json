@@ -110,7 +110,7 @@
   "ui.settings.update_none_published": "Henüz hiçbir sürüm yayımlanmadı.",
   "ui.settings.update_on_newest": "Bu hub en yeni sürümde.",
   "ui.settings.update_output": "Yükleme günlüğü",
-  "ui.settings.update_preparing": "Paket indiriliyor ve doğrulanıyor…",
+  "ui.settings.update_preparing": "İndiriliyor",
   "ui.settings.update_reason.disk_space_short": "diskte yeterli alan yoktu",
   "ui.settings.update_reason.health_gate_failed": "yeni sürüm izin verilen süre içinde yanıt vermedi",
   "ui.settings.update_reason.package_fetch_failed": "paket dosyası okunamadı veya yazılamadı",

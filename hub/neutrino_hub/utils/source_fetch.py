@@ -6,11 +6,10 @@ download probes every source at once with a Range request for its first
 bytes, ranks the ones that answered by a total of half the speed score and
 half the latency score, starts on the first, measures the others again at
 the current offset while enough of the download is left, moves to one whose
-total is clearly higher, resumes on the next source when one
-stalls or fails, and checks the digest when the last byte arrives. A slow
-source serves over several connections (``range_fetch.py``), and a checked
-download that was cut goes on from its partial (``partial_file.py``). The
-digest is a sha256, a SHA-512 in npm's integrity form, or the git tree of a gzip
+total is clearly higher, resumes on the next source when one stalls or
+fails, and checks the digest when the last byte arrives. A slow source
+serves over several connections (``range_fetch.py``). The digest is a
+sha256, a SHA-512 in npm's integrity form, or the git tree of a gzip
 tarball's files; a file whose publisher names no digest is named by its
 address and checked by nothing. A document, a version list or a
 ``latest.json``, is read from every source at once and the first valid
@@ -40,7 +39,11 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from neutrino_hub.exceptions import DownloadFailedError, DownloadTooLargeError
+from neutrino_hub.exceptions import (
+    DownloadFailedError,
+    DownloadStoppedError,
+    DownloadTooLargeError,
+)
 from neutrino_hub.utils.constants import (
     UTILS_FETCH_CHUNK_BYTES,
     UTILS_FETCH_DOCUMENT_LIMIT_BYTES,
@@ -100,16 +103,13 @@ class DownloadProgress:
     """How far one download is.
 
     Attributes:
-        file: The file's name.
         site: The host serving it.
-        received_bytes: How many bytes are here, those of an earlier start
-            among them.
+        received_bytes: How many bytes are here.
         total_bytes: The whole file's size, 0 while unknown.
         speed_bytes: Bytes per second over the last seconds.
         connections: How many connections serve it.
     """
 
-    file: str
     site: str
     received_bytes: int
     total_bytes: int
@@ -509,6 +509,7 @@ class _Download:
     limit: int
     on_line: "Callable[[str], None] | None" = None
     on_progress: "Callable[[DownloadProgress], None] | None" = None
+    stop: "threading.Event | None" = None
     # The sources in the order they are tried.
     order: list = field(default_factory=list)
     # Each failed source's entry of ``download_failed``, by source.
@@ -524,8 +525,17 @@ class _Download:
     resized: set = field(default_factory=set)
     # The address each source led to at its last answer.
     links: dict = field(default_factory=dict)
-    # Whether the bytes came over several connections or two starts.
+    # Whether the bytes came over several connections.
     is_pieced: bool = False
+
+    def check_stop(self) -> None:
+        """End the download once its caller stopped it.
+
+        Raises:
+            DownloadStoppedError: When it did.
+        """
+        if self.stop is not None and self.stop.is_set():
+            raise DownloadStoppedError(f"the download of {self.file} was stopped")
 
 
 class SourceFetcher:
@@ -591,69 +601,61 @@ class SourceFetcher:
         limit: int,
         on_line: "Callable[[str], None] | None" = None,
         on_progress: "Callable[[DownloadProgress], None] | None" = None,
+        stop: "threading.Event | None" = None,
     ) -> DownloadedFile:
         """Download one file from its sources into a temporary file.
-
-        A download that every source failed, or whose process ended, leaves
-        its partial in ``directory``, and the next one of the same digest
-        there goes on with it. A ``none:`` digest leaves nothing.
 
         Args:
             file: The file's name, as ``download_failed`` names it.
             sources: Every address that serves it.
             digest: Its ``sha256:<hex>`` digest, a ``sha512-<base64>``
                 integrity, or a ``none:<hex>`` digest, which checks nothing.
-            directory: Where the temporary file is made, beside its place. No
-                other account writes there.
+            directory: Where the temporary file is made, beside its place.
             limit: The largest file taken, in bytes.
             on_line: Called with ``hub: fetching <file> from <host>`` when a
                 source starts serving, and with its progress; None writes no
                 line.
             on_progress: Called with the download's numbers, at most twice a
                 second; None tells nobody.
+            stop: Ends the download once set, at the next byte or, on a source
+                that sends none, once it counts as stalled.
 
         Returns:
             The download, its digest checked.
 
         Raises:
-            DownloadFailedError: When every source failed.
+            DownloadFailedError: When every source failed; nothing is left.
+            DownloadStoppedError: When ``stop`` was set; nothing is left.
             DownloadTooLargeError: When a source names a size past ``limit``.
             ValueError: For a digest of neither form.
-            OSError: When the temporary file cannot be written, or the disk
-                has no room for the file.
+            OSError: When the temporary file cannot be written.
         """
         wanted = hex_of(digest)
         listed = [str(source) for source in sources if source]
         if not listed:
             raise DownloadFailedError(file, [])
         directory.mkdir(parents=True, exist_ok=True)
-        partial = PartialFile(
-            directory=directory,
-            file=file,
-            name="" if is_unchecked(digest) else wanted,
-            clock=self._clock,
-        )
+        partial = PartialFile(directory=directory)
         state = _Download(
             file=file,
             partial=partial,
             limit=limit,
             on_line=on_line,
             on_progress=on_progress,
-            is_pieced=partial.is_resumed,
+            stop=stop,
         )
-        is_kept = False
         try:
             source = self._fetch_checked(listed, state, digest)
             head = next(partial.read_chunks(UTILS_FETCH_HEAD_BYTES), b"")
-            size = partial.size
-            path = partial.finish()
-        except (DownloadFailedError, KeyboardInterrupt, SystemExit):
-            is_kept = True
+        except BaseException:
+            partial.discard()
             raise
-        finally:
-            partial.close(is_kept=is_kept)
         return DownloadedFile(
-            path=path, size=size, digest_hex=wanted, head=head, source=source
+            path=partial.finish(),
+            size=partial.size,
+            digest_hex=wanted,
+            head=head,
+            source=source,
         )
 
     def fetch_document(
@@ -886,8 +888,8 @@ class SourceFetcher:
         """Fetch until the partial holds the wanted bytes.
 
         A mismatch drops the source that served the last byte. When the bytes
-        came over several connections or two starts, the first mismatch
-        fetches the file again and drops no source.
+        came over several connections, the first mismatch fetches the file
+        again and drops no source.
 
         Args:
             listed: The sources.
@@ -899,17 +901,12 @@ class SourceFetcher:
 
         Raises:
             DownloadFailedError: When every source failed.
+            DownloadStoppedError: When the caller stopped it.
             DownloadTooLargeError: When a source names a size past the limit.
             OSError: When the partial cannot be written.
         """
         partial = state.partial
-        if partial.is_resumed:
-            partial.check_room()
-            if state.on_line is not None:
-                state.on_line(
-                    f"hub: picked up {state.file} at {_megabytes(partial.held)} MB"
-                )
-        source = listed[0] if partial.is_complete else None
+        source = None
         may_start_again = True
         while True:
             if source is None:
@@ -1035,6 +1032,7 @@ class SourceFetcher:
             failed.
 
         Raises:
+            DownloadStoppedError: When the caller stopped it.
             DownloadTooLargeError: When a source names a size past the limit.
             OSError: When the partial cannot be written.
         """
@@ -1048,6 +1046,7 @@ class SourceFetcher:
             progress.start()
             preferred = source
             while preferred == source and source not in state.failures:
+                state.check_stop()
                 if self._is_slow(source, state):
                     preferred = self._serve_ranges(source, state, progress)
                 else:
@@ -1105,6 +1104,7 @@ class SourceFetcher:
         moved = []
 
         def tick(running: RangeFetch) -> bool:
+            state.check_stop()
             progress.note(speed=running.speed(), connections=running.connections)
             faster = watch.faster(running.speed())
             if faster:
@@ -1183,6 +1183,7 @@ class SourceFetcher:
         started_at = self._clock()
         watch = _SourceWatch(self, state, source, self._clock)
         while not end or position < end:
+            state.check_stop()
             try:
                 chunk = response.read1(UTILS_FETCH_CHUNK_BYTES)
             except (TimeoutError, socket.timeout) as error:
@@ -1397,7 +1398,6 @@ class _Progress:
             self._told_at = now
             state.on_progress(
                 DownloadProgress(
-                    file=state.file,
                     site=self._site,
                     received_bytes=received,
                     total_bytes=total,

@@ -110,7 +110,7 @@
   "ui.settings.update_none_published": "還沒有發布過任何版本。",
   "ui.settings.update_on_newest": "這台中樞已經是最新版本。",
   "ui.settings.update_output": "安裝記錄",
-  "ui.settings.update_preparing": "正在下載並驗證安裝套件…",
+  "ui.settings.update_preparing": "正在下載",
   "ui.settings.update_reason.disk_space_short": "磁碟空間不足",
   "ui.settings.update_reason.health_gate_failed": "新版本沒有在限定時間內回應",
   "ui.settings.update_reason.package_fetch_failed": "無法讀寫安裝套件檔案",

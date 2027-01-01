@@ -34,7 +34,6 @@ from neutrino_hub.modules.devices.constants import AGENT_MODULE_FETCH_LIMIT_BYTE
 from neutrino_hub.modules.devices.made_files import made_digest
 from neutrino_hub.modules.devices.openidea_frontend import make_openidea_frontend
 from neutrino_hub.utils.git_tree import tar_gz_tree_hex
-from neutrino_hub.utils.partial_file import PartialFile
 from neutrino_hub.utils.source_fetch import unchecked_digest
 from tests.conftest import FakeSourceFetcher
 from tests.modules.devices.test_openidea_frontend import (
@@ -1345,24 +1344,6 @@ def test_a_prune_keeps_the_made_files_of_the_tested_and_a_named_version(
         listed.split(":")[1],
         "made.json",
     }
-
-
-def test_a_prune_keeps_the_partial_of_a_file_still_wanted(made, root):
-    """The partial of an upstream file a recipe reads, whose own file never
-    stays, and of no digest a version names."""
-    root.mkdir(parents=True, exist_ok=True)
-    for name in (hexed(DEB), hexed(OLD)):
-        partial = PartialFile(directory=root, file=f"{name}.deb", name=name)
-        partial.set_size(100)
-        partial.write(0, b"x")
-        partial.close(is_kept=True)
-
-    made_cache(root, {})._prune()
-
-    assert sorted(path.name for path in root.iterdir()) == [
-        f".partial_{hexed(DEB)}",
-        f".partial_{hexed(DEB)}.json",
-    ]
 
 
 def test_the_real_recipe_makes_the_front_end_of_a_deb(monkeypatch, root, tmp_path):

@@ -110,7 +110,7 @@
   "ui.settings.update_none_published": "还没有发布过任何版本。",
   "ui.settings.update_on_newest": "这台中枢已经是最新版本。",
   "ui.settings.update_output": "安装日志",
-  "ui.settings.update_preparing": "正在下载并校验安装包…",
+  "ui.settings.update_preparing": "正在下载",
   "ui.settings.update_reason.disk_space_short": "磁盘空间不够",
   "ui.settings.update_reason.health_gate_failed": "新版本没有在限定时间内应答",
   "ui.settings.update_reason.package_fetch_failed": "读写不了安装包文件",

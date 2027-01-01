@@ -174,6 +174,17 @@ class HubUpdateStateFile:
             mode=HUB_UPDATE_STATE_MODE,
         )
 
+    def restore(self, record: HubUpdateRecord | None) -> None:
+        """Put back the record an update the person cancelled took the place of.
+
+        Args:
+            record: The one before it, None when there was none.
+        """
+        if record is None:
+            self.path.unlink(missing_ok=True)
+        else:
+            self.save(record)
+
     def settle(
         self,
         *,

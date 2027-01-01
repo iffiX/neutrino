@@ -31,7 +31,6 @@ from neutrino_hub.modules.xray import geodata
 from neutrino_hub.modules.xray.apply import XrayConfigApplier
 from neutrino_hub.modules.xray.apply_part import XrayApplyComponent
 from neutrino_hub.modules.xray.constants import (
-    XRAY_GEODATA_DIR,
     XRAY_BINARY,
     XRAY_CONFIG_PATH,
     XRAY_DIRECT_DNS_FIELD,
@@ -66,7 +65,6 @@ from neutrino_hub.platforms.constants import PLATFORM_OS_DARWIN, PLATFORM_OS_WIN
 from neutrino_hub.platforms.detect import is_linux
 from neutrino_hub.system.constants import SYSTEM_CHILD_LOG_DIR, SYSTEM_CHILD_LOG_SUFFIX
 from neutrino_hub.utils.json_file import read_config, write_config
-from neutrino_hub.utils.partial_file import drop_partials
 from neutrino_hub.utils.subprocess_run import command_failure_text, run
 from neutrino_hub.web.constants import WEB_PORT_MAX, WEB_PORT_MIN
 from neutrino_hub.web.dependencies import get_runtime, require_session
@@ -423,9 +421,7 @@ class ProxyPanelPart:
         )
 
     def start(self) -> None:
-        """Start measuring the nodes and following xray's log, as the application
-        starts, and drop a geodata partial past its age."""
-        drop_partials(XRAY_GEODATA_DIR)
+        """Start measuring the nodes and following xray's log, as the application starts."""
         self.exit_controller.start()
         self.dial_watcher.start()
 

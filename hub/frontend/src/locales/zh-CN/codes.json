@@ -268,6 +268,7 @@
   "code.untagged_main_not_removable": "不带标签的主接口属于被拆分的网口，请改这个网口的角色。",
   "code.update_failed": "被控端无法自我更新。",
   "code.update_in_progress": "已经有一次更新在进行。",
+  "code.update_not_staging": "更新已经开始安装，不能再取消。",
   "code.update_interrupted": "更新中途停止了。",
   "code.update_launch_failed": "安装没能启动：{detail}",
   "code.uplink_address_invalid": "非法地址：这个上行口不能用 {address}。",

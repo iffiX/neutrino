@@ -268,6 +268,7 @@
   "code.untagged_main_not_removable": "不帶標籤的主介面屬於被拆分的網路埠，請改這個網路埠的角色。",
   "code.update_failed": "被控端無法自我更新。",
   "code.update_in_progress": "已經有一次更新在進行。",
+  "code.update_not_staging": "更新已經開始安裝，無法再取消。",
   "code.update_interrupted": "更新中途停止了。",
   "code.update_launch_failed": "安裝沒能啟動：{detail}",
   "code.uplink_address_invalid": "無效的位址：這個上行埠不能用 {address}。",

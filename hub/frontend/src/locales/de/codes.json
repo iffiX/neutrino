@@ -268,6 +268,7 @@
   "code.untagged_main_not_removable": "Die Hauptschnittstelle ohne Tag gehört zum aufgeteilten Port; stattdessen die Rolle des Ports ändern.",
   "code.update_failed": "Der Agent konnte sich nicht selbst aktualisieren.",
   "code.update_in_progress": "Es läuft bereits ein Update.",
+  "code.update_not_staging": "Das Update wird bereits installiert und lässt sich nicht mehr abbrechen.",
   "code.update_interrupted": "Das Update wurde unterbrochen.",
   "code.update_launch_failed": "Die Installation konnte nicht starten: {detail}",
   "code.uplink_address_invalid": "Ungültige Adresse: {address} ist für diesen Uplink nicht verwendbar.",

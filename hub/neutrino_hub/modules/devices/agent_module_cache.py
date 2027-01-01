@@ -69,7 +69,6 @@ from neutrino_hub.modules.devices.manifests import (
 from neutrino_hub.modules.devices.openidea_frontend import make_openidea_frontend
 from neutrino_hub.modules.devices.openidea_server import make_openidea_server
 from neutrino_hub.utils.git_tree import GIT_TREE_PREFIX, tar_gz_tree_hex
-from neutrino_hub.utils.partial_file import drop_partials
 from neutrino_hub.utils.source_fetch import (
     REASON_DIGEST_MISMATCH,
     SourceFetcher,
@@ -443,8 +442,7 @@ class AgentModuleCache:
 
         Returns:
             The hex digest of every file artifact of every entry of each
-            module some machine names, and of every tool's artifacts. An
-            upstream file a recipe reads is among them, for its partial.
+            module some machine names, and of every tool's artifacts.
         """
         named = self._named_modules() if self._named_modules is not None else None
         versions = self._named_versions() if self._named_versions is not None else {}
@@ -470,19 +468,12 @@ class AgentModuleCache:
                     for artifact in files
                     if is_made_artifact(artifact)
                 }
-                kept.update(
-                    hex_of(artifact["from"]["digest"])
-                    for artifact in files
-                    if is_made_artifact(artifact)
-                )
                 for listed in self._releases.listed_by_key(name, platform_key):
                     if str(listed.get("version", "")) not in versions.get(name, ()):
                         continue
                     for artifact_name, held in (listed.get("artifacts") or {}).items():
                         if artifact_name in recipes:
                             upstream = (held.get("from") or {}).get("digest", "")
-                            if upstream:
-                                kept.add(hex_of(upstream))
                             made = made_digest(
                                 recipes[artifact_name], upstream, root=self._root
                             )
@@ -657,7 +648,7 @@ class AgentModuleCache:
             download = self._fetch_download(
                 upstream["file"],
                 upstream["digest"],
-                self._root,
+                work,
                 on_progress,
                 sources=upstream["sources"],
             )
@@ -727,7 +718,8 @@ class AgentModuleCache:
 
         Raises:
             AgentArtifactFetchError: ``download_failed``,
-                ``module_fetch_too_large`` or ``module_cache_unwritable``.
+                ``module_fetch_too_large`` or ``module_cache_unwritable``;
+                nothing is left on disk.
         """
         download = self._fetch_download(
             file, digest, self._root, on_progress, sources=sources
@@ -771,11 +763,6 @@ class AgentModuleCache:
             held = list(self._root.iterdir())
         except OSError:
             return
-
-        def is_unkept(name: str, file: str) -> bool:
-            return name not in kept
-
-        drop_partials(self._root, is_dropped=is_unkept)
         for path in held:
             is_dropped = bool(
                 (CACHE_NAME_PATTERN.fullmatch(path.name) and path.name not in kept)

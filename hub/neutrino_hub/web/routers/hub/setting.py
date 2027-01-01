@@ -10,6 +10,7 @@ import asyncio
 import subprocess
 import sys
 import tarfile
+import threading
 import time
 from dataclasses import asdict
 
@@ -34,6 +35,7 @@ from neutrino_hub.exceptions import (
     HubUpdateError,
     PasswordRefusedError,
     StreamRefusedError,
+    TaskExitStatusError,
     VaultLockedError,
     VaultPassphraseError,
 )
@@ -224,12 +226,17 @@ SETTINGS_ERROR_PORT_TAKEN = "port_already_in_use"
 # The 409s and the 502 the update panel words.
 UPDATE_ERROR_NOT_PACKAGED = "hub_not_packaged"
 UPDATE_ERROR_IN_PROGRESS = "update_in_progress"
+UPDATE_ERROR_NOT_STAGING = "update_not_staging"
 UPDATE_ERROR_NOT_LATEST = "release_not_latest"
 UPDATE_ERROR_NOT_NEWER = "release_not_newer"
 UPDATE_ERROR_MAJOR = "release_major"
 # How long the staging task waits for a progress line before it looks again
 # at whether the staging is done.
 UPDATE_PROGRESS_WAIT_S = 0.5
+# How often a cancel looks whether the staging task has ended.
+UPDATE_STOP_POLL_S = 0.05
+# The last line of a staging the person cancelled.
+UPDATE_STEP_CANCELLED = "cancelled"
 
 
 @router.get("", response_model=SettingsView)
@@ -1430,6 +1437,7 @@ async def install_release(
         )
     except HubUpdateError as error:
         raise _conflict(error.code, **error.params) from error
+    previous = installer.settled_record(is_task_running=False)
     installer.state.save(
         HubUpdateRecord(
             stage=HUB_UPDATE_STAGE_PREPARING,
@@ -1439,6 +1447,7 @@ async def install_release(
         )
     )
     runtime.note_hub_download(None)
+    runtime.hub_staging_stop = threading.Event()
     stream = runtime.tasks.start(
         label=HUB_UPDATE_TASK_LABEL,
         source=_update_source(
@@ -1446,10 +1455,38 @@ async def install_release(
             found,
             port=_listen_port(runtime),
             https_port=_https_listen_port(runtime),
-            on_download=runtime.note_hub_download,
+            runtime=runtime,
+            previous=previous,
         ),
     )
     return TaskStarted(task_id=stream.id)
+
+
+@router.post("/release/staging/stop", response_model=HubReleaseView)
+async def stop_staging(runtime: PanelRuntime = Depends(get_runtime)) -> HubReleaseView:
+    """Cancel the update while its package downloads.
+
+    The answer waits for the staging task's end, which puts the record before
+    it back. The download's own thread ends at its next byte, or once its
+    source counts as stalled, and deletes what it downloaded.
+
+    Args:
+        runtime: The shared runtime, whose staging ends.
+
+    Returns:
+        The release view, as ``read_release``.
+
+    Raises:
+        HTTPException: 409 ``update_not_staging`` when no update is staged,
+            or its install has started.
+    """
+    stop = runtime.hub_staging_stop
+    if stop is None:
+        raise _conflict(UPDATE_ERROR_NOT_STAGING)
+    stop.set()
+    while runtime.tasks.running(HUB_UPDATE_TASK_LABEL) is not None:
+        await asyncio.sleep(UPDATE_STOP_POLL_S)
+    return read_release(runtime)
 
 
 async def _update_source(
@@ -1458,25 +1495,30 @@ async def _update_source(
     *,
     port: int,
     https_port: int,
-    on_download=None,
+    runtime: PanelRuntime,
+    previous: HubUpdateRecord | None = None,
 ):
     """Stage the release in a thread, relaying its steps, then hand over.
 
     Each line goes into the record's steps as it is said, so a page that
     lost the stream reads them there. The stream holds one line per step: a
-    download's numbers go to ``on_download``.
+    download's numbers go to the runtime. A cancelled staging puts the
+    record before it back and hands nothing over.
 
     Args:
         installer: What stages and launches.
         found: The release to install.
         port: The panel's HTTP port, for the unit's gate.
         https_port: The panel's HTTPS port, for the unit's gate.
-        on_download: Told the numbers of the download running.
+        runtime: The shared runtime: the download's numbers, and the event
+            that cancels the staging.
+        previous: The record before this update's, None when there was none.
 
     Yields:
         One line per step for the task stream.
 
     Raises:
+        TaskExitStatusError: When the person cancelled it.
         HubUpdateError: When the staging or the launch fails; the record
             says why.
     """
@@ -1489,9 +1531,15 @@ async def _update_source(
         started_at=stamp_now(),
     )
 
+    stop = runtime.hub_staging_stop
+    saving = threading.Lock()
+
     def say(line: str) -> None:
-        is_step = append_step(record.steps, line)
-        installer.state.save(record)
+        with saving:
+            if stop.is_set():
+                return
+            is_step = append_step(record.steps, line)
+            installer.state.save(record)
         if is_step:
             loop.call_soon_threadsafe(lines.put_nowait, line)
 
@@ -1503,11 +1551,12 @@ async def _update_source(
             port=port,
             https_port=https_port,
             on_progress=say,
-            on_download=on_download,
+            on_download=runtime.note_hub_download,
+            stop=stop,
             started_at=record.started_at,
         )
     )
-    while not staging.done():
+    while not staging.done() and not stop.is_set():
         try:
             line = await asyncio.wait_for(lines.get(), timeout=UPDATE_PROGRESS_WAIT_S)
         except asyncio.TimeoutError:
@@ -1515,6 +1564,13 @@ async def _update_source(
         yield f"{line}\n"
     while not lines.empty():
         yield f"{lines.get_nowait()}\n"
+    runtime.hub_staging_stop = None
+    if stop.is_set():
+        staging.cancel()
+        with saving:
+            installer.state.restore(previous)
+        yield f"{UPDATE_STEP_CANCELLED}\n"
+        raise TaskExitStatusError(1)
     try:
         plan = staging.result()
     except HubUpdateError as error:

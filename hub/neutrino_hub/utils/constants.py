@@ -230,15 +230,6 @@ UTILS_FETCH_REFUSED_S = 5.0
 # How often a page reads a download's numbers at most.
 UTILS_FETCH_REPORT_INTERVAL_S = 0.5
 
-# A partial file's name before its digest, its record's name after it, how
-# often a running download writes the record, and how long an unfinished
-# partial is kept.
-UTILS_PARTIAL_PREFIX = ".partial_"
-UTILS_PARTIAL_RECORD_SUFFIX = ".json"
-UTILS_PARTIAL_RECORD_INTERVAL_S = 2.0
-UTILS_PARTIAL_RECORD_LIMIT_BYTES = 256 * 1024
-UTILS_PARTIAL_KEEP_S = 7 * 24 * 60 * 60
-
 # A GitHub release file: the site, its API, the names of its file servers, and
 # the public hosts file with the one file-server name it lists.
 UTILS_GITHUB_HOST = "github.com"

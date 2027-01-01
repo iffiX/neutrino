@@ -110,7 +110,7 @@
   "ui.settings.update_none_published": "No release has been published yet.",
   "ui.settings.update_on_newest": "This hub is on the newest version.",
   "ui.settings.update_output": "Install log",
-  "ui.settings.update_preparing": "Downloading and checking the package…",
+  "ui.settings.update_preparing": "Downloading",
   "ui.settings.update_reason.disk_space_short": "the disk was short of room",
   "ui.settings.update_reason.health_gate_failed": "the new version did not answer within the time allowed",
   "ui.settings.update_reason.package_fetch_failed": "the package file could not be read or written",

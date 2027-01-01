@@ -139,6 +139,10 @@ class DownloadTooLargeError(ValueError):
         self.limit = limit
 
 
+class DownloadStoppedError(RuntimeError):
+    """Raised when a download ends because its caller stopped it."""
+
+
 class AgentArtifactFetchError(RuntimeError):
     """Raised when an agent package or module artifact cannot be produced.
 

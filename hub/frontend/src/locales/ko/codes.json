@@ -268,6 +268,7 @@
   "code.untagged_main_not_removable": "태그 없는 기본 인터페이스는 분할된 포트에 속합니다. 대신 포트의 역할을 변경하세요.",
   "code.update_failed": "에이전트가 스스로 업데이트하지 못했습니다.",
   "code.update_in_progress": "이미 업데이트가 진행 중입니다.",
+  "code.update_not_staging": "업데이트 설치가 이미 시작되어 취소할 수 없습니다.",
   "code.update_interrupted": "업데이트가 중단되었습니다.",
   "code.update_launch_failed": "설치를 시작하지 못했습니다: {detail}",
   "code.uplink_address_invalid": "잘못된 주소: 이 업링크는 {address}을(를) 사용할 수 없습니다.",
