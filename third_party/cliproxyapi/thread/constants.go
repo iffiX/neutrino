@@ -28,19 +28,21 @@ const (
 )
 
 // Top-level request fields a thread is known to take. A request with any
-// other field goes whole.
+// other field goes whole. A true field is the same on every turn of a thread,
+// and a false one belongs to one turn.
 var threadFields = map[string]bool{
 	"cache_control":      true,
 	"context_management": true,
 	"fallbacks":          true,
-	"max_tokens":         true,
-	"messages":           true,
-	"metadata":           true,
+	"max_tokens":         false,
+	"messages":           false,
+	"metadata":           false,
 	"model":              true,
 	"output_config":      true,
-	"service_tier":       true,
+	"safeguards":         false,
+	"service_tier":       false,
 	"speed":              true,
-	"stop_sequences":     true,
+	"stop_sequences":     false,
 	"stream":             true,
 	"system":             true,
 	"temperature":        true,

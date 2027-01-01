@@ -58,7 +58,7 @@ func ReadToolRequest(body []byte) (*ToolRequest, error) {
 // carry the request.
 func (r *ToolRequest) CheckThread() error {
 	for _, field := range r.fields {
-		if !threadFields[field.name] {
+		if _, isKnown := threadFields[field.name]; !isKnown {
 			return fmt.Errorf("%w: field %s", ErrBodyUnsupported, field.name)
 		}
 	}
@@ -93,8 +93,7 @@ func (r *ToolRequest) Compare(origin Digest) (*Conversation, error) {
 	fixed := slices.Clone(r.fields)
 	slices.SortFunc(fixed, func(a, b requestField) int { return strings.Compare(a.name, b.name) })
 	for _, field := range fixed {
-		// The limit of one answer is no part of what came before it.
-		if field.name == "messages" || field.name == "max_tokens" {
+		if !threadFields[field.name] {
 			continue
 		}
 		digester := newContentDigester(r.body, false)

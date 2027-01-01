@@ -40,7 +40,8 @@ for 5 minutes, and each is used once.
 | Rule | Reason |
 | --- | --- |
 | Messages are compared as opaque values over their decoded JSON, in order. No rule names a kind of content block. | A kind the plugin has never met is handled like any other. |
-| Every top-level field but `messages` and `max_tokens` is the same. | The vendor keeps most of them fixed, and the plugin makes no list of the rest. `max_tokens` limits one answer and is no part of the history. |
+| Every top-level field marked fixed in `threadFields` is the same. | The vendor keeps most of them fixed, and the others could change what the history means. |
+| `max_tokens`, `metadata`, `safeguards`, `service_tier` and `stop_sequences` can change, appear and go away. Each continue request carries the turn's own. | They belong to one turn. In auto mode Claude Code writes the folder, the state of git and the refused calls into `safeguards`, so it differs on most turns. |
 | The caller, the session header, the `anthropic-version`, the user agent and the set of `anthropic-beta` values are the same. | One caller never reaches another's conversation, and the vendor keeps the beta set fixed. |
 | A top-level field outside `threadFields` sends the request without the plugin. | An unknown field can change what the history means. |
 | `cache_control` is left out at any depth of a message, when it is an object or `null`. | Claude Code moves its cache marks from turn to turn, and the vendor keeps the marks it has. |

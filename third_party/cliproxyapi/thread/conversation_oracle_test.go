@@ -341,7 +341,7 @@ func (r oracleRandom) edit(talk *oracleTalk) string {
 		talk.messages = []any{map[string]any{"role": "user", "content": []any{map[string]any{"type": "text", "text": "summary " + r.text()}}}}
 		return "compacted"
 	}
-	names := []string{"model", "tools", "system", "thinking", "output_config", "metadata", "tool_choice", "temperature"}
+	names := []string{"model", "tools", "system", "thinking", "output_config", "tool_choice", "temperature"}
 	name := names[r.IntN(len(names))]
 	fields := map[string]any{}
 	for other, value := range talk.fields {
@@ -350,6 +350,29 @@ func (r oracleRandom) edit(talk *oracleTalk) string {
 	fields[name] = r.edited(fields[name])
 	talk.fields = fields
 	return name
+}
+
+// turnFields changes, adds and drops the fields that belong to one turn.
+func (r oracleRandom) turnFields(talk *oracleTalk) {
+	fields := map[string]any{}
+	for name, value := range talk.fields {
+		fields[name] = value
+	}
+	fields["max_tokens"] = 1000 + r.IntN(1000)
+	for name, value := range map[string]any{
+		"metadata":       map[string]any{"user_id": r.text()},
+		"safeguards":     []any{map[string]any{"type": "dangerous_tool_use", "classifier_context": map[string]any{"live_cwd": r.text(), "refused_calls": []any{r.block(0)}}}},
+		"service_tier":   r.text(),
+		"stop_sequences": []any{r.text()},
+	} {
+		switch r.IntN(4) {
+		case 0:
+			delete(fields, name)
+		case 1:
+			fields[name] = value
+		}
+	}
+	talk.fields = fields
 }
 
 // admit returns the whole conversation a request amounts to.
@@ -446,7 +469,7 @@ func TestContinuedConversationIsTheToolsOwn(t *testing.T) {
 				talk.messages = append(talk.messages, map[string]any{"role": "user", "content": content})
 			}
 		}
-		talk.fields["max_tokens"] = 1000 + r.IntN(1000)
+		r.turnFields(talk)
 		body := r.body(talk)
 		request, err := ReadToolRequest(body)
 		if err != nil {

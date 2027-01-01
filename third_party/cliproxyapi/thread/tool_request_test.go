@@ -3,6 +3,7 @@ package thread
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -15,7 +16,9 @@ func TestCheckThread(t *testing.T) {
 	for body, isFit := range map[string]bool{
 		string(testBody("")): true,
 		string(testBody(`"thinking":{"type":"adaptive"},"output_config":{},`)): true,
+		string(testBody(`"safeguards":[{"type":"dangerous_tool_use"}],`)):      true,
 		string(testBody(`"new_field":1,`)):                                     false,
+		string(testBody(`"safeguards":[],"safeguards_v2":[],`)):                false,
 		string(testBody(`"thread":{"type":"create"},`)):                        false,
 		`{"model":"m","messages":[],"tools":[],"stream":true}`:                 false,
 		`{"model":"m","messages":[{}],"stream":true}`:                          false,
@@ -37,8 +40,9 @@ func TestCheckThread(t *testing.T) {
 	}
 }
 
-// TestFixedFieldsSeparate checks that every field but the answer's limit is
-// part of what a conversation is compared by.
+// TestFixedFieldsSeparate checks that a fixed field is part of what a
+// conversation is compared by and a field of one turn is not, whether it is
+// changed, new or gone.
 func TestFixedFieldsSeparate(t *testing.T) {
 	scope := func(body []byte, origin string) Digest {
 		request, err := ReadToolRequest(body)
@@ -51,19 +55,46 @@ func TestFixedFieldsSeparate(t *testing.T) {
 		}
 		return conversation.Scope
 	}
-	first := scope(testBody(`"max_tokens":1,`), "a")
-	if scope(testBody(`"max_tokens":2,`), "a") != first {
-		t.Error("max_tokens separates")
-	}
-	if scope(testBody(`"max_tokens":1,`), "b") == first {
+	bare := scope(testBody(""), "a")
+	if scope(testBody(""), "b") == bare {
 		t.Error("the caller does not separate")
 	}
-	for name := range threadFields {
-		if name == "model" || name == "messages" || name == "tools" || name == "max_tokens" || name == "stream" {
+	var turnFields []string
+	for name, isFixed := range threadFields {
+		if !isFixed {
+			turnFields = append(turnFields, name)
+		}
+		if name == "model" || name == "messages" || name == "tools" || name == "stream" {
 			continue
 		}
-		if scope(testBody(fmt.Sprintf(`"max_tokens":1,%q:{"cache_control":null},`, name)), "a") == first {
-			t.Errorf("%s does not separate", name)
+		first := scope(testBody(fmt.Sprintf(`%q:[{"a":1}],`, name)), "a")
+		second := scope(testBody(fmt.Sprintf(`%q:[{"a":2}],`, name)), "a")
+		if (first != bare) != isFixed || (first != second) != isFixed {
+			t.Errorf("%s: separates when new %t, when changed %t", name, first != bare, first != second)
+		}
+	}
+	slices.Sort(turnFields)
+	if got := strings.Join(turnFields, " "); got != "max_tokens messages metadata safeguards service_tier stop_sequences" {
+		t.Errorf("fields of one turn: %s", got)
+	}
+}
+
+// TestContinueBodyCarriesTheNewestTurnFields checks that a continue request
+// holds the fields of its own turn.
+func TestContinueBodyCarriesTheNewestTurnFields(t *testing.T) {
+	for _, members := range []string{``, `"safeguards":[{"classifier_context":{"live_cwd":"/b"}}],`, `"metadata":{"user_id":"2"},"safeguards":[],"stop_sequences":["x"],"service_tier":"auto",`} {
+		request, err := ReadToolRequest([]byte(`{"model":"m","messages":[{"role":"user","content":"a"},{"role":"assistant","content":"b"},{"role":"user","content":"c"}],"tools":[],` + members + `"stream":true}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		conversation, err := request.Compare(Digest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := request.ContinueBody(conversation, KeptAnswer{MessageID: "msg_1"})
+		want := `{"model":"m","messages":[{"role":"user","content":"c"}],` + members + `"thread":{"type":"continue","previous_message_id":"msg_1"},"stream":true}`
+		if err != nil || string(got) != want {
+			t.Errorf("got  %s\nwant %s", got, want)
 		}
 	}
 }
@@ -97,6 +128,7 @@ func TestAnswerReaderKeepsOnlyWhatItFollows(t *testing.T) {
 	}{
 		"whole":                 {open + end, true},
 		"with a ping":           {open + "data: {\"type\":\"ping\"}\n" + end, true},
+		"with a review":         {open + strings.Replace(end, `"}}`, `"},"safeguard_results":[{"type":"dangerous_tool_use"}]}`, 1), true},
 		"no end":                {open, false},
 		"an unknown event":      {open + "data: {\"type\":\"news\"}\n" + end, false},
 		"an unknown delta":      {open + "data: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"hologram_delta\"}}\n" + end, false},
