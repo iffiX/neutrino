@@ -16,6 +16,9 @@ import (
 
 const testModel = "claude-opus-5-6"
 
+// testReview is the form of the vendor's answer to auto mode's safeguards.
+const testReview = `[{"type":"dangerous_tool_use","status":{"type":"available","tool_uses":{"toolu_1":{"type":"evaluated","outcome":"not_flagged"}}}}]`
+
 // testHost plays the gateway: it answers the plugin's calls and keeps what
 // the plugin sent to the vendor and to the tool.
 type testHost struct {
@@ -26,6 +29,10 @@ type testHost struct {
 	fault func(n int, body string) error
 	// breaks ends each answer with an error.
 	breaks string
+
+	// headers are the tool's, and safeguards the field its next turn carries.
+	headers    http.Header
+	safeguards string
 
 	mu     sync.Mutex // guards what follows
 	sent   []string
@@ -41,6 +48,7 @@ func newTestHost(t *testing.T, config string) *testHost {
 		plugin:   NewGatewayPlugin(),
 		accounts: []pluginapi.HostAuthFileEntry{{AuthIndex: "1", Provider: "claude"}, {AuthIndex: "2", Provider: "codex"}},
 		models:   []pluginapi.HostAuthModels{{AuthIndex: "1", Models: []string{testModel}}, {AuthIndex: "2", Models: []string{"gpt"}}},
+		headers:  testHeaders,
 		events:   map[string][]string{},
 		closed:   make(chan string, 1),
 	}
@@ -107,7 +115,7 @@ func (h *testHost) answer(frame *wire.Frame) (any, error) {
 			event("content_block_start", `,"index":0,"content_block":{"type":"text","text":""}`),
 			event("content_block_delta", fmt.Sprintf(`,"index":0,"delta":{"type":"text_delta","text":"answer %d"}`, n)),
 			event("content_block_stop", `,"index":0`),
-			event("message_delta", `,"delta":{"stop_reason":"end_turn"}`) + event("message_stop", ""),
+			event("message_delta", `,"delta":{"stop_reason":"end_turn","safeguard_results":`+testReview+`}`) + event("message_stop", ""),
 		}
 		return pluginapi.HostModelStreamResponse{StatusCode: 200, StreamID: id}, nil
 	case pluginabi.MethodHostModelStreamRead:
@@ -150,9 +158,9 @@ func (h *testHost) turn(t *testing.T, messages ...string) (string, error) {
 	for i, text := range messages {
 		parts[i] = fmt.Sprintf(`{"role":%q,"content":[{"type":"text","text":%q}]}`, []string{"user", "assistant"}[i%2], text)
 	}
-	body := fmt.Sprintf(`{"model":%q,"max_tokens":9,"messages":[%s],"tools":[],"system":[{"type":"text","text":"s"}],"stream":true}`, testModel, strings.Join(parts, ","))
+	body := fmt.Sprintf(`{"model":%q,"max_tokens":9,"messages":[%s],"tools":[],"system":[{"type":"text","text":"s"}],%s"stream":true}`, testModel, strings.Join(parts, ","), h.safeguards)
 	var route pluginapi.ModelRouteResponse
-	if err := h.call(pluginabi.MethodModelRoute, routeCall{SourceFormat: "claude", RequestedModel: testModel, Stream: true, Headers: testHeaders, Body: []byte(body)}, &route); err != nil {
+	if err := h.call(pluginabi.MethodModelRoute, routeCall{SourceFormat: "claude", RequestedModel: testModel, Stream: true, Headers: h.headers, Body: []byte(body)}, &route); err != nil {
 		t.Fatal(err)
 	}
 	if !route.Handled {
@@ -161,7 +169,7 @@ func (h *testHost) turn(t *testing.T, messages ...string) (string, error) {
 	h.tool.Reset()
 	var answer streamAnswer
 	err := h.call(pluginabi.MethodExecutorExecuteStream, executorCall{
-		ExecutorRequest: pluginapi.ExecutorRequest{Model: testModel, Headers: testHeaders, OriginalRequest: []byte(body)},
+		ExecutorRequest: pluginapi.ExecutorRequest{Model: testModel, Headers: h.headers, OriginalRequest: []byte(body)},
 		StreamID:        "tool",
 	}, &answer)
 	if err != nil {
@@ -205,6 +213,26 @@ func TestNextTurnContinues(t *testing.T) {
 	}
 	if host.betas[1] != "claude-code-20250219,other,message-threads-2026-08-12" {
 		t.Fatalf("betas %s", host.betas[1])
+	}
+}
+
+func TestAutoModeContinues(t *testing.T) {
+	host := newTestHost(t, threadConfig)
+	manual, auto := host.headers, host.headers.Clone()
+	auto.Set("Anthropic-Beta", "claude-code-20250219,other,dangerous-tool-use-2026-09-03")
+	host.headers, host.safeguards = auto, `"safeguards":[{"classifier_context":{"live_cwd":"/a"}}],`
+	got, err := host.turn(t, "a")
+	if err != nil || !strings.Contains(got, `"safeguard_results":`+testReview) {
+		t.Fatalf("the tool got %q, %v", got, err)
+	}
+	host.safeguards = `"safeguards":[{"classifier_context":{"live_cwd":"/b"}}],`
+	if _, err = host.turn(t, "a", "answer 1", "b"); err != nil || !strings.Contains(host.sent[1], host.safeguards) || strings.Contains(host.sent[1], `"/a"`) {
+		t.Fatalf("sent %s, %v", host.sent[1], err)
+	}
+	// Manual mode names another set of anthropic-beta values.
+	host.headers, host.safeguards = manual, ""
+	if _, err = host.turn(t, "a", "answer 1", "b", "answer 2", "c"); err != nil || host.kinds() != "create continue create" {
+		t.Fatal(err)
 	}
 }
 
