@@ -37,6 +37,8 @@ Düzenleyiciler, Git depoları, notlar, konteynerler, AI kodlama araçları ve y
 
 </div>
 
+> **0.7.10 yolda**: Nötrinolar neredeyse ışık kadar hızlıdır; bilgisayarınızdaki yapay zekâ modellerinin de hızlanma vakti geldi. 0.7.10, yerel çıkarım hızını artırmaya odaklanıyor.
+
 ## Neutrino Hub nedir
 
 Neutrino Hub, kendi Windows, macOS veya Linux bilgisayarınızda çalışır ve programcılar ile öğrenciler için yapılmıştır. Üç şeyden oluşur:

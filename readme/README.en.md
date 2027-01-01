@@ -37,6 +37,8 @@ Editors, Git repositories, notes, containers, AI coding tools and local models i
 
 </div>
 
+> **Coming in 0.7.10**: neutrinos travel at almost the speed of light, and it is time the models on your computer picked up the pace too. 0.7.10 is all about faster local inference.
+
 ## What it is
 
 Neutrino Hub runs on your own Windows, macOS or Linux computer, built for programmers and students. It is three things:

@@ -37,6 +37,8 @@ Editoren, Git-Repositorys, Notizen, Container, AI-Programmierwerkzeuge und lokal
 
 </div>
 
+> **Ausblick auf 0.7.10**: Neutrinos sind fast so schnell wie das Licht. Höchste Zeit, dass auch die KI-Modelle auf Ihrem Rechner zulegen: Version 0.7.10 macht vor allem die lokale Inferenz schneller.
+
 ## Was Neutrino Hub ist
 
 Neutrino Hub läuft auf Ihrem eigenen Windows-, macOS- oder Linux-Rechner und ist für Programmierer und Studierende gemacht. Es besteht aus drei Dingen:
