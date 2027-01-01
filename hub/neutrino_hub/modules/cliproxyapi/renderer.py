@@ -41,6 +41,14 @@ KIND_TO_BLOCK = {
 KINDS_WITH_URL = ("openai", "xai")
 # The vendors whose accounts' requests the gateway compresses.
 COMPRESSED_VENDORS = ("claude", "codex")
+# The answers to a Codex account that refuse its WebSocket and not the account,
+# each a status and the texts it counts with: every 426 and 503, and a 403
+# that is empty or no JSON. The gateway tries the next account and rests none.
+SOCKET_REFUSALS = (
+    (426, (r"(?s).*",)),
+    (503, (r"(?s).*",)),
+    (403, (r"^\s*$", r"^\s*[^{\s]")),
+)
 
 
 class CliproxyApiConfigRenderer:
@@ -104,6 +112,18 @@ class CliproxyApiConfigRenderer:
             "upstream": {
                 vendor: {"upstream-request-compression": True}
                 for vendor in COMPRESSED_VENDORS
+            },
+            "oauth": {
+                "request-scoped-errors": {
+                    "codex": [
+                        {
+                            "status": status,
+                            "match-regexr": list(patterns),
+                            "action": "continue",
+                        }
+                        for status, patterns in SOCKET_REFUSALS
+                    ]
+                }
             },
         }
         if self._management_key:

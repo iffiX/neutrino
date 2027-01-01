@@ -1,5 +1,8 @@
 """The YAML renderer: provider buckets, aliases, and what gets left out."""
 
+import re
+
+import pytest
 import yaml
 
 from neutrino_hub.modules.cliproxyapi.config import CliproxyApiConfig
@@ -91,6 +94,32 @@ def test_the_accounts_requests_are_compressed():
         "claude": {"upstream-request-compression": True},
         "codex": {"upstream-request-compression": True},
     }
+
+
+@pytest.mark.parametrize(
+    ("status", "text", "is_rested"),
+    [
+        (426, "", False),
+        (426, '{"error": {"message": "websocket unavailable"}}', False),
+        (503, "upstream is busy\ntry later", False),
+        (403, "", False),
+        (403, "\n<!DOCTYPE html><html></html>", False),
+        (403, '{"detail": "This account may not use Codex."}', True),
+        (403, '\n {"detail": "This account may not use Codex."}', True),
+        (401, '{"error": {"code": "account_deactivated"}}', True),
+        (429, '{"error": {"type": "usage_limit_reached"}}', True),
+    ],
+)
+def test_a_refused_websocket_rests_no_codex_account(status, text, is_rested):
+    rules = _render([], {})["oauth"]["request-scoped-errors"]
+    assert list(rules) == ["codex"]
+    matched = [
+        rule["action"]
+        for rule in rules["codex"]
+        if rule["status"] == status
+        and any(re.search(pattern, text) for pattern in rule["match-regexr"])
+    ]
+    assert matched == ([] if is_rested else ["continue"])
 
 
 def test_disabled_and_keyless_providers_are_left_out():
