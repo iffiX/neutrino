@@ -21,6 +21,7 @@ from neutrino_hub.modules.ai_test.constants import (
     AI_TEST_SPEED_ANSWER_TOKENS,
     AI_TEST_SPEED_PROMPT_TOKENS,
     AI_TEST_SPEED_ROUNDS,
+    AI_TEST_SPEED_THOUGHT_TOKENS,
     AI_TEST_TOOL_ANSWER_ESTIMATE,
     AI_TEST_TOOL_ANSWER_TOKENS,
 )
@@ -33,9 +34,13 @@ from neutrino_hub.modules.ai_test.tool_questions import (
 
 FIRST_PROMPT = "Answer with the one word: ready"
 NOTES_TASK = (
-    "These are notes about a town. Write a story of at least 400 words that uses "
-    "some of them. Start with the story at once."
+    "These are notes about a town. Write a story of {length} that uses some of "
+    "them. Start with the story at once."
 )
+# More than a request lets a source write, so the limit ends the answer.
+LENGTH_PAST_LIMIT = "at least 400 words"
+# About AI_TEST_SPEED_ANSWER_TOKENS, for a limit that leaves room for thoughts.
+LENGTH_OF_ANSWER = "three short paragraphs"
 # What a tokenizer counts as about one token each.
 TOKEN_PATTERN = re.compile(r"[A-Za-z]+|\d|[^\sA-Za-z\d]")
 SUBJECTS = (
@@ -75,21 +80,25 @@ def first_body(model: str) -> dict:
     return _body(model, FIRST_PROMPT, AI_TEST_FIRST_ANSWER_TOKENS)
 
 
-def speed_body(model: str, context_length: int) -> dict:
+def speed_body(model: str, context_length: int, *, is_engine: bool) -> dict:
     """One request of the speed test.
 
     Args:
         model: The name the gateway is asked for.
         context_length: The most tokens the source takes; 0 for no limit.
+        is_engine: Whether the source is a machine's engine. Any other may
+            think unseen, and has room for it.
 
     Returns:
         A chat completions body.
     """
+    thought_tokens = 0 if is_engine else AI_TEST_SPEED_THOUGHT_TOKENS
     return _notes_body(
         model,
         context_length,
         AI_TEST_SPEED_PROMPT_TOKENS,
-        AI_TEST_SPEED_ANSWER_TOKENS,
+        AI_TEST_SPEED_ANSWER_TOKENS + thought_tokens,
+        LENGTH_PAST_LIMIT if is_engine else LENGTH_OF_ANSWER,
     )
 
 
@@ -108,6 +117,7 @@ def parallel_body(model: str, context_length: int) -> dict:
         context_length,
         AI_TEST_PARALLEL_PROMPT_TOKENS,
         AI_TEST_PARALLEL_ANSWER_TOKENS,
+        LENGTH_PAST_LIMIT,
     )
 
 
@@ -134,6 +144,8 @@ def tool_body(model: str, question: ToolQuestion) -> dict:
 
 def token_estimates() -> dict:
     """About how many tokens each kind takes, prompts and answers together.
+
+    Thoughts a source does not send are not in it.
 
     Returns:
         Kind to tokens.
@@ -164,14 +176,19 @@ def estimated_tokens(text: str) -> int:
 
 
 def _notes_body(
-    model: str, context_length: int, prompt_tokens: int, answer_tokens: int
+    model: str,
+    context_length: int,
+    prompt_tokens: int,
+    answer_tokens: int,
+    length: str,
 ) -> dict:
     """A request with notes to read and a story to write."""
     if context_length:
         room = int(context_length * AI_TEST_CONTEXT_SHARE) - answer_tokens
         prompt_tokens = min(prompt_tokens, room)
-    notes = _notes(prompt_tokens - estimated_tokens(NOTES_TASK))
-    return _body(model, f"{notes}\n\n{NOTES_TASK}", answer_tokens)
+    task = NOTES_TASK.format(length=length)
+    notes = _notes(prompt_tokens - estimated_tokens(task))
+    return _body(model, f"{notes}\n\n{task}", answer_tokens)
 
 
 def _notes(tokens: int) -> str:

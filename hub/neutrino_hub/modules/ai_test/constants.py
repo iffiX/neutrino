@@ -18,6 +18,9 @@ AI_TEST_FIRST_ANSWER_TOKENS = 64
 AI_TEST_SPEED_ROUNDS = 3
 AI_TEST_SPEED_PROMPT_TOKENS = 8000
 AI_TEST_SPEED_ANSWER_TOKENS = 256
+# What a speed request to an account or a provider may take on top of its
+# answer, for thoughts the source counts and does not send.
+AI_TEST_SPEED_THOUGHT_TOKENS = 2048
 AI_TEST_TOOL_ANSWER_TOKENS = 2048
 # How many requests each round of the parallel test sends at once.
 AI_TEST_PARALLEL_AGENTS = (1, 2, 4)
