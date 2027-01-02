@@ -562,7 +562,7 @@ def test_the_continued_requests_are_none_without_the_plugin(
         del kwargs
         assert (method, url) == (
             "GET",
-            "http://127.0.0.1:18317/v0/management/plugins/neutrino-gateway"
+            "http://127.0.0.1:18317/v0/management/plugins/neutrino-incremental"
             "/continued-requests",
         )
         return httpx.Response(status, json=body)
@@ -570,6 +570,31 @@ def test_the_continued_requests_are_none_without_the_plugin(
     monkeypatch.setattr(accounts_module.httpx, "request", request)
     client = CliproxyApiAccountClient(port=18317, management_key="mk-test")
     assert client.continued_requests() == listed
+
+
+def test_the_loaded_plugins_are_the_ones_the_configuration_turns_on(monkeypatch):
+    """One the gateway could not load and one it put aside after a crash do
+    not run, and one its configuration does not turn on is not listed."""
+    rows = [
+        {"id": "a", "enabled": True, "effective_enabled": True},
+        {"id": "b", "enabled": True, "effective_enabled": False},
+        {"id": "c", "enabled": True, "effective_enabled": True, "fused": True},
+        {"id": "d", "enabled": False, "effective_enabled": False},
+    ]
+    answers = [(200, {"plugins": rows}), (200, {}), (404, {})]
+
+    def request(method, url, **kwargs):
+        del kwargs
+        assert (method, url) == ("GET", "http://127.0.0.1:18317/v8/management/plugins")
+        status, body = answers.pop(0)
+        return httpx.Response(status, json=body)
+
+    monkeypatch.setattr(accounts_module.httpx, "request", request)
+    client = CliproxyApiAccountClient(port=18317, management_key="mk-test")
+
+    assert client.loaded_plugins() == {"a": True, "b": False, "c": False}
+    assert client.loaded_plugins() == {}
+    assert client.loaded_plugins() is None
 
 
 def test_merged_windows_put_5h_7d_and_month_first():

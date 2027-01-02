@@ -44,7 +44,8 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_AUTH_URL_V8_KINDS,
     CLIPROXYAPI_AUTH_URL_V8_PATH,
     CLIPROXYAPI_CODEX_ACCOUNT_HEADER,
-    CLIPROXYAPI_CONTINUED_REQUESTS_PATH,
+    CLIPROXYAPI_CONTINUED_REQUESTS_ROUTE,
+    CLIPROXYAPI_LOADED_PLUGINS_PATH,
     CLIPROXYAPI_LOGIN_KINDS,
     CLIPROXYAPI_MODEL_DEFINITIONS_PATH,
     CLIPROXYAPI_OAUTH_CALLBACK_PATH,
@@ -57,6 +58,7 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_WINDOW_SIGNAL,
     CLIPROXYAPI_WEBSOCKET_PROVIDER,
 )
+from neutrino_hub.modules.cliproxyapi.plugins import CLIPROXYAPI_INCREMENTAL
 from neutrino_hub.utils import constants
 from neutrino_hub.utils.json_file import write_generated
 
@@ -365,19 +367,38 @@ class CliproxyApiAccountClient:
         )
 
     def continued_requests(self) -> "frozenset | None":
-        """The requests the gateway plugin sent as their new messages alone.
+        """The requests the incremental plugin sent as their new messages alone.
 
         Returns:
             The gateway's ids of the newest ones; None while the plugin is
             off or the gateway does not answer.
         """
         try:
-            listed = self._call("GET", CLIPROXYAPI_CONTINUED_REQUESTS_PATH).get(
-                "requests"
-            )
+            listed = self._call(
+                "GET",
+                CLIPROXYAPI_INCREMENTAL.route(CLIPROXYAPI_CONTINUED_REQUESTS_ROUTE),
+            ).get("requests")
         except AiAccountRefusedError:
             return None
         return frozenset(map(str, listed)) if isinstance(listed, list) else None
+
+    def loaded_plugins(self) -> "dict | None":
+        """The plugins the gateway's configuration turns on, and whether each runs.
+
+        Returns:
+            Plugin id to whether the gateway loaded it and has not put it
+            aside since; None while the gateway does not answer.
+        """
+        try:
+            listed = self._call("GET", CLIPROXYAPI_LOADED_PLUGINS_PATH).get("plugins")
+        except AiAccountRefusedError:
+            return None
+        return {
+            str(entry.get("id")): bool(entry.get("effective_enabled"))
+            and not entry.get("fused")
+            for entry in (listed if isinstance(listed, list) else [])
+            if isinstance(entry, dict) and entry.get("enabled")
+        }
 
     def set_disabled(self, name: str, *, is_disabled: bool) -> None:
         """Pause an account, or resume it; the token file keeps the state across restarts.

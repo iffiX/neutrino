@@ -2,6 +2,9 @@
 
 import json
 
+import pytest
+
+from neutrino_hub.exceptions import VaultLockedError
 from neutrino_hub.web import app
 from tests.conftest import unlock_vault
 
@@ -42,3 +45,30 @@ def test_a_locked_vault_leaves_the_file_for_a_later_start(monkeypatch, tmp_path)
     app._seal_wifi_passphrases()
 
     assert path.read_text() == before
+
+
+class _Applier:
+    """The gateway applier, whose start answers or raises what it is given."""
+
+    def __init__(self, outcome):
+        self.outcome = outcome
+
+    def settle_plugins(self) -> str:
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        return self.outcome
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    ["", "reloaded", OSError("full"), ValueError("bad"), VaultLockedError()],
+)
+def test_no_trouble_with_the_gateway_s_plugins_stops_the_start(
+    monkeypatch, caplog, outcome
+):
+    monkeypatch.setattr(app, "CliproxyApiConfigApplier", lambda: _Applier(outcome))
+    caplog.set_level("INFO")
+
+    app._settle_gateway_plugins()
+
+    assert bool(caplog.records) is (outcome != "")

@@ -2,8 +2,8 @@
 
 Deliberately thin, like the git server's. The upstream providers live in the
 credentials store — this holds only what CLIProxyAPI needs beyond them: where
-to listen, the client keys handed to devices, and the key of each managed
-device whose CloudCLI module is enabled.
+to listen, the client keys handed to devices, the key of each managed device
+whose CloudCLI module is enabled, and the plugins' switches.
 
 Parsing and validation, plus the seal a client key is stored under: the
 material never sits in the file, so a backup of ``config/`` carries none.
@@ -21,6 +21,10 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_DEFAULT_PORT,
     CLIPROXYAPI_ID_BYTES,
 )
+from neutrino_hub.modules.cliproxyapi.plugins import (
+    CLIPROXYAPI_PLUGINS,
+    CliproxyApiPlugin,
+)
 from neutrino_hub.modules.credentials.vault import seal_bytes, unseal_bytes
 
 
@@ -37,6 +41,17 @@ def _has_seal(entry) -> bool:
         return False
     sealed = entry.get("key_sealed")
     return isinstance(sealed, dict) and bool(sealed.get("nonce") and sealed.get("data"))
+
+
+def _stored_switches(held) -> dict[str, bool]:
+    """The plugins' stored switches, without a key the plugin table does not have."""
+    held = held if isinstance(held, dict) else {}
+    return {
+        plugin.key: held[plugin.key]["is_enabled"]
+        for plugin in CLIPROXYAPI_PLUGINS
+        if isinstance(held.get(plugin.key), dict)
+        and isinstance(held[plugin.key].get("is_enabled"), bool)
+    }
 
 
 @dataclass
@@ -135,6 +150,8 @@ class CliproxyApiConfig:
             gateway that asks nobody for a key.
         default_model: The default model the AI page's Access panel saved;
             empty while none is saved.
+        plugin_switches: Plugin key to the switch a person moved. A plugin
+            with no entry takes its default.
     """
 
     listen_port: int = CLIPROXYAPI_DEFAULT_PORT
@@ -142,6 +159,7 @@ class CliproxyApiConfig:
     hub_key: "CliproxyApiClientKey | None" = None
     device_keys: dict[str, CliproxyApiClientKey] = field(default_factory=dict)
     default_model: str = ""
+    plugin_switches: dict[str, bool] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, data: dict) -> "CliproxyApiConfig":
@@ -163,6 +181,7 @@ class CliproxyApiConfig:
                 if _has_seal(entry)
             },
             default_model=str(data.get("default_model", "") or ""),
+            plugin_switches=_stored_switches(data.get("plugins")),
         )
 
     def to_dict(self) -> dict:
@@ -174,7 +193,43 @@ class CliproxyApiConfig:
                 device_id: key.to_dict() for device_id, key in self.device_keys.items()
             },
             "default_model": self.default_model,
+            "plugins": {
+                key: {"is_enabled": is_enabled}
+                for key, is_enabled in self.plugin_switches.items()
+            },
         }
+
+    def is_plugin_enabled(self, plugin: CliproxyApiPlugin) -> bool:
+        """Whether a plugin's switch is on.
+
+        Args:
+            plugin: A row of the plugin table.
+
+        Returns:
+            The switch a person moved, else the plugin's default.
+        """
+        return self.plugin_switches.get(plugin.key, plugin.is_enabled_by_default)
+
+    def switch_plugins(self, switches: dict[str, bool]) -> bool:
+        """Move the plugins' switches. One left where it is stores nothing.
+
+        Args:
+            switches: Plugin key to the switch.
+
+        Returns:
+            Whether a switch moved.
+
+        Raises:
+            KeyError: For a key the plugin table does not have.
+        """
+        rows = {plugin.key: plugin for plugin in CLIPROXYAPI_PLUGINS}
+        moved = {
+            key: is_enabled
+            for key, is_enabled in switches.items()
+            if self.is_plugin_enabled(rows[key]) != is_enabled
+        }
+        self.plugin_switches.update(moved)
+        return bool(moved)
 
     def resolved_default_model(self, models) -> str:
         """The default model the hub sends its readers.

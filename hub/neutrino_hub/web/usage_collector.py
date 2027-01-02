@@ -165,7 +165,7 @@ class PanelUsageCollector:
     def _count_thread_turns(
         self, records: list, *, port: int, management_key: str
     ) -> None:
-        """Count the records' Claude Code turns while the gateway plugin is on."""
+        """Count the records' Claude Code turns while the incremental plugin is on."""
         turns = claude_code_turns(records, self._account_ids)
         if not turns:
             return

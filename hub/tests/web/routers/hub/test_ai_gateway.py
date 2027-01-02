@@ -16,10 +16,12 @@ from fastapi.testclient import TestClient
 
 from neutrino_hub.exceptions import AgentOfflineError, VaultLockedError
 from neutrino_hub.modules.cliproxyapi import accounts as accounts_module
+from neutrino_hub.modules.cliproxyapi import config as config_module
 from neutrino_hub.modules.cliproxyapi import ops as cliproxyapi_ops
 from neutrino_hub.modules.cliproxyapi.accounts import CliproxyApiAccountClient
 from neutrino_hub.modules.cliproxyapi import usage_store as usage_store_module
 from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiConfigApplier
+from neutrino_hub.modules.cliproxyapi.plugins import CliproxyApiPlugin, no_settings
 from neutrino_hub.modules.cliproxyapi.thread_turns import (
     add_thread_turns,
     read_thread_turns,
@@ -38,7 +40,7 @@ from tests.conftest import unlock_vault
 
 LOGIN_PATH = "/api/hub/ai/gateway/account_login"
 ORDER_PATH = "/api/hub/ai/gateway/account/order/set"
-CONTINUED_PATH = "/v0/management/plugins/neutrino-gateway/continued-requests"
+CONTINUED_PATH = "/v0/management/plugins/neutrino-incremental/continued-requests"
 
 
 # --- the client keys: sealed where they are stored, whole where shown ---
@@ -266,6 +268,117 @@ def test_a_port_change_applies_the_gateway_and_keeps_the_default_model(
     assert model_client.handed == []
     assert _stored(tmp_path)["listen_port"] == 9317
     assert _stored(tmp_path)["default_model"] == "m2"
+
+
+@pytest.fixture
+def plugin_client(model_client, monkeypatch):
+    """The gateway routes on a hub whose package has two plugins, the gateway
+    running and each hand-over of the switches counted."""
+    rows = tuple(
+        CliproxyApiPlugin(
+            key=key,
+            priority=priority,
+            is_enabled_by_default=True,
+            configure=no_settings,
+        )
+        for key, priority in (("late", 1), ("early", 2))
+    )
+    monkeypatch.setattr(config_module, "CLIPROXYAPI_PLUGINS", rows)
+    monkeypatch.setattr(cliproxyapi_router, "carried_plugins", lambda: list(rows))
+    monkeypatch.setattr(
+        SystemdServiceController,
+        "status",
+        lambda self, name: type("Service", (), {"is_active": True})(),
+    )
+    monkeypatch.setattr(
+        CliproxyApiConfigApplier, "probe", lambda self, **asked: (True, None, [])
+    )
+    model_client.loaded = {"neutrino-late": True, "neutrino-early": True}
+    monkeypatch.setattr(
+        CliproxyApiAccountClient, "loaded_plugins", lambda self: model_client.loaded
+    )
+    model_client.switched = []
+    monkeypatch.setattr(
+        CliproxyApiConfigApplier,
+        "apply_plugins",
+        lambda self: model_client.switched.append(1),
+    )
+    return model_client
+
+
+def _plugin_view(key, is_enabled=True, fault=None) -> dict:
+    return {"key": key, "is_enabled": is_enabled, "fault": fault}
+
+
+def test_the_plugins_are_listed_in_the_table_s_order(plugin_client):
+    plugins = plugin_client.get("/api/hub/ai/gateway").json()["plugins"]
+
+    assert plugins == [_plugin_view("late"), _plugin_view("early")]
+
+
+def test_a_plugin_that_did_not_load_has_its_fault_while_its_switch_is_on(plugin_client):
+    not_loaded = {"code": "plugin_not_loaded", "params": {}}
+    plugin_client.loaded = {"neutrino-late": False}
+
+    def plugins() -> list:
+        return plugin_client.get("/api/hub/ai/gateway").json()["plugins"]
+
+    assert plugins() == [
+        _plugin_view("late", fault=not_loaded),
+        _plugin_view("early", fault=not_loaded),
+    ]
+    plugin_client.loaded = None
+    assert plugins() == [_plugin_view("late"), _plugin_view("early")]
+    plugin_client.loaded = {"neutrino-early": True}
+    switched = plugin_client.post(
+        "/api/hub/ai/gateway/set",
+        json={"plugins": [{"key": "late", "is_enabled": False}]},
+    )
+    assert switched.json()["plugins"] == [
+        _plugin_view("late", is_enabled=False),
+        _plugin_view("early"),
+    ]
+
+
+def test_the_page_s_whole_form_reaches_the_gateway_only_when_something_moved(
+    plugin_client, tmp_path
+):
+    """The page sends the port and every switch at each Apply."""
+    form = {
+        "listen_port": 8317,
+        "plugins": [
+            {"key": "late", "is_enabled": True},
+            {"key": "early", "is_enabled": True},
+        ],
+    }
+
+    assert plugin_client.post("/api/hub/ai/gateway/set", json=form).status_code == 200
+    assert (plugin_client.applied, plugin_client.switched) == ([], [])
+
+    form["plugins"][1]["is_enabled"] = False
+    plugin_client.post("/api/hub/ai/gateway/set", json=form)
+    assert (plugin_client.applied, plugin_client.switched) == ([], [1])
+    assert _stored(tmp_path)["plugins"] == {"early": {"is_enabled": False}}
+
+    form["listen_port"] = 9317
+    form["plugins"][1]["is_enabled"] = True
+    plugin_client.post("/api/hub/ai/gateway/set", json=form)
+    assert (plugin_client.applied, plugin_client.switched) == ([1], [1])
+
+
+def test_an_unknown_plugin_is_refused_and_nothing_is_written(plugin_client, tmp_path):
+    response = plugin_client.post(
+        "/api/hub/ai/gateway/set",
+        json={"listen_port": 9317, "plugins": [{"key": "gone", "is_enabled": True}]},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == {
+        "code": "plugin_unknown",
+        "params": {"key": "gone"},
+    }
+    assert not (tmp_path / CONFIG_RELATIVE).exists()
+    assert (plugin_client.applied, plugin_client.switched) == ([], [])
 
 
 def test_the_view_says_whether_an_installed_ayakaleaf_follows_the_default_model(
