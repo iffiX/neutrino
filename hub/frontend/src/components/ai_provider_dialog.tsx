@@ -69,7 +69,7 @@ interface AiProviderDialogProps {
   vendors: AiVendorView[];
   /** The provider to edit; a new one without it. */
   initial?: AiProviderView;
-  onSaved: (provider: AiProviderView) => void;
+  onSaved: () => void;
   onCancel: () => void;
 }
 
@@ -159,13 +159,13 @@ export function AiProviderDialog({
         secret_id: secretId,
         models: parseModels(modelsText),
       };
-      const saved = isEditing
-        ? await apiPost<AiProviderView>("/hub/ai/provider/set", {
+      await (isEditing
+        ? apiPost<AiProviderView>("/hub/ai/provider/set", {
             provider_id: initial.id,
             ...payload,
           })
-        : await apiPost<AiProviderView>("/hub/ai/provider/add", payload);
-      onSaved(saved);
+        : apiPost<AiProviderView>("/hub/ai/provider/add", payload));
+      onSaved();
     } catch (cause: unknown) {
       setError(describeError(cause));
     } finally {

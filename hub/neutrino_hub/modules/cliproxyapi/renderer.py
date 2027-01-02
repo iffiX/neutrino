@@ -8,9 +8,9 @@ Messages protocol, ``openai`` the Responses protocol, ``gemini`` Google's,
 OpenAI-compatible chat endpoint. Each machine's engine is an
 OpenAI-compatible entry of its own among them, with the engine's key.
 
-Each entry written is a tier of its own: ``priority`` -1 for the first of the
-serving order, -2 for the second and on down the list, below the accounts at
-1 and up (hub_components/ai.md, "How a request routes").
+The entries of one level have one ``priority``: -1 for the first level written,
+-2 for the second and so on, below the accounts at 1 and up
+(hub_components/ai.md, "How a request routes").
 
 Pure: state in, text out. The client keys arrive already resolved from the
 vault; the device keys are opened through the configuration they belong to.
@@ -23,6 +23,7 @@ import yaml
 from neutrino_hub.modules.cliproxyapi.config import CliproxyApiConfig
 from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_AUTH_DIR,
+    CLIPROXYAPI_CONVERSATION_TTL,
     CLIPROXYAPI_ENGINE_API_PATH,
     CLIPROXYAPI_LISTEN_HOST,
     CLIPROXYAPI_PLUGIN_DIR,
@@ -39,6 +40,8 @@ KIND_TO_BLOCK = {
     "xai": "xai-api-key",
     "meta": "meta-api-key",
 }
+# The block of every other kind and of the machines' engines.
+COMPATIBLE_BLOCK = "openai-compatibility"
 # The kinds whose entry the gateway drops when it names no base URL.
 KINDS_WITH_URL = ("openai", "xai")
 # The vendors whose accounts' requests the gateway compresses.
@@ -64,7 +67,7 @@ class CliproxyApiConfigRenderer:
         api_keys: dict[str, str],
         client_keys: list[str],
         management_key: str,
-        order: list[str],
+        levels: list[list[str]],
         module_keys: "list[str] | tuple" = (),
         engines: "list[dict] | tuple" = (),
         plugins: "list[CliproxyApiPlugin] | tuple" = (),
@@ -78,8 +81,8 @@ class CliproxyApiConfigRenderer:
             client_keys: The resolved client keys devices authenticate with.
             management_key: The resolved management API key; empty renders
                 with the management API and usage metering off.
-            order: Every provider's id in serving order, as
-                :meth:`AiProviderRegistry.serving_order` gives it; an id of
+            levels: The ids of the providers and the engines by level, as
+                :meth:`AiProviderRegistry.levels` gives them; an id of
                 neither list is passed over.
             module_keys: The resolved keys of the container modules that use
                 the gateway, read from each device's module file.
@@ -93,7 +96,7 @@ class CliproxyApiConfigRenderer:
         self._api_keys = api_keys
         self._client_keys = client_keys
         self._management_key = management_key
-        self._order = list(order)
+        self._levels = list(levels)
         self._module_keys = list(module_keys)
         self._engines = list(engines)
         self._plugins = list(plugins)
@@ -114,6 +117,13 @@ class CliproxyApiConfigRenderer:
                 *self._module_keys,
             ],
             "logging-to-file": False,
+            "routing": {
+                "strategy": "round-robin",
+                "session-affinity": True,
+                "session-affinity-ttl": CLIPROXYAPI_CONVERSATION_TTL,
+                "session-affinity-subagents": False,
+                "session-affinity-rebind-on": "quota",
+            },
             "upstream": {
                 vendor: {"upstream-request-compression": True}
                 for vendor in COMPRESSED_VENDORS
@@ -142,49 +152,14 @@ class CliproxyApiConfigRenderer:
                 "disable-control-panel": True,
                 "secret-key": self._management_key,
             }
-        compatibility = []
+        entries = self._entries()
         priority = 0
-        stored = {provider.id: provider for provider in self._providers}
-        generated = {
-            engine_provider_id(engine["module"], engine["device_id"]): engine
-            for engine in self._engines
-        }
-        for provider_id in self._order:
-            if provider_id in generated:
+        for level in self._levels:
+            written = [entries[id_] for id_ in level if id_ in entries]
+            if written:
                 priority -= 1
-                compatibility.append(
-                    _engine_entry(generated[provider_id], priority=priority)
-                )
-                continue
-            provider = stored.get(provider_id)
-            api_key = self._api_keys.get(provider_id, "")
-            if provider is None or not provider.is_enabled or not api_key:
-                continue
-            priority -= 1
-            if provider.kind in KIND_TO_BLOCK:
-                entry = {"api-key": api_key, "priority": priority}
-                base_url = provider.base_url
-                if not base_url and provider.kind in KINDS_WITH_URL:
-                    base_url = AI_KIND_VENDORS[provider.kind][0]
-                if base_url:
-                    entry["base-url"] = base_url
-                models = self._models(provider)
-                if models:
-                    entry["models"] = models
-                document.setdefault(KIND_TO_BLOCK[provider.kind], []).append(entry)
-            else:
-                entry = {
-                    "name": _slug(provider.name),
-                    "base-url": provider.base_url,
-                    "api-key-entries": [{"api-key": api_key}],
-                    "priority": priority,
-                }
-                models = self._models(provider)
-                if models:
-                    entry["models"] = models
-                compatibility.append(entry)
-        if compatibility:
-            document["openai-compatibility"] = compatibility
+            for block, entry in written:
+                document.setdefault(block, []).append({**entry, "priority": priority})
         plugins = self._plugin_entries()
         if plugins:
             document["plugins"] = {
@@ -223,6 +198,42 @@ class CliproxyApiConfigRenderer:
             if self._config.is_plugin_enabled(plugin)
         }
 
+    def _entries(self) -> dict:
+        """Each engine and each provider turned on with a key, by its id: the block and the entry, with no level."""
+        entries = {
+            engine_provider_id(engine["module"], engine["device_id"]): (
+                COMPATIBLE_BLOCK,
+                _engine_entry(engine),
+            )
+            for engine in self._engines
+        }
+        for provider in self._providers:
+            api_key = self._api_keys.get(provider.id, "")
+            if provider.is_enabled and api_key:
+                block = KIND_TO_BLOCK.get(provider.kind, COMPATIBLE_BLOCK)
+                entries[provider.id] = (block, self._provider_entry(provider, api_key))
+        return entries
+
+    def _provider_entry(self, provider: AiProviderRecord, api_key: str) -> dict:
+        """The entry of one stored provider."""
+        if provider.kind in KIND_TO_BLOCK:
+            entry = {"api-key": api_key}
+            base_url = provider.base_url
+            if not base_url and provider.kind in KINDS_WITH_URL:
+                base_url = AI_KIND_VENDORS[provider.kind][0]
+            if base_url:
+                entry["base-url"] = base_url
+        else:
+            entry = {
+                "name": _slug(provider.name),
+                "base-url": provider.base_url,
+                "api-key-entries": [{"api-key": api_key}],
+            }
+        models = self._models(provider)
+        if models:
+            entry["models"] = models
+        return entry
+
     def _models(self, provider: AiProviderRecord) -> list[dict]:
         models = []
         for entry in provider.models:
@@ -248,7 +259,7 @@ def engine_entry_name(module: str, device_id: str) -> str:
 
 
 def engine_provider_id(module: str, device_id: str) -> str:
-    """The id one machine's engine has in the serving order and as a usage cell's upstream.
+    """The id one machine's engine has in the levels and as a usage cell's upstream.
 
     Args:
         module: The engine.
@@ -260,13 +271,12 @@ def engine_provider_id(module: str, device_id: str) -> str:
     return f"{module}:{device_id}"
 
 
-def _engine_entry(engine: dict, *, priority: int) -> dict:
+def _engine_entry(engine: dict) -> dict:
     """The entry of a provider generated from one machine's engine."""
     entry = {
         "name": engine_entry_name(engine["module"], engine["device_id"]),
         "base-url": f"http://{engine['address']}{CLIPROXYAPI_ENGINE_API_PATH}",
         "models": [{"name": name, "alias": name} for name in engine["models"]],
-        "priority": priority,
     }
     if engine["key"]:
         entry["api-key-entries"] = [{"api-key": engine["key"]}]

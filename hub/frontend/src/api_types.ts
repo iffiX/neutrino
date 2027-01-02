@@ -786,8 +786,8 @@ export interface CliproxyApiQuotaWindowView {
 /** Every account, and the sign-ins this gateway build actually offers. */
 export interface CliproxyApiAccountsResponse {
   accounts: CliproxyApiAccountView[];
-  /** The names of each level of two or more; absent reads as none. */
-  merged_levels?: string[][];
+  /** The accounts' names by level, the first level served first. */
+  levels: string[][];
   login_kinds: string[];
 }
 
@@ -818,15 +818,14 @@ export interface CliproxyApiLoginStateView {
   message: string;
 }
 
-/** `GET /api/hub/ai`: the providers, the order the gateway tries them in,
+/** `GET /api/hub/ai`: the providers, the levels the gateway serves from,
  * and the vendor presets. */
 export interface AiProvidersResponse {
   providers: AiProviderView[];
   /** The ids of the stored providers and, as `<module>:<device id>`, of the
-   * machines' engines, one not running now among them. */
-  order: string[];
-  /** The ids of each level of two or more; absent reads as none. */
-  merged_levels?: string[][];
+   * machines' engines, one not running now among them, by level. The first
+   * level serves first. */
+  levels: string[][];
   vendors: AiVendorView[];
 }
 
@@ -1041,9 +1040,10 @@ export interface AiTestResultRemove {
   result_ids: string[];
 }
 
-/** The serving order write: every provider id, in the order tried. */
-export interface AiProviderOrderUpdate {
-  provider_ids: string[];
+/** The write of the levels the gateway serves from: the accounts', or the
+ * providers' and the machines' engines'. */
+export interface AiSourceLevelsUpdate {
+  levels: string[][];
 }
 
 export type AiUsageRange = "day" | "week" | "month" | "year";
@@ -1143,6 +1143,9 @@ export interface AiUsageResponse {
   keys: AiUsageKey[];
   providers: AiUsageProvider[];
   models: AiUsageModel[];
+  /** How many CNY one USD is, for a sort by cost; null until the hub first
+   * read a rate. */
+  cny_per_usd: number | null;
 }
 
 /** The gateway's journal tail, most recent line last. */

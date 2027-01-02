@@ -143,55 +143,49 @@ def test_a_reference_to_another_kind_is_refused(client):
     assert refused.json()["detail"]["code"] == "unknown_credential"
 
 
-def test_the_stored_order_is_the_served_order(client):
-    first = client.post(
-        "/api/hub/ai/provider/add",
-        json={"name": "first", "kind": "custom", "base_url": ""},
-    ).json()
-    second = client.post(
-        "/api/hub/ai/provider/add",
-        json={"name": "second", "kind": "custom", "base_url": ""},
-    ).json()
-    listed = client.get("/api/hub/ai").json()["providers"]
-    assert [p["id"] for p in listed] == [first["id"], second["id"]]
+LEVEL_PATH = "/api/hub/ai/provider/level/set"
 
-    reordered = client.post(
-        "/api/hub/ai/provider/order/set",
-        json={"provider_ids": [second["id"], first["id"]]},
-    )
-    assert reordered.status_code == 200
-    assert [p["id"] for p in reordered.json()["providers"]] == [
-        second["id"],
-        first["id"],
+
+def added(client, *names) -> list:
+    """Each new provider's id, one provider per name."""
+    return [
+        client.post(
+            "/api/hub/ai/provider/add",
+            json={"name": name, "kind": "custom", "base_url": ""},
+        ).json()["id"]
+        for name in names
     ]
-    listed = client.get("/api/hub/ai").json()["providers"]
-    assert [p["id"] for p in listed] == [second["id"], first["id"]]
 
 
-def test_an_order_that_is_not_a_permutation_is_refused(client):
-    stored = client.post(
-        "/api/hub/ai/provider/add",
-        json={"name": "only", "kind": "custom", "base_url": ""},
-    ).json()
+def test_the_levels_that_are_set_are_the_levels_served(client):
+    first, second, third = added(client, "first", "second", "third")
+    listed = client.get("/api/hub/ai").json()
+    assert [p["id"] for p in listed["providers"]] == [first, second, third]
+    assert listed["levels"] == [[first], [second], [third]]
 
-    refused = client.post(
-        "/api/hub/ai/provider/order/set", json={"provider_ids": ["absent"]}
-    )
+    answer = client.post(LEVEL_PATH, json={"levels": [[third], [second, first]]})
+
+    assert answer.status_code == 200
+    assert answer.json()["levels"] == [[third], [second, first]]
+    assert [p["id"] for p in answer.json()["providers"]] == [third, second, first]
+    assert client.get("/api/hub/ai").json() == answer.json()
+
+
+def test_levels_that_do_not_hold_every_id_once_are_refused(client):
+    (stored,) = added(client, "only")
+
+    refused = client.post(LEVEL_PATH, json={"levels": [["absent"]]})
     assert refused.status_code == 400
     assert refused.json()["detail"] == {
-        "code": "provider_order_mismatch",
-        "params": {"missing": [stored["id"]], "unknown": ["absent"], "duplicate": []},
+        "code": "provider_level_mismatch",
+        "params": {"missing": [stored], "unknown": ["absent"], "duplicate": []},
     }
 
-    doubled = client.post(
-        "/api/hub/ai/provider/order/set",
-        json={"provider_ids": [stored["id"], stored["id"]]},
-    )
+    doubled = client.post(LEVEL_PATH, json={"levels": [[stored], [stored]]})
     assert doubled.status_code == 400
-    assert doubled.json()["detail"]["params"]["duplicate"] == [stored["id"]]
+    assert doubled.json()["detail"]["params"]["duplicate"] == [stored]
 
-    listed = client.get("/api/hub/ai").json()["providers"]
-    assert [p["id"] for p in listed] == [stored["id"]]
+    assert client.get("/api/hub/ai").json()["levels"] == [[stored]]
 
 
 def engine(device_id, address, model, *, module="ollama") -> dict:
@@ -205,50 +199,49 @@ def engine(device_id, address, model, *, module="ollama") -> dict:
     }
 
 
-def test_the_machines_engines_and_the_providers_are_one_order(client):
-    relay = client.post(
-        "/api/hub/ai/provider/add",
-        json={"name": "relay", "kind": "custom", "base_url": ""},
-    ).json()["id"]
+def test_the_machines_engines_and_the_providers_share_the_levels(client):
+    (relay,) = added(client, "relay")
     first, second = (DeviceRegistry().create(name).id for name in ("one", "two"))
     write_engines([engine(first, "127.0.0.1:40001", "a:1")])
-    # A machine the order lacks comes before the stored providers.
-    assert client.get("/api/hub/ai").json()["order"] == [f"ollama:{first}", relay]
+    # A machine the levels lack is one of its own before the stored providers.
+    assert client.get("/api/hub/ai").json()["levels"] == [[f"ollama:{first}"], [relay]]
 
-    wanted = [relay, f"ollama:{second}", f"ollama:{first}"]
-    saved = client.post("/api/hub/ai/provider/order/set", json={"provider_ids": wanted})
+    write_engines(
+        [
+            engine(first, "127.0.0.1:40001", "a:1"),
+            engine(second, "127.0.0.1:40002", "a:1"),
+        ]
+    )
+    wanted = [[relay, f"ollama:{second}"], [f"ollama:{first}"]]
+    saved = client.post(LEVEL_PATH, json={"levels": wanted})
     assert saved.status_code == 200
-    assert saved.json()["order"] == wanted
+    assert saved.json()["levels"] == wanted
 
     # A machine with no engine now keeps its place; a new one goes to the
     # top, a new provider to the end.
     write_engines([])
-    added = client.post(
-        "/api/hub/ai/provider/add",
-        json={"name": "late", "kind": "custom", "base_url": ""},
-    ).json()["id"]
+    (late,) = added(client, "late")
     third = DeviceRegistry().create("three").id
     write_engines([engine(third, "127.0.0.1:40003", "a:1")])
-    assert client.get("/api/hub/ai").json()["order"] == [
-        f"ollama:{third}",
+    assert client.get("/api/hub/ai").json()["levels"] == [
+        [f"ollama:{third}"],
         *wanted,
-        added,
+        [late],
     ]
 
-    # A provider removed and a machine removed leave the order.
+    # A provider removed and a machine removed leave the levels, and the level
+    # they shared goes with them.
     client.post("/api/hub/ai/provider/remove", json={"provider_id": relay})
     DeviceRegistry().forget(second)
-    assert client.get("/api/hub/ai").json()["order"] == [
-        f"ollama:{third}",
-        f"ollama:{first}",
-        added,
+    assert client.get("/api/hub/ai").json()["levels"] == [
+        [f"ollama:{third}"],
+        [f"ollama:{first}"],
+        [late],
     ]
 
 
-def test_an_order_naming_no_machine_of_the_hub_is_refused(client):
-    refused = client.post(
-        "/api/hub/ai/provider/order/set", json={"provider_ids": ["ollama:absent"]}
-    )
+def test_levels_naming_no_machine_of_the_hub_are_refused(client):
+    refused = client.post(LEVEL_PATH, json={"levels": [["ollama:absent"]]})
 
     assert refused.status_code == 400
     assert refused.json()["detail"]["params"]["unknown"] == ["ollama:absent"]

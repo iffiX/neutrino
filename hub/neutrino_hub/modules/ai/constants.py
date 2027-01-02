@@ -93,10 +93,12 @@ AI_PRICES_PATH = "ai/prices.json"
 # The price list carried in the package, made from models.dev with each
 # release.
 AI_PRICES_SNAPSHOT_PATH = UTILS_DATA_DIR / "model_prices.json"
-# Where the hub reads the price list, and how often.
+# How often the price list and the exchange rate are read, and how soon after
+# a read that failed.
+AI_DAILY_READ_INTERVAL_S = 24 * 3600
+AI_DAILY_READ_RETRY_S = 3600
+# Where the hub reads the price list.
 AI_PRICES_URL = "https://models.dev/api.json"
-AI_PRICES_INTERVAL_S = 24 * 3600
-AI_PRICES_RETRY_S = 3600
 AI_PRICES_READ_TIMEOUT_S = 60
 # The checks a downloaded price list passes before it replaces the copy in
 # force.
@@ -105,6 +107,17 @@ AI_PRICES_MIN_MODELS = 50
 AI_PRICES_MIN_SNAPSHOT_RATIO = 0.5
 # The four prices of a model, per million tokens.
 AI_PRICE_FIELDS = ("input", "output", "cache_read", "cache_write")
+# Where the hub reads the exchange rate, each asked in turn, and the checks a
+# list passes.
+AI_RATE_URLS = (
+    "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.min.json",
+    "https://latest.currency-api.pages.dev/v1/currencies/usd.min.json",
+    "https://registry.npmmirror.com/@fawazahmed0/currency-api/latest/files/v1/currencies/usd.min.json",
+)
+AI_RATE_READ_TIMEOUT_S = 15
+AI_RATE_LIMIT_BYTES = 256 * 1024
+AI_RATE_CNY_MIN = 2
+AI_RATE_CNY_MAX = 20
 # What a person may set: a currency, and two numbers in a range with at most
 # so many decimals.
 AI_PRICE_CURRENCIES = ("USD", "CNY")

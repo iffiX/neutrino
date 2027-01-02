@@ -393,7 +393,10 @@ export function AiPage() {
 
         {usage.data !== null ? (
           usageView === "providers" ? (
-            <AiUsageProviders providers={usage.data.providers} />
+            <AiUsageProviders
+              providers={usage.data.providers}
+              cnyPerUsd={usage.data.cny_per_usd}
+            />
           ) : usageView === "keys" ? (
             <AiUsageKeys keys={usage.data.keys} />
           ) : (

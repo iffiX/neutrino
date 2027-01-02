@@ -38,7 +38,8 @@ PAGE_PATH = FRONTEND_SRC_DIR / "pages/ai_page.tsx"
 UI_TEXT = HUB_DIR.parent / "skills/core-code-author/design/ui/ui_text.md"
 # The keys of the panel's words in ui_text.md.
 PANEL_KEY_PATTERN = re.compile(
-    r"^(ui\.ai\.(models_|model_|context_|price_|currency_|no_price|details_|source_)"
+    r"^(ui\.ai\.(models_|model_|context_|price_|currency_|no_price|details_"
+    r"|source_(?!level$))"
     r"|code\.(context_length_invalid|price_invalid|currency_invalid))"
 )
 

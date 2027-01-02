@@ -19,7 +19,6 @@ quota read store is a file. The parsing of the windows is pure.
 
 import json
 import math
-import operator
 import re
 import threading
 from dataclasses import dataclass, field
@@ -29,6 +28,7 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 
 from neutrino_hub.exceptions import AiAccountRefusedError
+from neutrino_hub.modules.ai.source_levels import level_mismatch
 from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_ACCOUNT_QUOTA_RELATIVE,
     CLIPROXYAPI_ACCOUNT_REFRESH_PATH,
@@ -109,8 +109,8 @@ SHARE_DIGITS = 4
 # Times before this are read as seconds, after it as milliseconds.
 MILLISECONDS_FROM = 10**11
 # Held through a read of the accounts and the writes of their fields. A
-# settle inside another thread's writes reads an order half written.
-ORDER_LOCK = threading.Lock()
+# settle inside another thread's writes reads levels half written.
+LEVELS_LOCK = threading.Lock()
 
 
 @dataclass
@@ -134,8 +134,8 @@ class CliproxyApiAccount:
             quota read names.
         signal_windows: The windows the gateway's signals give, each
             ``{name, used_share, resets_at, seen_at, origin}``.
-        priority: The account's tier, the highest served first; 0 for an
-            account the hub has not given one.
+        priority: The number of the account's level, the highest served
+            first; 0 for an account the hub has not given one.
         has_websockets: Whether the gateway may reach the vendor over a
             WebSocket with the account.
     """
@@ -230,8 +230,8 @@ class CliproxyApiAccountClient:
         """Every account the gateway is holding a token file for.
 
         Returns:
-            The accounts in serving order: the highest priority first, and
-            by name inside one.
+            The accounts in serving order: the highest level first, and by
+            name inside one.
 
         Raises:
             AiAccountRefusedError: If the gateway does not answer.
@@ -239,16 +239,14 @@ class CliproxyApiAccountClient:
         payload = self._call("GET", CLIPROXYAPI_AUTH_FILES_PATH)
         return sorted(
             [_account(entry) for entry in payload.get("files") or []],
-            key=operator.attrgetter("priority"),
-            reverse=True,
+            key=_level_rank,
         )
 
     def settle_accounts(self) -> list[CliproxyApiAccount]:
-        """Give every account a tier of its own, in the order they serve now, and every Codex account its WebSocket.
+        """Give every new account a level of its own, after the others, and every Codex account its WebSocket.
 
-        An account with no priority is one that signed in since, or one of an
-        earlier version, and goes after those that have one. An order where
-        each account has a tier of its own is left as it is.
+        A new account is one with no number. While there is none, the levels
+        stay as they are.
 
         Returns:
             The accounts, in serving order.
@@ -256,11 +254,10 @@ class CliproxyApiAccountClient:
         Raises:
             AiAccountRefusedError: If the gateway does not answer.
         """
-        with ORDER_LOCK:
+        with LEVELS_LOCK:
             accounts = self.list_accounts()
-            tiers = {account.priority for account in accounts}
-            if len(tiers) < len(accounts) or min(tiers, default=1) < 1:
-                self._write_order(accounts)
+            if any(account.priority < 1 for account in accounts):
+                self._write_levels(accounts, account_levels(accounts))
             for account in accounts:
                 is_codex = account.provider.lower() == CLIPROXYAPI_WEBSOCKET_PROVIDER
                 if is_codex and not account.has_websockets:
@@ -268,28 +265,24 @@ class CliproxyApiAccountClient:
                     account.has_websockets = True
         return accounts
 
-    def set_order(self, names: list[str]) -> None:
-        """Serve the accounts in a new order, with no restart.
+    def set_levels(self, levels: list) -> None:
+        """Serve the accounts in new levels, with no restart.
 
         Args:
-            names: Every account's token file exactly once, the first served
-                first.
+            levels: Every account's token file exactly once, a list of them
+                per level, the first served first. An empty level is left out.
 
         Raises:
-            AiAccountRefusedError: ``account_order_mismatch {missing,
+            AiAccountRefusedError: ``account_level_mismatch {missing,
                 unknown, duplicate}`` when the names are not the accounts the
                 gateway has, ``gateway_unreachable`` when it does not answer.
         """
-        with ORDER_LOCK:
-            held = {account.name: account for account in self.list_accounts()}
-            if sorted(names) != sorted(held):
-                raise AiAccountRefusedError(
-                    "account_order_mismatch",
-                    missing=sorted(set(held) - set(names)),
-                    unknown=sorted(set(names) - set(held)),
-                    duplicate=sorted({name for name in names if names.count(name) > 1}),
-                )
-            self._write_order([held[name] for name in names])
+        with LEVELS_LOCK:
+            accounts = self.list_accounts()
+            mismatch = level_mismatch(levels, [account.name for account in accounts])
+            if mismatch is not None:
+                raise AiAccountRefusedError("account_level_mismatch", **mismatch)
+            self._write_levels(accounts, [level for level in levels if level])
 
     def model_definitions(self, channel: str) -> list:
         """One channel's entries in the gateway's model catalog.
@@ -474,14 +467,15 @@ class CliproxyApiAccountClient:
             raise AiAccountRefusedError("quota_read_unparsed")
         return windows
 
-    def _write_order(self, accounts: list) -> None:
-        """Write each account's priority, the number of accounts for the first and 1 for the last, where it changes."""
-        for index, account in enumerate(accounts):
-            priority = len(accounts) - index
-            if account.priority == priority:
-                continue
-            self._write_fields(account, priority=priority)
-            account.priority = priority
+    def _write_levels(self, accounts: list, levels: list) -> None:
+        """Write each account's level where it changes, the number of levels for the first and 1 for the last."""
+        held = {account.name: account for account in accounts}
+        for index, level in enumerate(levels):
+            priority = len(levels) - index
+            for name in level:
+                if held[name].priority != priority:
+                    self._write_fields(held[name], priority=priority)
+                    held[name].priority = priority
 
     def _write_fields(self, account: CliproxyApiAccount, **fields) -> None:
         """Have the gateway write fields of one account's token file, the rest of the file as it holds it."""
@@ -1251,6 +1245,33 @@ def _iso(text: str) -> datetime:
 def _object(value) -> dict:
     """A JSON object, empty for anything else."""
     return value if isinstance(value, dict) else {}
+
+
+def account_levels(accounts: list) -> list:
+    """The levels the accounts serve in.
+
+    Args:
+        accounts: The accounts, as :meth:`CliproxyApiAccountClient.list_accounts`
+            lists them.
+
+    Returns:
+        The levels, a list of token files each: the accounts of one number
+        together, and each account with none a level of its own after them.
+    """
+    levels = []
+    last = 0
+    for account in accounts:
+        if account.priority > 0 and account.priority == last:
+            levels[-1].append(account.name)
+        else:
+            levels.append([account.name])
+        last = account.priority
+    return levels
+
+
+def _level_rank(account: CliproxyApiAccount) -> tuple:
+    """What the accounts are sorted by: their level, then their name."""
+    return (-max(account.priority, 0), account.name)
 
 
 def _account(entry: dict) -> CliproxyApiAccount:

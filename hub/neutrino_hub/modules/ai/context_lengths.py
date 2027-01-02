@@ -326,7 +326,7 @@ class AiContextLengthResolver:
         return {"cloud": cloud, "engine": engine}
 
     def providers(self) -> list:
-        """The stored providers the lengths come from, in the list's order.
+        """The stored providers the lengths come from, in serving order.
 
         Returns:
             :class:`AiProviderRecord` each.
@@ -341,7 +341,7 @@ class AiContextLengthResolver:
 
         Returns:
             :class:`AiContextSource` each: the accounts, then the stored
-            providers, each in its list's order.
+            providers.
         """
         sources = self._sources(name)
         accounts = [s for s in sources if s.origin == AI_CONTEXT_ORIGIN_ACCOUNT]

@@ -775,12 +775,13 @@ class AiVendorView(BaseModel):
 class AiProviderListView(BaseModel):
     """The AI page's provider section, and the vendor presets of its form.
 
-    ``order`` is the order the gateway tries the providers in: the ids of the
-    stored ones and, as ``<module>:<device id>``, of the machines' engines.
+    ``levels`` are the levels the gateway serves from, the first one first:
+    the ids of the stored providers and, as ``<module>:<device id>``, of the
+    machines' engines.
     """
 
     providers: list[AiProviderView]
-    order: list[str] = Field(default_factory=list)
+    levels: list[list[str]] = Field(default_factory=list)
     vendors: list[AiVendorView] = Field(default_factory=list)
 
 
@@ -897,10 +898,10 @@ class AiProviderCreate(BaseModel):
     models: list[AiProviderModelView] = Field(default_factory=list)
 
 
-class AiProviderOrderUpdate(BaseModel):
-    """The serving order being saved, the machines' engines among the providers."""
+class AiSourceLevelsUpdate(BaseModel):
+    """The levels being saved: the accounts', or the providers' and the engines'."""
 
-    provider_ids: list[str]
+    levels: list[list[str]]
 
 
 class AiProviderRequest(BaseModel):
@@ -960,7 +961,7 @@ class CliproxyApiStatusView(BaseModel):
     served_models: list[str] = Field(default_factory=list)
     enabled_provider_count: int = 0
     # Whether the stored configuration differs from what the last apply handed
-    # the gateway, which is what lights the Providers panel's apply bar.
+    # the gateway, which is what lights the Sources panel's apply bar.
     is_serving_stale: bool = False
     # The strip's numbers: the current UTC day, tokens as input plus output,
     # and the cost and the API value, each in millionths per currency.
@@ -1067,7 +1068,11 @@ class CliproxyApiUsageModel(CliproxyApiUsageTotals):
 
 
 class CliproxyApiUsageView(BaseModel):
-    """The usage answer: rates, totals, the series, keys, providers and models."""
+    """The usage answer: rates, totals, the series, keys, providers and models.
+
+    ``cny_per_usd`` is the exchange rate rows are sorted by cost with, None
+    until the hub first read one.
+    """
 
     range: str
     generated_at: str
@@ -1077,6 +1082,7 @@ class CliproxyApiUsageView(BaseModel):
     keys: list[CliproxyApiUsageKey] = Field(default_factory=list)
     providers: list[CliproxyApiUsageProvider] = Field(default_factory=list)
     models: list[CliproxyApiUsageModel] = Field(default_factory=list)
+    cny_per_usd: float | None = None
 
 
 class CliproxyApiJournalView(BaseModel):
@@ -1159,9 +1165,13 @@ class CliproxyApiAccountView(BaseModel):
 
 
 class CliproxyApiAccountsView(BaseModel):
-    """The accounts panel's payload: what is signed in, and what can sign in."""
+    """The signed-in accounts, the levels they serve in, and what can sign in.
+
+    ``levels`` holds the accounts' token files, the first level served first.
+    """
 
     accounts: list[CliproxyApiAccountView] = Field(default_factory=list)
+    levels: list[list[str]] = Field(default_factory=list)
     login_kinds: list[str] = Field(default_factory=list)
 
 
@@ -1169,12 +1179,6 @@ class CliproxyApiAccountRequest(BaseModel):
     """A request naming one signed-in account by its token file."""
 
     name: str
-
-
-class CliproxyApiAccountOrderUpdate(BaseModel):
-    """The accounts' serving order being saved, each by its token file."""
-
-    names: list[str]
 
 
 class CliproxyApiLoginRequest(BaseModel):

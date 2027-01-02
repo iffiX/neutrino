@@ -170,14 +170,27 @@ export function actualCostOf(amounts: AiCostAmounts): AiUsageAmounts {
 /**
  * Compare two rows' amounts for a sort, the higher first.
  *
- * The USD amounts are compared first and the CNY ones decide a tie, as no
- * rate converts one into the other. A row with no amount comes last.
+ * With a rate, each row's CNY counts as USD. Without one the USD amounts are
+ * compared first and the CNY ones decide a tie. A row with no amount comes
+ * last.
+ *
+ * Args:
+ *   a: The one row's millionths by currency.
+ *   b: The other row's.
+ *   cnyPerUsd: How many CNY one USD is; null for no rate.
  */
-export function compareAmounts(a: AiUsageAmounts, b: AiUsageAmounts): number {
+export function compareAmounts(
+  a: AiUsageAmounts,
+  b: AiUsageAmounts,
+  cnyPerUsd: number | null,
+): number {
   const hasA = Object.keys(a).length > 0;
   const hasB = Object.keys(b).length > 0;
   if (hasA !== hasB) {
     return hasA ? -1 : 1;
+  }
+  if (cnyPerUsd !== null) {
+    return usdOf(b, cnyPerUsd) - usdOf(a, cnyPerUsd);
   }
   for (const currency of CURRENCY_ORDER) {
     const difference = (b[currency] ?? 0) - (a[currency] ?? 0);
@@ -186,6 +199,10 @@ export function compareAmounts(a: AiUsageAmounts, b: AiUsageAmounts): number {
     }
   }
   return 0;
+}
+
+function usdOf(amounts: AiUsageAmounts, cnyPerUsd: number): number {
+  return (amounts.USD ?? 0) + (amounts.CNY ?? 0) / cnyPerUsd;
 }
 
 function currencyRank(currency: string): number {

@@ -292,7 +292,7 @@ class PanelUsageCollector:
 
 
 def _engine_ids() -> dict[str, str]:
-    """Each serving engine's provider name in the usage records, lowercased, to its id in the serving order."""
+    """Each serving engine's provider name in the usage records, lowercased, to its id in the levels."""
     return {
         (
             CLIPROXYAPI_COMPATIBLE_PROVIDER_PREFIX

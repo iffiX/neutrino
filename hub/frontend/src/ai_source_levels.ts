@@ -9,41 +9,13 @@
 export type AiSourceLevel = string[];
 
 /**
- * The levels of a saved order.
+ * Edited levels that hold exactly the ids of the saved ones.
  *
  * Args:
- *   order: Every source's id, in serving order.
- *   merged: The ids of each level of two sources or more.
- *
- * Returns:
- *   The levels, a merged one at the place of its first source.
- */
-export function levelsOf(
-  order: string[],
-  merged: AiSourceLevel[],
-): AiSourceLevel[] {
-  const levels: AiSourceLevel[] = [];
-  const placed = new Set<string>();
-  for (const id of order) {
-    if (placed.has(id)) {
-      continue;
-    }
-    const group = merged.find((ids) => ids.includes(id)) ?? [id];
-    const level = order.filter((other) => group.includes(other));
-    level.forEach((member) => placed.add(member));
-    levels.push(level);
-  }
-  return levels;
-}
-
-/**
- * Levels that hold exactly the known ids.
- *
- * Args:
- *   levels: The levels as saved or as edited.
- *   known: Every id with a place in the list.
+ *   levels: The levels as edited.
+ *   known: Every id of the saved levels.
  *   newFirst: The ids that go to the top while the levels lack them. Any
- *     other missing id goes to the end.
+ *     other one goes to the end.
  *
  * Returns:
  *   The levels with the unknown ids gone and the missing ones added.
@@ -116,17 +88,15 @@ export function withLevelSplit(
   );
 }
 
-/** The levels of two sources or more, as an order's write sends them. */
-export function mergedLevels(levels: AiSourceLevel[]): AiSourceLevel[] {
-  return levels.filter((level) => level.length > 1);
-}
-
-/** Whether two lists of levels are the same. */
+/** Whether two lists of levels are the same. A level has no order inside. */
 export function isSameLevels(
   one: AiSourceLevel[],
   other: AiSourceLevel[],
 ): boolean {
-  return JSON.stringify(one) === JSON.stringify(other);
+  return (
+    JSON.stringify(one.map((level) => [...level].sort())) ===
+    JSON.stringify(other.map((level) => [...level].sort()))
+  );
 }
 
 function withItemMoved<Item>(

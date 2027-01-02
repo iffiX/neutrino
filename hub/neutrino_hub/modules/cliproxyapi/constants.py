@@ -46,6 +46,8 @@ CLIPROXYAPI_DEFAULT_PORT = 8317
 # managed machines reach it through ``connect`` streams the hub relays.
 CLIPROXYAPI_LISTEN_HOST = "127.0.0.1"
 CLIPROXYAPI_GENERATED_NAME = "cliproxyapi.yaml"
+# How long a conversation keeps its source after its last request.
+CLIPROXYAPI_CONVERSATION_TTL = "1h"
 
 CLIPROXYAPI_CLIENT_KEY_BYTES = 24
 CLIPROXYAPI_ID_BYTES = 8
@@ -181,9 +183,10 @@ CLIPROXYAPI_ENGINES_RETIRED_RELATIVES = (
 # computation reads it.
 CLIPROXYAPI_MODEL_CATALOG_RELATIVE = "cliproxyapi/model_catalog.json"
 # Each account's last quota read from its vendor, and the last price list
-# read from models.dev that passed the hub's checks, beside the usage store.
+# and exchange rate that passed the hub's checks, beside the usage store.
 CLIPROXYAPI_ACCOUNT_QUOTA_RELATIVE = "cliproxyapi/account_quota.json"
 CLIPROXYAPI_MODEL_PRICES_RELATIVE = "cliproxyapi/model_prices.json"
+CLIPROXYAPI_EXCHANGE_RATE_RELATIVE = "cliproxyapi/exchange_rate.json"
 # Each Claude account's Claude Code turns by the hour, beside the usage store,
 # and how many days of them are kept.
 CLIPROXYAPI_THREAD_TURNS_RELATIVE = "cliproxyapi/thread_turns.json"

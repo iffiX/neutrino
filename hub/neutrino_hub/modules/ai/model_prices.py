@@ -46,6 +46,7 @@ from neutrino_hub.modules.ai.constants import (
 )
 from neutrino_hub.modules.ai.vendors import (
     endpoint_of,
+    load_vendors,
     login_upstream_name,
     price_providers,
 )
@@ -250,11 +251,12 @@ def download_prices(*, url: str = AI_PRICES_URL, opener=None) -> bytes:
         return response.read(AI_PRICES_LIMIT_BYTES + 1)
 
 
-def refresh_model_prices(*, providers, download=download_prices, now=None) -> str:
+def refresh_model_prices(*, providers=None, download=download_prices, now=None) -> str:
     """Read the models.dev list once, and store it when it passes the checks.
 
     Args:
-        providers: The models.dev providers kept.
+        providers: The models.dev providers kept; None keeps the ones the
+            hub prices with.
         download: Reads the list, as :func:`download_prices`.
         now: The moment of the read; None is the real clock.
 
@@ -269,6 +271,8 @@ def refresh_model_prices(*, providers, download=download_prices, now=None) -> st
     except OSError as error:
         LOGGER.info("the price list was not read from models.dev: %s", error)
         return PRICES_FAILED
+    if providers is None:
+        providers = kept_providers(load_vendors())
     snapshot = read_snapshot() or {"providers": {}}
     snapshot_count = priced_count(snapshot["providers"])
     document, reason, count = checked_prices(
@@ -464,7 +468,7 @@ def default_price(sources: list, table: AiPriceTable) -> "dict | None":
 
     Args:
         sources: ``(price provider, upstream name)`` per source, the accounts
-            first and then the stored providers in the list's order.
+            first and then the stored providers, in serving order.
         table: The copy in force.
 
     Returns:

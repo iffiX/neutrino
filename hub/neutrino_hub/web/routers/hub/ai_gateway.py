@@ -15,6 +15,7 @@ from neutrino_hub.modules.cliproxyapi.accounts import (
     LOGIN_COMPLETE,
     CliproxyApiAccount,
     CliproxyApiAccountClient,
+    account_levels,
     forget_quota_read,
     has_quota_read,
     merged_windows,
@@ -41,6 +42,7 @@ from neutrino_hub.modules.cliproxyapi.usage_store import (
     CliproxyApiUsageStore,
     zero_counters,
 )
+from neutrino_hub.modules.ai.exchange_rate import read_exchange_rate
 from neutrino_hub.modules.ai.registry import AiProviderRegistry
 from neutrino_hub.exceptions import (
     AgentOfflineError,
@@ -61,9 +63,9 @@ from neutrino_hub.web.constants import WEB_JOURNAL_LINE_LIMIT
 from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.panel_runtime import PanelRuntime
 from neutrino_hub.web.models import (
+    AiSourceLevelsUpdate,
     ApplyChange,
     ApplyResult,
-    CliproxyApiAccountOrderUpdate,
     CliproxyApiAccountRequest,
     CliproxyApiAccountsView,
     CliproxyApiAccountView,
@@ -104,7 +106,7 @@ ACCOUNT_ERROR_STATUS = {
     "login_expired": status.HTTP_404_NOT_FOUND,
     "unsupported_kind": status.HTTP_400_BAD_REQUEST,
     "quota_read_unsupported": status.HTTP_400_BAD_REQUEST,
-    "account_order_mismatch": status.HTTP_400_BAD_REQUEST,
+    "account_level_mismatch": status.HTTP_400_BAD_REQUEST,
 }
 
 
@@ -137,13 +139,14 @@ def usage(
             options are built from it.
 
     Returns:
-        The usage view. Providers come in served order, then the accounts the
+        The usage view. Providers come in serving order, then the accounts the
         gateway is still holding a token file for; an account it no longer
         lists keeps its stored cells and gets no row, as a deleted provider
         does. A gateway that cannot be asked contributes no account rows.
         Models are one row per served name with a request in the range, by
         name. Every counter set carries its cost, its API value and its
-        requests with no price.
+        requests with no price. ``cny_per_usd`` is the exchange rate the
+        page sorts by cost with, None while the hub has none.
 
     Raises:
         HTTPException: 400 with ``invalid_range`` for an unknown range, 404
@@ -203,6 +206,7 @@ def usage(
             CliproxyApiUsageModel(**row)
             for row in store.model_rows(range_name, key_id=key_id)
         ],
+        cny_per_usd=(read_exchange_rate() or {}).get("cny_per_usd"),
     )
 
 
@@ -390,7 +394,8 @@ def read_accounts() -> CliproxyApiAccountsView:
     """List the subscription accounts the gateway is serving with.
 
     Returns:
-        The accounts in serving order, and the flows this gateway can start.
+        The accounts in serving order, their levels, and the flows this
+        gateway can start.
 
     Raises:
         HTTPException: 502 with ``gateway_unreachable`` when the gateway does
@@ -404,6 +409,7 @@ def read_accounts() -> CliproxyApiAccountsView:
             _account_view(account, reads.get(account.name), turns.get(account.name))
             for account in accounts
         ],
+        levels=account_levels(accounts),
         login_kinds=list(CLIPROXYAPI_LOGIN_KINDS),
     )
 
@@ -436,27 +442,26 @@ def delete_account(
     return read_accounts()
 
 
-@router.post("/gateway/account/order/set", response_model=CliproxyApiAccountsView)
-def reorder_accounts(
-    request: CliproxyApiAccountOrderUpdate,
-    runtime: PanelRuntime = Depends(get_runtime),
+@router.post("/gateway/account/level/set", response_model=CliproxyApiAccountsView)
+def set_account_levels(
+    request: AiSourceLevelsUpdate, runtime: PanelRuntime = Depends(get_runtime)
 ) -> CliproxyApiAccountsView:
-    """Serve the accounts in a new order, at once and with no restart.
+    """Serve the accounts in new levels, at once and with no restart.
 
-    The gateway's catalog is read again, since the prices follow the order.
+    The gateway's catalog is read again, since the prices follow the levels.
 
     Args:
-        request: Every account's token file, the first served first.
+        request: Every account's token file once, the first level first.
         runtime: The shared runtime, whose catalog reader is woken.
 
     Returns:
         The accounts after the change.
 
     Raises:
-        HTTPException: 400 with ``account_order_mismatch`` when the names are
+        HTTPException: 400 with ``account_level_mismatch`` when the names are
             not the signed-in accounts, 502 with ``gateway_unreachable``.
     """
-    _account_call(lambda client: client.set_order(request.names))
+    _account_call(lambda client: client.set_levels(request.levels))
     runtime.model_catalog.wake()
     return read_accounts()
 
@@ -842,7 +847,7 @@ def _usage_provider(record, row: dict) -> CliproxyApiUsageProvider:
 
 
 def _usage_account(account: CliproxyApiAccount, row: dict) -> CliproxyApiUsageProvider:
-    """One account's usage row, named the way the Accounts panel names it."""
+    """One account's usage row, named the way the Sources panel names it."""
     return CliproxyApiUsageProvider(
         provider_id=account.name,
         name=account.label or account.email or account.name,

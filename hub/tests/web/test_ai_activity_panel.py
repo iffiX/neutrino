@@ -89,7 +89,10 @@ def test_the_range_chips_start_at_month_and_feed_the_three_tables():
     assert "useState<AiUsageRange>(RANGE_START)" in source
     assert "apiPath(USAGE_PATH, { range })" in source
     assert source.count("useApiResource<AiUsageResponse>(") == 1
-    assert "<AiUsageProviders providers={usage.data.providers} />" in source
+    assert (
+        "<AiUsageProviders providers={usage.data.providers} "
+        "cnyPerUsd={usage.data.cny_per_usd} />" in source
+    )
     assert "<AiUsageKeys keys={usage.data.keys} />" in source
     assert "<AiUsageModels models={usage.data.models} />" in source
     assert 't("ui.ai.view_models")' in source

@@ -50,11 +50,16 @@ from neutrino_hub.modules.ai.context_lengths import (
     load_known_models,
     read_set_lengths,
 )
+from neutrino_hub.modules.ai.exchange_rate import (
+    read_exchange_rate,
+    refresh_exchange_rate,
+)
 from neutrino_hub.modules.ai.model_prices import (
     AiPriceTable,
     default_price,
     prices_in_force,
     read_set_prices,
+    refresh_model_prices,
     source_price,
     source_price_provider,
 )
@@ -158,8 +163,8 @@ from neutrino_hub.web.channel_addresses import channel_urls, own_agent_urls
 from neutrino_hub.web.events import PanelEventBus
 from neutrino_hub.web.link_sampler import PanelLinkSampler
 from neutrino_hub.web.enrollment_sweep import PanelEnrollmentSweeper
+from neutrino_hub.web.daily_read_sampler import PanelDailyReadSampler
 from neutrino_hub.web.model_catalog_sampler import PanelModelCatalogSampler
-from neutrino_hub.web.model_price_sampler import PanelModelPriceSampler
 from neutrino_hub.web.module_making import ModuleMaking
 from neutrino_hub.web.release_sampler import PanelReleaseSampler
 from neutrino_hub.web.web_share_access import (
@@ -301,8 +306,15 @@ class PanelRuntime:
         self.model_catalog = PanelModelCatalogSampler(
             on_change=self.note_context_lengths
         )
-        # The daily read of the models.dev price list.
-        self.model_prices = PanelModelPriceSampler()
+        # The daily reads of the models.dev price list and the exchange rate.
+        self.model_prices = PanelDailyReadSampler(
+            name="model_prices", refresh=refresh_model_prices, held=prices_in_force
+        )
+        self.exchange_rate = PanelDailyReadSampler(
+            name="exchange_rate",
+            refresh=refresh_exchange_rate,
+            held=read_exchange_rate,
+        )
         self.ollama_pulls = OllamaPullQueue(address_of=self.ollama_address)
         self.ollama_kept = OllamaKeptModelController(kept_of=self._ollama_kept_models)
         # The scope each client's socket arrived from, settled at its hello;

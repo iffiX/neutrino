@@ -29,6 +29,12 @@ and sends nothing about you.
    [models.dev](https://models.dev) once a day, for the cost figures on the AI
    page. / 模型价格：中枢每天一次，从 [models.dev](https://models.dev) 读取公开的
    价格表，用于 AI 页面上的费用数字。
+1. Exchange rate: the hub reads a public file of exchange rates once a day,
+   to sort rows by cost on the AI page. It reads `cdn.jsdelivr.net` first, then
+   `latest.currency-api.pages.dev`, then `registry.npmmirror.com`. / 汇率：中枢
+   每天一次，读取一份公开的汇率文件，用于 AI 页面按费用排序。它先读
+   `cdn.jsdelivr.net`，读不到再读 `latest.currency-api.pages.dev`，最后读
+   `registry.npmmirror.com`。
 
 ## What contacts a service you choose / 你打开的功能联系的地方
 

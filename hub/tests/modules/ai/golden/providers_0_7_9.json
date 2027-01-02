@@ -1,0 +1,79 @@
+{
+  "providers": [
+    {
+      "id": "00000000000000000000000000000001",
+      "name": "last",
+      "kind": "custom",
+      "base_url": "https://last.lab.test/v1",
+      "secret_id": "00000000000000000000000000000002",
+      "is_enabled": true,
+      "models": [
+        {
+          "name": "up",
+          "alias": "claude-opus-5-6"
+        }
+      ],
+      "created_at": "2027-01-02T03:38:16.668557+00:00"
+    },
+    {
+      "id": "00000000000000000000000000000003",
+      "name": "off",
+      "kind": "custom",
+      "base_url": "https://off.lab.test/v1",
+      "secret_id": "00000000000000000000000000000004",
+      "is_enabled": false,
+      "models": [
+        {
+          "name": "up",
+          "alias": "claude-opus-5-6"
+        }
+      ],
+      "created_at": "2027-01-02T03:38:16.667853+00:00"
+    },
+    {
+      "id": "00000000000000000000000000000005",
+      "name": "anth",
+      "kind": "anthropic",
+      "base_url": "https://anth.lab.test",
+      "secret_id": "00000000000000000000000000000006",
+      "is_enabled": true,
+      "models": [
+        {
+          "name": "up",
+          "alias": "claude-opus-5-6"
+        }
+      ],
+      "created_at": "2027-01-02T03:38:16.667315+00:00"
+    },
+    {
+      "id": "00000000000000000000000000000007",
+      "name": "nokey",
+      "kind": "custom",
+      "base_url": "https://nokey.lab.test/v1",
+      "secret_id": null,
+      "is_enabled": true,
+      "models": [
+        {
+          "name": "up",
+          "alias": "claude-opus-5-6"
+        }
+      ],
+      "created_at": "2027-01-02T03:38:16.668076+00:00"
+    },
+    {
+      "id": "00000000000000000000000000000008",
+      "name": "relay",
+      "kind": "custom",
+      "base_url": "https://relay.lab.test/v1",
+      "secret_id": "00000000000000000000000000000009",
+      "is_enabled": true,
+      "models": [
+        {
+          "name": "up",
+          "alias": "claude-opus-5-6"
+        }
+      ],
+      "created_at": "2027-01-02T03:38:16.664264+00:00"
+    }
+  ]
+}
