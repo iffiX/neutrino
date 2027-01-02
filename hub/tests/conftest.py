@@ -320,6 +320,55 @@ def _guard_files(event: str, arguments: tuple) -> None:
 
 sys.addaudithook(_guard_files)
 
+# The ports the machine's own services answer on: the panel and the TLS door,
+# the AI gateway, the channel and Ollama.
+MACHINE_PORTS = frozenset({80, 443, 8317, 8443, 11434})
+# The connections the port guard refused in the running test; None between
+# tests.
+_port_guard: dict = {"refused": None}
+
+
+def _guard_ports(event: str, arguments: tuple) -> None:
+    """Fail the running test when it connects to a service of this machine.
+
+    Raises:
+        pytest.fail.Exception: Naming the test and the address.
+    """
+    refused = _port_guard["refused"]
+    if refused is None or event != "socket.connect":
+        return
+    address = arguments[1]
+    if not isinstance(address, tuple) or len(address) < 2:
+        return
+    if address[1] not in MACHINE_PORTS:
+        return
+    test = os.environ.get("PYTEST_CURRENT_TEST", "a test")
+    refused.append(address[:2])
+    pytest.fail(
+        f"{test} would connect to {address[0]}:{address[1]}, where a service of "
+        "this machine may answer; stub the call, or use a port the test opened",
+        pytrace=True,
+    )
+
+
+sys.addaudithook(_guard_ports)
+
+
+@pytest.fixture(autouse=True)
+def _no_test_connects_to_a_service_of_the_machine():
+    """Fail a test at once when it would reach a service this machine runs.
+
+    A wrong management key sent to a running gateway locks its panel out for
+    half an hour. The test also fails at its end when something swallowed the
+    refusal.
+    """
+    refused: list = []
+    _port_guard["refused"] = refused
+    yield refused
+    _port_guard["refused"] = None
+    if refused:
+        pytest.fail(f"the test tried to reach a service of the machine: {refused}")
+
 
 @pytest.fixture(autouse=True)
 def _no_test_changes_a_file_of_the_machine(tmp_path_factory):
