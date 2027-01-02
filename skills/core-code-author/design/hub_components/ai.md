@@ -852,7 +852,7 @@ or a later one, ends the test with its reason and no result.
 
 | Kind | What it sends | What the result shows |
 | --- | --- | --- |
-| Speed, `speed` | three requests one after another, each with a prompt of about 8000 tokens and an answer of about 256 | the seconds to the first token, the tokens read per second and the tokens written per second, each the middle value of the three |
+| Speed, `speed` | three requests one after another, each with a prompt of about 8000 tokens and an answer of 256 from an engine and about 550 from any other source | the seconds to the first token, the tokens read per second and the tokens written per second, each the middle value of the three |
 | Tool call accuracy, `tool_calls` | ten fixed questions of a coding agent's work, each with the same ten tools and an answer of at most 2048 tokens | how many were answered with the right call |
 | Parallel, `parallel` | three rounds of 1, 2 and 4 requests at once, each with a prompt of about 1000 tokens and an answer of at most 128 | the tokens all requests of a round wrote together per second; the panel shows the largest round, and every round in its title |
 
@@ -870,7 +870,7 @@ or a later one, ends the test with its reason and no result.
 | A prompt is made of plain sentences in an order of its own from the first word on. | A prompt the source has seen is read from its cache, in no time. |
 | The times start after the first short request. | That request opens the connections and loads an engine's model. |
 | An engine with a context length gets a prompt of at most three quarters of it, less the answer. | An engine cuts a longer prompt or refuses it, and its tokenizer can count more than the estimate. |
-| A speed request to an engine ends at 256 tokens, and asks for a longer story. One to an account or a provider asks for three short paragraphs, which take about as many tokens, and ends at 2304. | An engine sends its thoughts, so each token up to the limit is timed. Some models of an account think first, do not send it and cannot turn it off. With a limit of 256 the thoughts of such a model took the whole answer, and nothing came to be timed. |
+| A speed request to an engine ends at 256 tokens, and asks for a longer story. One to an account or a provider asks for about 400 words, some 550 tokens, and ends at 2816. | An engine sends its thoughts, so each token up to the limit is timed. Some models of an account think first, do not send it and cannot turn it off. With a limit of 256 the thoughts of such a model took the whole answer, and nothing came to be timed. Gemini sends its answer in parts of about 20 tokens, and over three short paragraphs the same model read 320 to 402 tokens per second where a long answer ran at 222. |
 | A thought counts as written. Thoughts the source counts in `reasoning_tokens` and does not send are left out of the rate. | A thought is written like a word, and the time a hidden one took lies before the first part. |
 | A request whose answer sends nothing gives no number, and the middle value is taken of the other rounds. With none left the result has no number. | One round that only thought says nothing of the two that answered. |
 | An account and a stored provider have no parallel test and no reading speed. | Their time to the first token is mostly the vendor's queue, and several requests at once spend a person's limit. |

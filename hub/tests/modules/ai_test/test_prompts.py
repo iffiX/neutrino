@@ -29,12 +29,12 @@ def test_a_source_with_a_short_context_gets_a_shorter_prompt():
     assert estimated_tokens(_prompt(speed_body("m", 200000, is_engine=True))) > 7900
 
 
-def test_an_account_has_room_to_think_unseen_and_is_asked_for_a_short_answer():
+def test_an_account_has_room_to_think_unseen_and_is_asked_for_an_answer_that_ends():
     engine = speed_body("m", 0, is_engine=True)
     account = speed_body("m", 0, is_engine=False)
-    assert (engine["max_tokens"], account["max_tokens"]) == (256, 256 + 2048)
+    assert (engine["max_tokens"], account["max_tokens"]) == (256, 2816)
     assert "a story of at least 400 words" in _prompt(engine)
-    assert "a story of three short paragraphs" in _prompt(account)
+    assert "a story of about 400 words" in _prompt(account)
     assert 7900 <= estimated_tokens(_prompt(account)) <= 8100
 
 

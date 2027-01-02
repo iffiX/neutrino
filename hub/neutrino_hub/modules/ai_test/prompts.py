@@ -18,10 +18,10 @@ from neutrino_hub.modules.ai_test.constants import (
     AI_TEST_PARALLEL_AGENTS,
     AI_TEST_PARALLEL_ANSWER_TOKENS,
     AI_TEST_PARALLEL_PROMPT_TOKENS,
+    AI_TEST_SPEED_ACCOUNT_LIMIT_TOKENS,
     AI_TEST_SPEED_ANSWER_TOKENS,
     AI_TEST_SPEED_PROMPT_TOKENS,
     AI_TEST_SPEED_ROUNDS,
-    AI_TEST_SPEED_THOUGHT_TOKENS,
     AI_TEST_TOOL_ANSWER_ESTIMATE,
     AI_TEST_TOOL_ANSWER_TOKENS,
 )
@@ -39,8 +39,9 @@ NOTES_TASK = (
 )
 # More than a request lets a source write, so the limit ends the answer.
 LENGTH_PAST_LIMIT = "at least 400 words"
-# About AI_TEST_SPEED_ANSWER_TOKENS, for a limit that leaves room for thoughts.
-LENGTH_OF_ANSWER = "three short paragraphs"
+# Long enough to time a source that sends its answer in large parts, for a
+# limit that leaves room for thoughts.
+LENGTH_OF_ANSWER = "about 400 words"
 # What a tokenizer counts as about one token each.
 TOKEN_PATTERN = re.compile(r"[A-Za-z]+|\d|[^\sA-Za-z\d]")
 SUBJECTS = (
@@ -92,12 +93,15 @@ def speed_body(model: str, context_length: int, *, is_engine: bool) -> dict:
     Returns:
         A chat completions body.
     """
-    thought_tokens = 0 if is_engine else AI_TEST_SPEED_THOUGHT_TOKENS
     return _notes_body(
         model,
         context_length,
         AI_TEST_SPEED_PROMPT_TOKENS,
-        AI_TEST_SPEED_ANSWER_TOKENS + thought_tokens,
+        (
+            AI_TEST_SPEED_ANSWER_TOKENS
+            if is_engine
+            else AI_TEST_SPEED_ACCOUNT_LIMIT_TOKENS
+        ),
         LENGTH_PAST_LIMIT if is_engine else LENGTH_OF_ANSWER,
     )
 
