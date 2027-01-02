@@ -7,6 +7,7 @@ import { codeParams } from "../code_params";
 import { ComfyuiPanels } from "./comfyui_panels";
 import { ContainersAccountModal } from "./containers_account_modal";
 import { ContainersPanels } from "./containers_panels";
+import { EnginePanels } from "./engine_panels";
 import { ErrorPanel } from "./error_panel";
 import { FolderSharesPanel } from "./folder_shares_panel";
 import { GiteaPanels } from "./gitea_panels";
@@ -146,9 +147,31 @@ const ACCOUNT_LAYER_PANELS: Record<string, (target: PanelTarget) => ReactNode> =
     ]),
   );
 
+/** The local engines that hold one model at a time. */
+const ENGINE_MODULES = ["llama_cpp", "strata", "seppia"];
+
+/** The panels of those engines, by module name. */
+const ENGINE_PANELS: Record<string, (target: PanelTarget) => ReactNode> =
+  Object.fromEntries(
+    ENGINE_MODULES.map((name) => [
+      name,
+      (target: PanelTarget) => (
+        <EnginePanels
+          engine={moduleTitle(name, target.manifestTitles[name] ?? name)}
+          deviceId={target.deviceId}
+          basePath={target.basePath}
+          blockedHint={target.blockedHint}
+          platformOs={target.platformOs}
+          want={target.want}
+        />
+      ),
+    ]),
+  );
+
 /** The modules this page has panels for. */
 const MODULE_PANELS: Record<string, (target: PanelTarget) => ReactNode> = {
   ...ACCOUNT_LAYER_PANELS,
+  ...ENGINE_PANELS,
   samba: (target) => (
     <>
       {ACCOUNT_LAYER_PANELS.samba?.(target)}

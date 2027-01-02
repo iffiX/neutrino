@@ -1,4 +1,5 @@
 import { useContext, useEffect, useState } from "react";
+import type { ReactNode } from "react";
 
 import { Icon } from "./icon";
 import { Spinner } from "./spinner";
@@ -52,7 +53,7 @@ interface ApplyBarProps {
   /** Whether Apply is disabled while the draft cannot be applied as it
    * stands; Reset still works and no sentence is added. */
   isApplyDisabled?: boolean;
-  error?: string | null;
+  error?: ReactNode;
   notice?: string | null;
   onReset: () => void;
   onApply: () => void;

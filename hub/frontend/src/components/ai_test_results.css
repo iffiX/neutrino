@@ -1,0 +1,96 @@
+.ai_test_results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ai_test_results_head {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+}
+
+/* The width an open row's settings take while the table scrolls. */
+.ai_test_scroll {
+  container: ai_test_scroll / inline-size;
+}
+
+.ai_test_table {
+  min-width: 860px;
+}
+
+/* A row's buttons stand on the line of its first words. */
+.ai_test_table td > .button {
+  margin-top: -4px;
+}
+
+.ai_test_table .ai_test_toggle {
+  width: 1%;
+  padding-right: 0;
+  padding-left: 0;
+}
+
+.ai_test_toggle .button {
+  padding: 4px 6px;
+}
+
+.ai_test_table .ai_test_remove {
+  width: 1%;
+  padding-right: 0;
+  white-space: nowrap;
+}
+
+.ai_test_time {
+  margin-right: var(--space-2);
+  white-space: nowrap;
+}
+
+.ai_test_note {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.ai_test_parameter {
+  white-space: nowrap;
+}
+
+.ai_test_table .ai_test_open > td {
+  padding: 0 0 var(--space-3);
+}
+
+.ai_test_settings {
+  position: sticky;
+  left: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: var(--space-3) var(--space-4);
+  box-sizing: border-box;
+  width: 100cqi;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.ai_test_settings dt {
+  color: var(--color-text-faint);
+  font-size: 11px;
+}
+
+.ai_test_settings dd {
+  margin: 2px 0 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+/* A setting that differs from the earlier test's. */
+.ai_test_setting--changed dd {
+  color: var(--color-accent);
+}
+
+.ai_test_settings .ai_test_was {
+  color: var(--color-text-faint);
+}

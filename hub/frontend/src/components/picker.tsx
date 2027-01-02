@@ -36,6 +36,8 @@ export interface PickerOption {
   name: string;
   /** What tells two rows apart, drawn faint at the right. */
   detail?: string;
+  /** Whether the row stays in the list whatever is typed. */
+  isAlwaysShown?: boolean;
 }
 
 /** The last row, which creates an entry rather than picking one. */
@@ -487,10 +489,12 @@ function filterOptions(options: PickerOption[], text: string): PickerOption[] {
   if (needle === "") {
     return options;
   }
-  return options.filter((option) =>
-    [option.id, option.name, option.detail ?? ""].some((part) =>
-      part.toLowerCase().includes(needle),
-    ),
+  return options.filter(
+    (option) =>
+      option.isAlwaysShown === true ||
+      [option.id, option.name, option.detail ?? ""].some((part) =>
+        part.toLowerCase().includes(needle),
+      ),
   );
 }
 

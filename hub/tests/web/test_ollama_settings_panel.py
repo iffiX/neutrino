@@ -21,7 +21,13 @@ from neutrino_hub.modules.devices.constants import (
 
 FRONTEND_SRC_DIR = Path(__file__).resolve().parents[2] / "frontend/src"
 LOCALES_DIR = FRONTEND_SRC_DIR / "locales"
-SETTINGS_PATH = FRONTEND_SRC_DIR / "components/ollama_settings.tsx"
+# Ollama's form, and the fields and the draft it shares with the other local
+# engines.
+SETTINGS_PATHS = (
+    FRONTEND_SRC_DIR / "components/ollama_settings.tsx",
+    FRONTEND_SRC_DIR / "components/engine_fields.tsx",
+    FRONTEND_SRC_DIR / "engine_settings_draft.ts",
+)
 WORDS = {
     "en": {
         "modules.json": {"ui.ollama.context_length": "Context length (tokens)"},
@@ -43,7 +49,8 @@ WORDS = {
 
 
 def settings_source() -> str:
-    return " ".join(SETTINGS_PATH.read_text(encoding="utf-8").split())
+    text = "\n".join(path.read_text(encoding="utf-8") for path in SETTINGS_PATHS)
+    return " ".join(text.split())
 
 
 @pytest.mark.parametrize("language", ["en", "zh-CN"])
@@ -80,11 +87,12 @@ def test_a_length_outside_the_bounds_shows_the_refusal_and_disables_the_bar():
         "max: CONTEXT_LENGTH_MAX, })" in source
     )
     assert '<span className="field_error">{contextLengthError}</span>' in source
-    assert "isApplyDisabled={isUnsupported || contextLengthError !== null}" in source
+    assert "contextLengthOf(draft.context_length) === null ?" in source
+    assert "isApplyDisabled={isUnsupported || contextLength === null}" in source
     assert "context_length: contextLength," in source
 
 
 def test_the_form_starts_from_the_stored_length():
     source = settings_source()
-    start = source[source.index("function draftOf(") :]
+    start = source[source.index("function engineFieldsOf(") :]
     assert "context_length: String(view.context_length)," in start

@@ -1,0 +1,25 @@
+/* A local engine's settings: side by side, one under the other when
+   narrow. */
+.engine_fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+/* Four settings keep one line at the width three do. */
+.engine_fields--four {
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+}
+
+.engine_fields_gpus {
+  gap: var(--space-2);
+}
+
+.engine_fields_gpu {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  min-width: 0;
+  font-size: 13px;
+}
