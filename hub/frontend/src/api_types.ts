@@ -873,6 +873,8 @@ export interface AiModelSourceView {
   /** The gateway's provider name of the account's login (`claude`,
    * `codex`, …), or the provider's name. */
   name: string;
+  /** What the **Sources** panel calls the account; empty for a provider. */
+  account_label: string;
   /** The price the source's records of the name are priced at; null while
    * it has none. */
   price: AiModelDefaultPrice | null;
@@ -949,6 +951,9 @@ export interface AiTestSource {
   /** The gateway's provider name of the account's login, the provider's
    * name, or the machine's name. */
   name: string;
+  /** What the **Sources** panel calls the account; empty for the other
+   * two. */
+  account_label: string;
   /** The engine's module; empty for the other two. */
   module: string;
 }

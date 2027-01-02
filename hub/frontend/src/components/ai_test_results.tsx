@@ -24,7 +24,20 @@ import "./ai_test_results.css";
  */
 
 const PAGE_SIZES = [10, 25, 50];
-const COLUMN_COUNT = 10;
+/** The table's columns, each of a set width; the model and the source share
+ * what the others leave. */
+const COLUMNS = [
+  "toggle",
+  "time",
+  "model",
+  "source",
+  "first_token",
+  "read",
+  "write",
+  "tool_calls",
+  "parallel",
+  "remove",
+];
 /** The word of each idle unload time. */
 const KEEP_ALIVE_KEYS: Record<string, string> = {
   "5m": "ui.ollama.keep_alive_5m",
@@ -35,6 +48,8 @@ const KEEP_ALIVE_KEYS: Record<string, string> = {
 };
 /** Under this rate a number shows one decimal. */
 const DECIMAL_RATE_MAX = 100;
+/** What stands for a reading the test did not take. */
+const NO_READING = "—";
 
 interface AiTestResultsProps {
   results: AiTestResult[];
@@ -95,6 +110,11 @@ export function AiTestResults({
         <>
           <div className="usage_table_scroll ai_test_scroll">
             <table className="usage_table ai_test_table">
+              <colgroup>
+                {COLUMNS.map((column) => (
+                  <col key={column} className={`ai_test_col--${column}`} />
+                ))}
+              </colgroup>
               <thead>
                 <tr>
                   <th aria-hidden="true" />
@@ -136,7 +156,7 @@ export function AiTestResults({
                       />
                       {openId === result.id && result.settings.length > 0 && (
                         <tr className="ai_test_open">
-                          <td colSpan={COLUMN_COUNT}>
+                          <td colSpan={COLUMNS.length}>
                             <ResultSettings
                               settings={result.settings}
                               earlier={
@@ -214,7 +234,7 @@ interface ResultRowProps {
 }
 
 /** One result: when, what and where, and its readings; a reading its test
- * did not take is empty. */
+ * did not take is a faint dash. */
 function ResultRow({
   result,
   isOpen,
@@ -224,6 +244,7 @@ function ResultRow({
   onRemove,
   onDisarm,
 }: ResultRowProps) {
+  const title = testSourceTitle(result.source);
   const detail = testSourceDetail(result.source);
   const largest = result.parallel.at(-1);
   return (
@@ -250,29 +271,48 @@ function ResultRow({
         </span>
       </td>
       <td>
-        <span className="usage_name mono">{result.model}</span>
+        <div className="usage_name mono ai_test_cut" title={result.model}>
+          {result.model}
+        </div>
       </td>
       <td>
-        <div>{testSourceTitle(result.source)}</div>
-        {detail !== "" && <div className="ai_test_note faint">{detail}</div>}
+        <div className="ai_test_cut" title={title}>
+          {title}
+        </div>
+        {detail !== "" && (
+          <div className="ai_test_note ai_test_cut faint" title={detail}>
+            {detail}
+          </div>
+        )}
       </td>
       <td className="num mono">
-        {result.first_token_s === null
-          ? ""
-          : t("ui.ai_test.seconds", {
-              count: result.first_token_s.toFixed(1),
-            })}
+        {result.first_token_s === null ? (
+          <NoReading />
+        ) : (
+          t("ui.ai_test.seconds", { count: result.first_token_s.toFixed(1) })
+        )}
       </td>
-      <td className="num mono">{rateText(result.read_per_s)}</td>
-      <td className="num mono">{rateText(result.write_per_s)}</td>
       <td className="num mono">
-        {result.tool_calls !== null &&
-          `${result.tool_calls.right}/${result.tool_calls.total}`}
+        <Rate value={result.read_per_s} />
+      </td>
+      <td className="num mono">
+        <Rate value={result.write_per_s} />
+      </td>
+      <td className="num mono">
+        {result.tool_calls === null ? (
+          <NoReading />
+        ) : (
+          `${result.tool_calls.right}/${result.tool_calls.total}`
+        )}
       </td>
       <td className="num">
-        {largest !== undefined && (
+        {largest === undefined ? (
+          <NoReading />
+        ) : (
           <div title={result.parallel.map(roundText).join("\n")}>
-            <div className="mono">{rateText(largest.write_per_s)}</div>
+            <div className="mono">
+              <Rate value={largest.write_per_s} />
+            </div>
             <div className="ai_test_note faint">
               {t("ui.ai_test.parallel_agents", { count: largest.agents })}
             </div>
@@ -294,6 +334,16 @@ function ResultRow({
       </td>
     </tr>
   );
+}
+
+/** A reading the test did not take. */
+function NoReading() {
+  return <span className="mono faint">{NO_READING}</span>;
+}
+
+/** A rate in its cell. */
+function Rate({ value }: { value: number | null }) {
+  return value === null ? <NoReading /> : rateText(value);
 }
 
 interface ResultSettingsProps {
@@ -397,13 +447,10 @@ function earlierResult(
 /** A round of the parallel test on one line. */
 function roundText({ agents, write_per_s }: AiTestParallel): string {
   const count = t("ui.ai_test.parallel_agents", { count: agents });
-  return `${count}: ${rateText(write_per_s)}`;
+  return `${count}: ${write_per_s === null ? NO_READING : rateText(write_per_s)}`;
 }
 
-/** A rate in tokens per second; empty for a reading not taken. */
-function rateText(rate: number | null): string {
-  if (rate === null) {
-    return "";
-  }
+/** A rate in tokens per second. */
+function rateText(rate: number): string {
   return rate < DECIMAL_RATE_MAX ? rate.toFixed(1) : String(Math.round(rate));
 }

@@ -2,8 +2,9 @@
 
 What these pin: each route the panel calls is one the hub has; the panel names
 every step and every setting the hub sends, in each language; the parallel
-number is the largest round's with every round in its title; and a changed
-setting is found by its name.
+number is the largest round's with every round in its title; a changed
+setting is found by its name; an account has the hub's label for it; a reading
+not taken is a dash; and each column has a set width.
 """
 
 import json
@@ -20,6 +21,8 @@ from neutrino_hub.web.routers.hub import ai_test
 FRONTEND_SRC_DIR = Path(__file__).resolve().parents[2] / "frontend/src"
 PANEL_PATH = FRONTEND_SRC_DIR / "components/ai_test_panel.tsx"
 RESULTS_PATH = FRONTEND_SRC_DIR / "components/ai_test_results.tsx"
+RESULTS_CSS_PATH = RESULTS_PATH.with_suffix(".css")
+SOURCES_PATH = FRONTEND_SRC_DIR / "ai_test_sources.ts"
 KEYS_PATH = FRONTEND_SRC_DIR / "components/ai_usage_keys.tsx"
 LOCALES = sorted((FRONTEND_SRC_DIR / "locales").iterdir())
 
@@ -49,6 +52,34 @@ def test_the_parallel_number_is_the_largest_round_s_with_every_round_in_its_titl
     results = flat(RESULTS_PATH)
     assert "const largest = result.parallel.at(-1);" in results
     assert 'title={result.parallel.map(roundText).join("\\n")}' in results
+
+
+def test_an_account_is_named_by_the_label_the_hub_sends():
+    words = flat(SOURCES_PATH)
+    assert 'source.origin === "engine" ? source.name : source.account_label' in words
+    assert ".json" not in words
+    assert "account_label: source.account_label" in words
+
+
+def test_a_reading_not_taken_is_a_faint_dash():
+    results = flat(RESULTS_PATH)
+    assert 'const NO_READING = "—";' in results
+    for reading in ("first_token_s", "tool_calls"):
+        assert f"{{result.{reading} === null ? ( <NoReading />" in results
+    for reading in ("read_per_s", "write_per_s"):
+        assert f"<Rate value={{result.{reading}}} />" in results
+    assert "{largest === undefined ? ( <NoReading />" in results
+
+
+def test_each_column_of_the_results_has_a_set_width():
+    """The model and the source alone share what the others leave."""
+    results = flat(RESULTS_PATH)
+    columns = re.findall(r'"([a-z_]+)"', re.search(r"COLUMNS = \[(.*?)\]", results)[1])
+    css = flat(RESULTS_CSS_PATH)
+    assert "table-layout: fixed;" in css
+    set_ones = set(re.findall(r"\.ai_test_col--([a-z_]+)", css))
+    assert set(columns) - set_ones == {"model", "source"}
+    assert len(re.findall(r"<th\b", results)) == len(columns)
 
 
 def test_a_changed_setting_is_found_by_its_name():

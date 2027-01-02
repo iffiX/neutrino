@@ -743,7 +743,17 @@ function SourceBox({ source, counters }: SourceBoxProps) {
   return (
     <div className="ai_model_box">
       <div className="ai_model_box_head">
-        <span className="ai_model_box_name">{sourceLabel(source)}</span>
+        <span className="ai_model_box_name">
+          {sourceLabel(source)}
+          {source.account_label !== "" && (
+            <span
+              className="ai_model_box_account faint"
+              title={source.account_label}
+            >
+              {source.account_label}
+            </span>
+          )}
+        </span>
         <span className="key_card_type">
           {source.origin === "account"
             ? t("ui.ai.source_account")

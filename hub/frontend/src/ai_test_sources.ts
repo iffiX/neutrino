@@ -28,6 +28,7 @@ export function testSources(
       origin: "engine" as const,
       id: `${machine.module}:${machine.device_id}`,
       name: machine.name,
+      account_label: "",
       module: machine.module,
     })),
   ];
@@ -38,6 +39,7 @@ function storedSource(source: AiModelSourceView): AiTestSource {
     origin: source.origin,
     id: source.id,
     name: source.name,
+    account_label: source.account_label,
     module: "",
   };
 }
@@ -50,14 +52,8 @@ export function testSourceTitle(source: AiTestSource): string {
   return source.origin === "account" ? providerLabel(source.name) : source.name;
 }
 
-/** What tells two sources of one title apart: an account's token file
- * without its service and its ending, or an engine's machine. */
+/** What tells two sources of one title apart: the account or an engine's
+ * machine; empty for a provider. */
 export function testSourceDetail(source: AiTestSource): string {
-  if (source.origin === "engine") {
-    return source.name;
-  }
-  if (source.origin === "account") {
-    return source.id.replace(`${source.name}-`, "").replace(/\.json$/, "");
-  }
-  return "";
+  return source.origin === "engine" ? source.name : source.account_label;
 }

@@ -17,8 +17,48 @@
   container: ai_test_scroll / inline-size;
 }
 
-.ai_test_table {
-  min-width: 860px;
+/* Fixed column widths, one set for the header and every row, whatever the
+   cells hold: each column holds its header's words and its longest reading in
+   every language. The model and the source share what the others leave. */
+.usage_table.ai_test_table {
+  min-width: 950px;
+  table-layout: fixed;
+}
+
+/* A table that scrolls has room for the names. */
+@container ai_test_scroll (max-width: 949px) {
+  .usage_table.ai_test_table {
+    min-width: 1060px;
+  }
+}
+
+.ai_test_col--toggle {
+  width: 28px;
+}
+
+.ai_test_col--time {
+  width: 106px;
+}
+
+.ai_test_col--first_token {
+  width: 74px;
+}
+
+.ai_test_col--read,
+.ai_test_col--write {
+  width: 96px;
+}
+
+.ai_test_col--tool_calls {
+  width: 126px;
+}
+
+.ai_test_col--parallel {
+  width: 120px;
+}
+
+.ai_test_col--remove {
+  width: 86px;
 }
 
 /* A row's buttons stand on the line of its first words. */
@@ -27,7 +67,6 @@
 }
 
 .ai_test_table .ai_test_toggle {
-  width: 1%;
   padding-right: 0;
   padding-left: 0;
 }
@@ -37,13 +76,19 @@
 }
 
 .ai_test_table .ai_test_remove {
-  width: 1%;
   padding-right: 0;
+  text-align: right;
   white-space: nowrap;
 }
 
 .ai_test_time {
-  margin-right: var(--space-2);
+  white-space: nowrap;
+}
+
+/* A long name is cut; its title has the whole. */
+.ai_test_cut {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

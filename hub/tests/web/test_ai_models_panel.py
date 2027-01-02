@@ -306,6 +306,7 @@ def test_the_details_figures_and_boxes():
     ) in dialog
     assert '{cloud !== null && ( <Figure label={t("ui.ai.details_price")}' in (dialog)
     assert 'source.price === null ? t("ui.ai.no_price")' in source_box
+    assert "{source.account_label}" in source_box
     assert 't("ui.ai.context_setting", {' in machine_box
     assert 'value === length ? "ai_model_box_in_force" : "faint"' in machine_box
     assert "price" not in machine_box
