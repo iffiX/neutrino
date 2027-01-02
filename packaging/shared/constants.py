@@ -19,6 +19,11 @@ PACKAGING_ASSET_PATTERNS = {
     "ipa": "{name}-{version}-ios{suffix}.ipa",
 }
 
+# The compression every .rpm is written with, as rpmbuild's `_binary_payload`:
+# xz at preset 9, which unpacks in 65 MiB of memory. Every rpm of the RHEL
+# family and Fedora reads it.
+PACKAGING_RPM_PAYLOAD = "w9.xzdio"
+
 # The Go toolchain the two Go programs and the phones' libraries are built
 # with, and the targets each program is cross-compiled for, as
 # `dist/go/<target>/` names them.

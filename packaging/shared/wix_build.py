@@ -152,7 +152,7 @@ PACKAGE_SOURCE = """<?xml version="1.0" encoding="utf-8"?>
            Compressed="yes">
     <MajorUpgrade AllowSameVersionUpgrades="yes"@SCHEDULE@
                   DowngradeErrorMessage="A newer @NAME@ is already installed." />
-    <MediaTemplate EmbedCab="yes" />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 @BODY@
   </Package>
 </Wix>

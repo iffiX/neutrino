@@ -35,6 +35,7 @@ import bundled  # noqa: E402
 import payload  # noqa: E402
 from gui_assets import stage_launcher_icons  # noqa: E402
 from shared import edition_build  # noqa: E402
+from shared.constants import PACKAGING_RPM_PAYLOAD  # noqa: E402
 
 from neutrino_client.constants import CLIENT_DESKTOP_NAME  # noqa: E402
 
@@ -287,6 +288,8 @@ def _build(
             "-bb",
             "--define",
             f"_topdir {topdir}",
+            "--define",
+            f"_binary_payload {PACKAGING_RPM_PAYLOAD}",
             "--target",
             architecture,
             str(spec),

@@ -1,5 +1,6 @@
 """Running makepkg over a directory holding a PKGBUILD, with makepkg faked."""
 
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -47,6 +48,9 @@ def test_the_build_writes_the_format_every_release_lists(makepkg, tmp_path):
     ((command, env),) = makepkg.calls
     assert command[0] == "makepkg"
     assert env["PKGEXT"] == ".pkg.tar.zst"
+    config = Path(command[command.index("--config") + 1]).read_text()
+    assert config.startswith("source /etc/makepkg.conf\n")
+    assert "COMPRESSZST=(zstd -c -T0 --ultra -22 --long=27 -)" in config
     assert target.read_bytes() == b"package"
 
 

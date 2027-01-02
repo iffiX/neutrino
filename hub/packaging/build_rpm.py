@@ -41,6 +41,7 @@ from venv_tree import (
     stage_desktop_entry,
 )
 from shared import edition_build  # noqa: E402
+from shared.constants import PACKAGING_RPM_PAYLOAD  # noqa: E402
 
 # RHEL family keeps units here; Debian's /lib/systemd/system is a symlink to
 # it, so the two packages disagree in spelling only.
@@ -263,7 +264,15 @@ def _build(
         SystemExit: If rpmbuild refuses, or writes nothing.
     """
     result = subprocess.run(
-        ["rpmbuild", "-bb", "--define", f"_topdir {topdir}", str(spec)],
+        [
+            "rpmbuild",
+            "-bb",
+            "--define",
+            f"_topdir {topdir}",
+            "--define",
+            f"_binary_payload {PACKAGING_RPM_PAYLOAD}",
+            str(spec),
+        ],
         capture_output=True,
         text=True,
     )

@@ -191,6 +191,25 @@ machine of its own architecture. A checkout pays none of it: `pip install -e
 client` runs on the checkout's interpreter, and `nclient gui` uses whatever
 can import `gi`.
 
+### How a package is compressed
+
+Each format is written at the strongest setting the installer of its oldest
+system reads.
+
+| Package | Setting | Who reads it | Where |
+| --- | --- | --- | --- |
+| `.deb` | xz, preset 9, one block | every dpkg with xz, Debian 12's and Ubuntu 22.04's among them | `DEB_COMPRESSION` in `packaging/shared/deb_build.py` |
+| `.rpm` | xz, preset 9 | rpm stops an xz payload that needs over 100 MiB of memory, and preset 9 needs 65 | `PACKAGING_RPM_PAYLOAD` in `packaging/shared/constants.py` |
+| Arch package | Zstandard, level 22, a window of 128 MiB | the largest window Zstandard unpacks without an option, and the release's file name stays `.pkg.tar.zst` | `ARCH_MAKEPKG_CONFIG` in `packaging/shared/arch_build.py` |
+| `.msi` | LZX, a window of 2 MiB, WiX's `high` | every Windows Installer; a cabinet has no stronger one | `packaging/shared/wix_build.py` |
+| `.pkg` | LZMA, pkgbuild's `--compression latest` | macOS 10.10 and later; the package names macOS 13 as its least system | `PKG_COMPRESSION` in `packaging/shared/pkg_build.py` |
+
+| Rule | Reason |
+| --- | --- |
+| An install unpacks an xz package in 65 MiB of memory and an Arch package in 128 MiB. | The smallest board the hub runs on has 1 GB. |
+| A `.deb` and an `.rpm` are compressed on one thread. | Several threads cut the content into blocks that share nothing, which makes the hub's package 3 % larger. |
+| No program is packed by UPX or a tool like it. | A packed program is unpacked into memory at each start, and virus scanners report it. |
+
 ## What the hub drives
 
 The hub's renderers and its units require these versions of the software a

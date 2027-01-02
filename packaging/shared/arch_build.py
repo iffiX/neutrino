@@ -25,6 +25,13 @@ ARCH_PACKAGE_OPTIONS = (
 # The format every Arch package is written in. Debian's makepkg.conf writes
 # another one by default.
 ARCH_PACKAGE_EXTENSION = ".pkg.tar.zst"
+# The configuration makepkg runs with: the system's own, and the compression
+# of every Arch package. Zstandard unpacks a window of 2^27 bytes, 128 MiB,
+# and no larger one, without an option.
+ARCH_MAKEPKG_CONFIG_NAME = "makepkg.conf"
+ARCH_MAKEPKG_CONFIG = """source /etc/makepkg.conf
+COMPRESSZST=(zstd -c -T0 --ultra -22 --long=27 -)
+"""
 
 
 def builder_account(named: str = "") -> str:
@@ -65,7 +72,10 @@ def build_package(
     Raises:
         SystemExit: If makepkg refuses, or writes nothing under that name.
     """
-    command = ["makepkg", "--nodeps", "--noconfirm", "--clean"]
+    config = root / ARCH_MAKEPKG_CONFIG_NAME
+    config.write_text(ARCH_MAKEPKG_CONFIG, encoding="utf-8")
+    command = ["makepkg", "--config", str(config)]
+    command += ["--nodeps", "--noconfirm", "--clean"]
     if os.geteuid() == 0:
         # makepkg will not run as root, and stepping down is `runuser`: sudo
         # is not on every Arch install and is not what this needs.

@@ -24,6 +24,11 @@ import subprocess
 from pathlib import Path
 from xml.sax.saxutils import escape
 
+# The oldest macOS a package installs on, which the payload's compression
+# asks for: ``latest`` is LZMA, in place of the gzip of ``legacy``.
+PKG_MINIMUM_MACOS = "13.0"
+PKG_COMPRESSION = ("--compression", "latest", "--min-os-version", PKG_MINIMUM_MACOS)
+
 # The distribution's root element, which the title goes inside.
 PKG_DISTRIBUTION_ROOT = re.compile(r"<installer-gui-script\b[^>]*>")
 
@@ -317,6 +322,7 @@ def build(
         version,
         "--component-plist",
         str(component_plist),
+        *PKG_COMPRESSION,
     ]
     if scripts_dir is not None:
         command += ["--scripts", str(scripts_dir)]

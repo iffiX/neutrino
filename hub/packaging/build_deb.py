@@ -275,7 +275,16 @@ def _build(tree: Path, target: Path) -> None:
         tree: The package tree.
         target: Where to write the .deb.
     """
-    run(["dpkg-deb", "--root-owner-group", "--build", str(tree), str(target)])
+    run(
+        [
+            "dpkg-deb",
+            "--root-owner-group",
+            *deb_build.DEB_COMPRESSION,
+            "--build",
+            str(tree),
+            str(target),
+        ]
+    )
 
 
 def _host_architecture() -> str:

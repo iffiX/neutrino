@@ -196,6 +196,8 @@ def test_scripts_are_handed_to_pkgbuild(monkeypatch, tmp_path):
 
     pkgbuild = commands[1]
     assert pkgbuild[pkgbuild.index("--scripts") + 1] == str(tmp_path / "scripts")
+    assert pkgbuild[pkgbuild.index("--compression") + 1] == "latest"
+    assert pkgbuild[pkgbuild.index("--min-os-version") + 1] == "13.0"
     assert pkgbuild[-3:] == [
         "--install-location",
         "/",

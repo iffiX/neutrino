@@ -23,6 +23,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import payload  # noqa: E402
 from shared import edition_build  # noqa: E402
+from shared.constants import PACKAGING_RPM_PAYLOAD  # noqa: E402
 
 AGENT_ROOT = payload.AGENT_ROOT
 PACKAGE_NAME = payload.PACKAGE_NAME
@@ -271,6 +272,8 @@ def _build(
             "-bb",
             "--define",
             f"_topdir {topdir}",
+            "--define",
+            f"_binary_payload {PACKAGING_RPM_PAYLOAD}",
             "--target",
             architecture,
             str(spec),

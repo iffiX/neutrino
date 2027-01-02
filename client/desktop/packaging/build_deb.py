@@ -283,7 +283,14 @@ def _build(tree: Path, target: Path) -> None:
     # --root-owner-group makes every file root:root without fakeroot, which
     # keeps the build runnable as an ordinary user and in CI.
     result = subprocess.run(
-        ["dpkg-deb", "--root-owner-group", "--build", str(tree), str(target)],
+        [
+            "dpkg-deb",
+            "--root-owner-group",
+            *deb_build.DEB_COMPRESSION,
+            "--build",
+            str(tree),
+            str(target),
+        ],
         capture_output=True,
         text=True,
     )
