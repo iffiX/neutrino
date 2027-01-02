@@ -46,9 +46,11 @@ third_party/         Third-party code Neutrino changes or builds into, one
                      headless.rs, its tests and main.rs, which the build
                      copies into the pinned upstream checkout, and link/
                      the static Linux link. Design: third_party/cc_switch_headless.md.
-  cliproxyapi/       The plugins CLIProxyAPI loads into the hub's AI
-                     gateway, a Go module over the plugin interface of
-                     the pinned release. Design: third_party/cliproxyapi.md.
+  cliproxyapi/       The hub's AI gateway, in Go: gateway/ the program
+                     around the pinned CLIProxyAPI release, with the
+                     modules it replaces, and the plugins, a module over
+                     the release's plugin interface. Design:
+                     third_party/cliproxyapi.md.
   easytier/android/  The Android app's EasyTier program, in Rust: the crate
                      the build puts into the pinned release's workspace.
                      Design: third_party/easytier.md.

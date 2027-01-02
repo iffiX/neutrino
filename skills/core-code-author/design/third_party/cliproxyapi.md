@@ -1,10 +1,81 @@
-# The AI gateway's plugins
+# CLIProxyAPI
 
-`third_party/cliproxyapi/` holds the plugins of the hub's AI gateway, one Go
-module with its tests. Each plugin is a shared library CLIProxyAPI loads, and the
-gateway's own source stays as its release holds it. How a plugin is declared,
-named, configured and ordered is in [ai.md](../hub_components/ai.md), "The
-gateway's plugins".
+`third_party/cliproxyapi/` holds the hub's build of its AI gateway, CLIProxyAPI,
+in `gateway/`, and the gateway's plugins, one Go module each. A plugin is a
+shared library the gateway loads. The gateway's own source stays as its release
+holds it. How a plugin is declared, named, configured and ordered is in
+[ai.md](../hub_components/ai.md), "The gateway's plugins".
+
+## The gateway's program
+
+`gateway/` is a small program around a CLIProxyAPI release. It starts the
+gateway's service as the release's own program starts it, and leaves out what no
+hub uses. The hub's packages carry it as `cli-proxy-api`.
+
+| Part | What it is |
+| --- | --- |
+| `main.go` | The start: the steps of the release's `cmd/server/main.go` for a gateway with a configuration file, in the same order. |
+| `go.mod` | The release, and the modules that take the place of others. |
+| `tokenizer/` | In place of `github.com/tiktoken-go/tokenizer`: its interface with the one table `o200k_base`. |
+| `redis/` | In place of `github.com/redis/go-redis/v9`: every call fails with "not available" and opens no connection. |
+| `dns/`, `zeroconf/` | In place of `github.com/miekg/dns` and `github.com/libp2p/zeroconf/v2`: the types, and a message that does not pack. |
+
+| Rule | Reason |
+| --- | --- |
+| The module's path lies under CLIProxyAPI's own, in its `cmd/neutrino_gateway`. | Go opens a module's `internal` packages to the paths under it. The release comes from the module proxy with its checksum in `go.sum`, and no file of it is copied or changed. |
+| A module put in place of another has the part of its interface the gateway calls, and no more. | A release that calls more of it stops the build and is read before the hub takes it. |
+| The program reports the release's own version. | The panel and the management interface's `X-CPA-VERSION` name the release. |
+| `-config` is the one flag. | The hub's unit passes no other. |
+| A checkout takes the release's own program. | It serves the same, and a checkout builds nothing. |
+
+### What is left out
+
+| Left out | What it was for | How a hub stands to it |
+| --- | --- | --- |
+| The token tables `cl100k_base`, `p50k_base` and `r50k_base` | The gateway counts a request's tokens itself where a vendor gives no count, in the API's count route and in a stream with no usage. `cl100k_base` is for GPT-4, GPT-3.5 and a request with no model, and nothing asks for the other two. | Those counts come from `o200k_base`, the table of GPT-4o and later, and are estimates. The gateway already takes that table for Claude, Grok and Meta. |
+| The stores for accounts in PostgreSQL, Git and object storage | Several gateways with one set of accounts. They are turned on by environment variables. | The hub keeps the accounts in files, and its unit sets none of the variables. The program reads none of them. |
+| The Redis client | Home, a control plane for many gateways. It is turned on by the command line or an environment variable. | The hub sets neither, and the program reads neither. |
+| The terminal interface, and the sign-ins on the command line | A person at a terminal. | The panel signs accounts in through the management interface, which stays whole. |
+| `discover`, the search for other gateways on the LAN | A person at a terminal. | The hub starts one gateway and knows its address. |
+| MessagePack in the web framework, by its own build tag `nomsgpack` | Requests in MessagePack. | No vendor's API and no AI tool sends it. |
+
+The gateway's announcement on the LAN stays in the program and off: it is the
+release's own code, and `discovery` stands in no file the hub writes. The voice
+of Codex over WebRTC stays and works.
+
+### The build of the program
+
+`packaging/build/build_gateway.py --target <target>` builds the program into
+`dist/go/<target>/`, with cgo and the C compiler of the plugins ("The build of
+the plugins"). Both editions carry it.
+
+| Program, linux-amd64 | Unpacked | Compressed with xz |
+| --- | --- | --- |
+| the release's own | 88.5 MB | 21.6 MB |
+| the hub's | 64 MB | 16.7 MB |
+
+| Rule | Reason |
+| --- | --- |
+| The compiler inlines functions, as Go does by default. | Without it the package is 3 MB smaller, and a request takes 30 to 40 % more of the processor. |
+| Go is the repository's pinned one, and the release's own program is built with an older one. | One toolchain builds every Go program of a package. |
+| The model catalogs inside are those of the release's source. | The release's build takes the newest catalogs, and a running gateway fetches them at its start and every 3 hours. |
+
+### Taking a new release
+
+1. Set the version in `gateway/go.mod` and in the plugins' `go.mod`, then run
+   `go mod tidy` in both.
+2. Compare the release's `cmd/server/main.go` with the one before, and carry
+   each new step of the plain start into `gateway/main.go`.
+3. Set `CLIPROXYAPI_VERSION` and the two pinned archives of a checkout in
+   `hub/neutrino_hub/modules/cliproxyapi/constants.py`, and the source archive
+   in `packaging/build/build_sources.py`.
+4. Build the program and the plugins, run `check_gateway_plugins.py together`,
+   and write the modules linked in, with their licences, into
+   `licenses/cliproxyapi_notices.txt`.
+5. In the lab, run the same requests through the release's own program and the
+   hub's, against stand-ins for the vendors, and compare the answers.
+
+## The plugins
 
 | Plugin | What it does | Where it is |
 | --- | --- | --- |
@@ -20,7 +91,7 @@ gateway's plugins".
 | `schemaguard/` | The limits on the patterns in a JSON schema, and the interceptor that holds a request against them. |
 | `jsonscan/` | A scanner over JSON text that copies nothing. |
 
-## The build
+## The build of the plugins
 
 `packaging/build/build_gateway_plugin.py --target <target>` builds the plugins of
 the table into `dist/go/<target>/plugins/`, and `--command <folder>` builds any
@@ -41,8 +112,7 @@ other command folder. The hub's version goes into each library with `-ldflags
 | The `darwin-amd64` libraries are built by a copy of the pinned Go with `packaging/build/build_gateway_plugin.patch` applied. The patch gives the library's Go runtime a thread slot of its own. The build makes the copy, and refuses a library that reads the common slot. | On macOS amd64 every Go program keeps the running goroutine in one fixed slot of the thread, `%gs:0x30`. The gateway and a plugin are two Go runtimes in one process, and a plugin with the same slot takes the gateway's goroutine for its own and crashes. On every other target Go gives each library its own slot. |
 | The module requires the version of CLIProxyAPI the hub pins. | The plugin interface belongs to a release. |
 
-The gateway's release can load plugins on all five targets, and both editions
-carry that release.
+The gateway loads plugins on all five targets, and both editions carry it.
 
 ## In a package
 
@@ -173,9 +243,8 @@ the incremental plugin sends, and both carry the same schemas.
 
 ## The checks
 
-`packaging/ci/check_gateway_plugins.py` loads the built libraries into the pinned
-gateway. `together --program <file>` loads them into another release of it, before
-the hub's pin moves to that release.
+`packaging/ci/check_gateway_plugins.py` loads the built libraries into the
+gateway `--program` names.
 
 | Check | Where it runs | What passes |
 | --- | --- | --- |

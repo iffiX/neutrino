@@ -729,6 +729,7 @@ answer 504 at times; a 404 or a digest mismatch fails at once.
 | `build_cc_switch_headless.py` | cc-switch-headless for one target, `--target linux-amd64` and the like, from the pinned upstream archive and `third_party/cc_switch_headless/`, into `dist/cc_switch_headless/` as the archive the release holds, which the client's and the hub's builds read there; `--test` runs its unit tests ([../design/third_party/cc_switch_headless.md](../design/third_party/cc_switch_headless.md)) | Linux with podman or docker for `linux-amd64`, `linux-arm64` and `--test`, on a machine of the target's architecture; macOS with Xcode for `darwin-universal`; Windows with MSVC for `windows-amd64` and `windows-arm64` |
 | `build_transport.py` | `neutrino_transport` for one system and architecture, `--target linux-amd64` and the like, cross-compiled from `transport/` with `CGO_ENABLED=0` and the version stamped by `-ldflags "-X"`, into `dist/go/<target>/` | anywhere with the pinned Go |
 | `build_ssh_server.py` | `neutrino_ssh_server` from `agent/sshserver/`, the same way | anywhere with the pinned Go |
+| `build_gateway.py` | `cli-proxy-api`, the hub's AI gateway, for one target, from `third_party/cliproxyapi/gateway/` and the CLIProxyAPI release its `go.mod` names, with cgo and the release's version stamped, into `dist/go/<target>/` ([../design/third_party/cliproxyapi.md](../design/third_party/cliproxyapi.md)) | Linux with the pinned Go for the Linux and Windows targets; macOS for the macOS ones |
 | `build_tailscale.py` | `tailscaled` and `tailscale` for one target, from Tailscale's source archive pinned by version and SHA-256 in `neutrino_hub/modules/tailscale/constants.py`, with `CGO_ENABLED=0` and the release's version stamped as Tailscale's own builds stamp it, into `dist/go/<target>/` beside the transport, where the hub's and the client's packages of that target take them from | anywhere with the pinned Go |
 | `build_core_transport.py` | the transport's library for the phones: `Mobile.xcframework` for iOS, its device and Simulator slices, by gomobile `bind -target ios,iossimulator -iosversion 16.0`, cached as every core is and put into the app by `build_client_ios.py` beside the RustDesk core; with `--platform android`, `transport.aar` by gomobile `bind -target android/arm64,android/amd64 -androidapi 26`, put into the app by `build_client_android.py`; an app loads one gomobile library, and the transport is the only one each app carries | Linux or macOS with the pinned Go and gomobile, and Xcode for iOS |
 
@@ -755,11 +756,12 @@ Every package build takes the Go programs of its own target from
 before it, and refuses to build without them; the Android and iOS builds take
 the transport's library from `build_core_transport.py` as they take every
 core. The Go programs are built once per target and every package of that
-target carries the same file. The hub packages take the AI gateway's plugins
-from `dist/go/<target>/plugins/`, built by `build_gateway_plugin.py`, whose
-macOS targets need a Mac
+target carries the same file. The hub packages take the AI gateway from there
+too, built by `build_gateway.py`, and its plugins from
+`dist/go/<target>/plugins/`, built by `build_gateway_plugin.py`. The macOS
+targets of both need a Mac
 ([../design/third_party/cliproxyapi.md](../design/third_party/cliproxyapi.md),
-"The build"). The `go_programs` jobs of the two macOS targets run on macOS for
+"The gateway's program"). The `go_programs` jobs of the two macOS targets run on macOS for
 that reason.
 
 The cores the phone apps carry are cached under

@@ -24,8 +24,17 @@ streams the hub relays, and a managed machine through its agent's forward
 ("How a managed machine's tools are pointed at the gateway"). A container
 reaches the same forward at `host.containers.internal`
 ([../agent.md](../agent.md), "The listeners a container reaches"). A machine on
-the LAN with neither a client nor an agent does not reach it. Two kinds of
-credential feed it:
+the LAN with neither a client nor an agent does not reach it.
+
+The program is the hub's own build around a CLIProxyAPI release, without the
+parts no hub uses
+([cliproxyapi.md](../third_party/cliproxyapi.md), "The gateway's program").
+Where a vendor gives no count of tokens, in the count route and in a stream
+with no usage, the gateway counts with the table `o200k_base` for every model.
+The number is exact for OpenAI's models from GPT-4o on and an estimate for
+every other model.
+
+Two kinds of credential feed the gateway:
 
 - **Providers**: API-key endpoints, stored in `config/ai/providers.json`,
   each keyed by a vault token. The kind names the protocol spoken
