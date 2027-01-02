@@ -353,9 +353,7 @@ language is chosen" maps a tag. `<app>` is the link's `app.title`.
 ## The AI page's words
 
 The **Access** panel, the **Models** panel, the **Activity** panel's
-cost, range and Models table, the **Gateway settings** panel, the hints of the **Providers** and **Accounts** panels, the account
-rows' status, quota and buttons, and the engine rows of the **Providers**
-panel of the AI page
+cost, range and Models table, the **Gateway settings** panel and the **Sources** panel of the AI page
 ([hub_components/ai.md](../hub_components/ai.md), "What each panel surface
 owns"). `ui.ai.endpoint`'s line shows `http://127.0.0.1:<port>`, since the
 gateway listens on the hub's loopback alone. A plugin's two texts are
@@ -367,10 +365,16 @@ gateway's plugin table has them in each language.
 | `ui.ai.plugins_apply_hint`, the hint of the **Gateway settings** bar while a switch moved and the port did not | Takes effect at once, with no restart of the gateway. | 立即生效，网关不重启。 |
 | `ui.ai.plugins_apply_warning`, its warning while a plugin is turned off | Turning a plugin off ends the answers it is sending now. | 关闭插件会中断它正在传送的回答。 |
 | `code.plugin_not_loaded`, in red under the plugin's switch | The gateway did not load this plugin. Its journal has the reason. | 网关没有加载这个插件，原因见网关日志。 |
-| `ui.ai.providers_hint`, the Providers panel's line under its title ([hub_components/ai.md](../hub_components/ai.md), "How a request routes") | Accounts serve first, then these providers from the top while the accounts are limited. | 先用账号；账号受限时，从上到下用这些提供方。 |
-| `ui.ai.accounts_hint`, the Accounts panel's line under its title | Accounts serve from the top, the next one while the one above is limited, and all of them before the providers' API keys. | 从上到下使用，一个受限后换下一个；都先于提供方的 API 密钥。 |
+| `ui.ai.sources_title`, the panel of the accounts, the providers and the engines ([ui_behavior.md](ui_behavior.md), "The Sources panel of the AI page") | Sources | 来源 |
+| `ui.ai.add_account`, `ui.ai.add_provider`, `ui.ai.merge_levels`, its head's buttons | Add account, Add provider, Merge levels | 添加账号、添加提供方、合并同级 |
+| `ui.ai.merge_cancel`, `ui.ai.merge_done`, the two in place of the last while rows are picked | Cancel merge, Finish merge | 取消合并、完成合并 |
+| `ui.ai.source_level`, the title of a level's number | Level {level} | 第 {level} 级 |
+| `ui.ai.level_split`, the title of the button on a merged level's bracket | Split this level | 拆开同级 |
+| `ui.ai.sources_apply`, its apply bar | Apply sources | 应用来源 |
+| `ui.ai.sources_apply_warning`, the bar's warning while a provider's level or switch changed | The gateway restarts, and requests in flight fail. | 网关会重启，进行中的请求会失败。 |
 | `ui.ai.kind_anthropic`, `ui.ai.kind_openai`, `ui.ai.kind_gemini`, `ui.ai.kind_vertex`, `ui.ai.kind_xai`, `ui.ai.kind_meta`, `ui.ai.kind_custom`, the provider form's kinds, each with the API it speaks | Anthropic — /v1/messages, OpenAI — /v1/responses, Gemini — generateContent, Vertex AI — generateContent, xAI — /responses, Meta — /responses, OpenAI-compatible — /chat/completions | the same, but OpenAI 兼容 — /chat/completions |
-| `code.account_order_mismatch`, over the accounts whose order changed elsewhere | The account list changed; reload. | 账号列表已经变了，请重新加载。 |
+| `code.account_level_mismatch`, in the bar when the accounts changed elsewhere | The account list changed; reload. | 账号列表已经变了，请重新加载。 |
+| `code.provider_level_mismatch`, when the providers or the engines did | The provider list changed; reload. | 提供方列表已经变了，请重新加载。 |
 | `ui.ai.cost_today`, `ui.ai.equivalent_cost_today`, today's line on Activity ([ui_behavior.md](ui_behavior.md), "The Activity panel of the AI page") | actual cost today, equivalent cost today | 今日实际费用、今日等效费用 |
 | `ui.ai.view_models`, the view chip of the Models table | Models | 模型 |
 | `ui.usage.header_cost`, `ui.usage.header_equivalent_cost`, the tables' two cost columns, the **Models** panel's and the **Details** figures' ([hub_components/ai.md](../hub_components/ai.md), "Cost") | Actual cost, Equivalent cost | 实际费用、等效费用 |
@@ -383,7 +387,7 @@ gateway's plugin table has them in each language.
 | `ui.ai.vendor_deepseek`, `ui.ai.vendor_kimi`, `ui.ai.vendor_zhipu`, `ui.ai.vendor_qwen`, `ui.ai.vendor_doubao`, `ui.ai.vendor_minimax`, `ui.ai.vendor_openrouter`, `ui.ai.vendor_siliconflow`, `ui.ai.vendor_mistral`, `ui.ai.vendor_xai`, `ui.ai.vendor_custom`, its choices | DeepSeek, Kimi, Zhipu GLM, Qwen, Doubao, MiniMax, OpenRouter, SiliconFlow, Mistral, xAI, Custom | DeepSeek、Kimi、智谱 GLM、通义千问、豆包、MiniMax、OpenRouter、硅基流动、Mistral、xAI、自定义 |
 | `ui.ai.field_endpoint`, the picker of a vendor's endpoints | Plan and region | 套餐和地区 |
 | `ui.ai.endpoint_api`, `ui.ai.endpoint_api_cn`, `ui.ai.endpoint_api_global`, `ui.ai.endpoint_plan`, `ui.ai.endpoint_plan_cn`, `ui.ai.endpoint_plan_global`, its choices | API, API (mainland China), API (international), Coding Plan, Coding Plan (mainland China), Coding Plan (international) | API、API（中国大陆）、API（国际）、Coding Plan、Coding Plan（中国大陆）、Coding Plan（国际） |
-| `state.paused`, an account's status while it is paused ([ui_behavior.md](ui_behavior.md), "The Accounts panel of the AI page") | paused | 已暂停 |
+| `state.paused`, an account's status while it is paused ([ui_behavior.md](ui_behavior.md), "The Sources panel of the AI page") | paused | 已暂停 |
 | `ui.ai.limited_until`, an account's status while the gateway cools it, `{time}` the clock time it serves again, with the date when that is not today | limited until {time} | 受限至 {time} |
 | `ui.ai.plan`, a Codex account's plan as the vendor names it | {plan} plan | {plan} 套餐 |
 | `ui.ai.plan_until`, the end of that subscription | until {date} | {date} 到期 |
@@ -412,7 +416,7 @@ gateway's plugin table has them in each language.
 | `ui.ai.access_apply`, the Access panel's apply bar | Apply access settings | 应用接入配置 |
 | `ui.ai.access_apply_warning`, shown only while an installed Ayakaleaf follows the gateway default ([ui_behavior.md](ui_behavior.md), "The Access panel of the AI page") | An Ayakaleaf on the gateway default restarts. | 用网关默认的 Ayakaleaf 会重启。 |
 | `code.model_not_served` | The gateway does not serve {model}. | 网关不提供 {model}。 |
-| `ui.ai.engine_provider`, the name of a provider generated from a machine's engine, `engine` the module's title ([ui_behavior.md](ui_behavior.md), "The engine rows of the Providers panel") | from {machine}'s {engine} | 来自 {machine} 的 {engine} |
+| `ui.ai.engine_provider`, the name of a provider generated from a machine's engine, `engine` the module's title ([ui_behavior.md](ui_behavior.md), "The Sources panel of the AI page") | from {machine}'s {engine} | 来自 {machine} 的 {engine} |
 | `ui.ai.engine_models`, that row's link to the machine's tab of the engine, with its panel open | Manage | 管理 |
 | `ui.ai.models_title`, the Models panel ([ui_behavior.md](ui_behavior.md), "The Models panel of the AI page") | Models | 模型 |
 | `ui.ai.context_col_model`, `ui.ai.context_col_source`, `ui.ai.context_col_tokens`, its head row | Model, From, Context | 模型、来源、上下文 |

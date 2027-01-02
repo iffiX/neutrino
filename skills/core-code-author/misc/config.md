@@ -124,7 +124,7 @@ the tab warns before deleting a token either still uses. Values never come
 back out through the API.
 
 **AI providers** — named API endpoints (Anthropic, OpenAI, Gemini, Vertex AI,
-xAI, Meta, or a custom relay) and the order they and the machines' engines
+xAI, Meta, or a custom relay) and the levels they and the machines' engines
 serve in, in `config/ai/providers.json` (gitignored; example committed),
 managed on the AI page. A provider holds no key of its own: its `secret_id`
 references a token from the Credentials page, and deleting the provider
