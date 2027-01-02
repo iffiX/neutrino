@@ -531,20 +531,14 @@ class CliproxyApiConfigApplier:
             _account_client().set_prefix(source_id, CLIPROXYAPI_TEST_PREFIX)
         else:
             self._rewrite_served()
-        config = load_config()
-        deadline = time.monotonic() + CLIPROXYAPI_RELOAD_WAIT_S
-        while time.monotonic() < deadline:
-            _, _, names = self._listed(
-                port=config.listen_port, client_key=config.probe_key()
-            )
-            if any(map(is_marked_name, names)):
-                return
-            time.sleep(CLIPROXYAPI_RELOAD_POLL_S)
+        self._await_marked_names(is_listed=True)
 
     def unmark_tested_source(self) -> None:
         """Take the test's prefix off the source that has it; nothing while none has.
 
-        A failure keeps the record, so a later call tries again.
+        The call returns once the gateway lists no name behind the prefix, as
+        :meth:`mark_tested_source` waits for one. A failure keeps the record,
+        so a later call tries again.
 
         Raises:
             AiAccountRefusedError: ``gateway_unreachable`` when the source is
@@ -563,6 +557,7 @@ class CliproxyApiConfigApplier:
                 if error.code != "unknown_account":
                     raise
             write_tested_source(None)
+            self._await_marked_names(is_listed=False)
             return
         write_tested_source(None)
         try:
@@ -570,6 +565,29 @@ class CliproxyApiConfigApplier:
         except (OSError, ValueError):
             write_tested_source(source)
             raise
+        self._await_marked_names(is_listed=False)
+
+    def _await_marked_names(self, *, is_listed: bool) -> None:
+        """Wait until the gateway lists a name behind the test's prefix, or none.
+
+        A gateway that does not answer lists none.
+
+        Args:
+            is_listed: Which of the two ends the wait, else
+                ``CLIPROXYAPI_RELOAD_WAIT_S`` does.
+
+        Raises:
+            ValueError: If the stored settings do not validate.
+        """
+        config = load_config()
+        deadline = time.monotonic() + CLIPROXYAPI_RELOAD_WAIT_S
+        while time.monotonic() < deadline:
+            _, _, names = self._listed(
+                port=config.listen_port, client_key=config.probe_key()
+            )
+            if any(map(is_marked_name, names)) == is_listed:
+                return
+            time.sleep(CLIPROXYAPI_RELOAD_POLL_S)
 
     def _rewrite_served(self) -> str:
         """Write a new render into the served file in place, which the gateway reloads.
