@@ -84,19 +84,6 @@ export function withLevelMoved(
   return withItemMoved(levels, fromIndex, toIndex);
 }
 
-/** The levels with a source moved to another's place inside their level. */
-export function withSourceMoved(
-  levels: AiSourceLevel[],
-  fromId: string,
-  toId: string,
-): AiSourceLevel[] {
-  return levels.map((level) =>
-    level.includes(fromId)
-      ? withItemMoved(level, level.indexOf(fromId), level.indexOf(toId))
-      : level,
-  );
-}
-
 /**
  * The levels with some sources merged into one.
  *

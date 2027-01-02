@@ -84,7 +84,7 @@ def rule(style: str, selector: str) -> str:
 def test_every_kind_draws_the_one_row_template():
     for path in (ACCOUNT_PATH, PROVIDER_PATH, ENGINE_PATH):
         source = flat(path)
-        assert "<AiSourceRow grip={grip}" in source, path.name
+        assert "<AiSourceRow" in source, path.name
         assert "error={" in source, path.name
     row = flat(ROW_PATH)
     cells = ["lead", "middle", "status", "actions"]
@@ -130,7 +130,7 @@ def test_a_level_of_several_rows_has_a_bracket_that_takes_it_apart():
     assert bracket.index("ai_source_bracket") < bracket.index("ai_source_split")
     assert "disabled={!isEditable} onClick={onSplit}" in bracket
     assert 't("ui.ai.level_split")' in bracket
-    assert "isMerged ? ( <RowGrip isReorderable={isEditable}" in source
+    assert source.count("<RowGrip") == 1
 
 
 def test_the_merged_level_stands_at_its_topmost_row():

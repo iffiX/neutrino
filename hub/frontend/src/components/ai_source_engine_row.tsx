@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import { AiSourceRow } from "./ai_source_row";
@@ -9,19 +8,16 @@ import type { AiEngineProviderView } from "../api_types";
 
 interface AiSourceEngineRowProps {
   value: AiEngineProviderView;
-  /** The grip inside a merged level, null outside one. */
-  grip: ReactNode;
 }
 
 /** The row of a provider the hub generates from a machine's engine: its
  * machine, its models, and a link to the machine's Models panel. */
-export function AiSourceEngineRow({ value, grip }: AiSourceEngineRowProps) {
+export function AiSourceEngineRow({ value }: AiSourceEngineRowProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const models = value.models.join(", ");
   return (
     <AiSourceRow
-      grip={grip}
       tag={moduleTitle(value.module, value.module)}
       name={value.name}
       detail=""

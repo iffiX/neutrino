@@ -3,7 +3,6 @@ import type { ReactNode } from "react";
 import { Icon } from "./icon";
 import { RowGrip } from "./row_grip";
 import { t, useLanguage } from "../i18n";
-import { useRowDrag } from "../use_row_drag";
 import type { RowGripHandlers } from "../use_row_drag";
 
 /**
@@ -11,8 +10,8 @@ import type { RowGripHandlers } from "../use_row_drag";
  * person picks rows to merge, each row's checkbox takes the grip's place.
  *
  * A level of several sources indents its rows behind a bracket, and the
- * button on the bracket takes it apart. Its own grip drags the level, and
- * each row's grip drags the row inside it.
+ * button on the bracket takes it apart. The grip drags the whole level; its
+ * rows share the work, so they have no order of their own.
  */
 
 /** The checkbox of each row while the person picks rows to merge. */
@@ -29,7 +28,7 @@ interface AiSourceLevelCardProps {
   /** The ids of its rows, in order. */
   ids: string[];
   levelRef: (node: HTMLDivElement | null) => void;
-  /** Whether the rows inside it can be dragged, and the level taken apart. */
+  /** Whether the level can be taken apart. */
   isEditable: boolean;
   /** Whether the level itself has another place to go. */
   isReorderable: boolean;
@@ -39,8 +38,7 @@ interface AiSourceLevelCardProps {
   /** Null while no merge is being picked. */
   ticks: AiSourceTicks | null;
   nameOf: (id: string) => string;
-  renderRow: (id: string, grip: ReactNode) => ReactNode;
-  onMoveInside: (fromId: string, toId: string) => void;
+  renderRow: (id: string) => ReactNode;
   onSplit: () => void;
 }
 
@@ -56,14 +54,10 @@ export function AiSourceLevelCard({
   ticks,
   nameOf,
   renderRow,
-  onMoveInside,
   onSplit,
 }: AiSourceLevelCardProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
-  const drag = useRowDrag(ids, (fromIndex, toIndex) => {
-    onMoveInside(ids[fromIndex] ?? "", ids[toIndex] ?? "");
-  });
   const isMerged = ids.length > 1;
   const wholeLevel = { gridRow: `1 / span ${ids.length}` };
 
@@ -74,7 +68,6 @@ export function AiSourceLevelCard({
         "ai_source_level",
         isMerged ? "ai_source_level--merged" : "",
         isDragging ? "ai_source_level--dragging" : "",
-        drag.isActive ? "ai_source_level--sorting" : "",
         ticks === null ? "" : "ai_source_level--ticking",
       ].join(" ")}
       style={
@@ -125,33 +118,11 @@ export function AiSourceLevelCard({
           </button>
         </span>
       )}
-      {ids.map((id, index) => {
-        const rowShiftY = drag.shiftOf(index);
-        return (
-          <div
-            key={id}
-            ref={(node) => {
-              drag.register(id, node);
-            }}
-            className={`ai_source_slot ${drag.isDragging(id) ? "ai_source_slot--dragging" : ""}`}
-            style={{
-              gridRow: index + 1,
-              transform:
-                rowShiftY === 0 ? undefined : `translateY(${rowShiftY}px)`,
-            }}
-          >
-            {renderRow(
-              id,
-              isMerged ? (
-                <RowGrip
-                  isReorderable={isEditable}
-                  handlers={drag.gripOf(id)}
-                />
-              ) : null,
-            )}
-          </div>
-        );
-      })}
+      {ids.map((id, index) => (
+        <div key={id} className="ai_source_slot" style={{ gridRow: index + 1 }}>
+          {renderRow(id)}
+        </div>
+      ))}
     </div>
   );
 }

@@ -37,8 +37,7 @@
 }
 
 /* The rows a drag passes slide, and nothing slides after the drop. */
-.ai_sources_list--sorting > .ai_source_level,
-.ai_source_level--sorting > .ai_source_slot {
+.ai_sources_list--sorting > .ai_source_level {
   transition: transform var(--transition-fast);
 }
 
@@ -84,10 +83,6 @@
   color: var(--color-text-muted);
   font-size: 12px;
   text-align: center;
-}
-
-.ai_source_level--ticking .ai_source_lead .row_grip {
-  visibility: hidden;
 }
 
 /* The bracket round a level's rows, its button on the middle of its line. */
@@ -157,26 +152,6 @@
   content: "";
 }
 
-.ai_source_level--sorting > .ai_source_slot::before {
-  border-color: transparent;
-}
-
-.ai_source_level > .ai_source_slot--dragging {
-  z-index: 2;
-  transition: none;
-}
-
-/* The dragged row's ring leaves the bracket outside. */
-.ai_source_level > .ai_source_slot--dragging::before {
-  position: absolute;
-  inset: 0 var(--space-1) 0 21px;
-  z-index: -1;
-  border: 2px solid var(--color-accent);
-  border-radius: var(--radius-sm);
-  background: var(--color-elevated);
-  content: "";
-}
-
 .ai_source_lead {
   display: flex;
   align-items: center;
@@ -192,10 +167,6 @@
   display: flex;
   flex: none;
   width: 94px;
-}
-
-.ai_source_level--merged .ai_source_lead .row_grip {
-  margin-right: 2px;
 }
 
 .ai_source_identity {

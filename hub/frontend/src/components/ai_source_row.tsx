@@ -7,8 +7,6 @@ import type { ReactNode } from "react";
  */
 
 interface AiSourceRowProps {
-  /** The grip inside a merged level, null outside one. */
-  grip: ReactNode;
   /** The service, the kind or the engine. */
   tag: string;
   name: string;
@@ -21,7 +19,6 @@ interface AiSourceRowProps {
 }
 
 export function AiSourceRow({
-  grip,
   tag,
   name,
   detail,
@@ -33,7 +30,6 @@ export function AiSourceRow({
   return (
     <>
       <div className="ai_source_lead">
-        {grip}
         <span className="ai_source_tag">
           <span className="key_card_type">{tag}</span>
         </span>

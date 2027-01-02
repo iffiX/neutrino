@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { ReactNode } from "react";
 
 import { AiSourceRow } from "./ai_source_row";
 import { Icon } from "./icon";
@@ -16,8 +15,6 @@ interface AiSourceProviderRowProps {
   value: AiProviderView;
   /** The switch as the panel's draft has it. */
   isEnabled: boolean;
-  /** The grip inside a merged level, null outside one. */
-  grip: ReactNode;
   isBusy: boolean;
   onToggle: (isEnabled: boolean) => void;
   onEdit: () => void;
@@ -29,7 +26,6 @@ interface AiSourceProviderRowProps {
 export function AiSourceProviderRow({
   value,
   isEnabled,
-  grip,
   isBusy,
   onToggle,
   onEdit,
@@ -74,7 +70,6 @@ export function AiSourceProviderRow({
 
   return (
     <AiSourceRow
-      grip={grip}
       tag={value.kind}
       name={value.name}
       detail={value.endpoint.length > 0 ? endpointName(value.endpoint) : ""}

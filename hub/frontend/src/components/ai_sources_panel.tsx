@@ -19,7 +19,6 @@ import {
   visibleLevels,
   withLevelMoved,
   withLevelSplit,
-  withSourceMoved,
   withSourcesMerged,
 } from "../ai_source_levels";
 import { apiPost, describeApplied } from "../api_client";
@@ -335,13 +334,12 @@ export function AiSourcesPanel({
     return account?.email ?? engine?.name ?? provider?.name ?? id;
   };
 
-  const renderRow = (id: string, grip: ReactNode): ReactNode => {
+  const renderRow = (id: string): ReactNode => {
     const account = accountRows.find((entry) => entry.name === id);
     if (account !== undefined) {
       return (
         <AiSourceAccountRow
           value={account}
-          grip={grip}
           isBusy={isBusy}
           onChanged={accounts.setData}
         />
@@ -349,14 +347,13 @@ export function AiSourcesPanel({
     }
     const engine = engineRows.find((entry) => engineId(entry) === id);
     if (engine !== undefined) {
-      return <AiSourceEngineRow value={engine} grip={grip} />;
+      return <AiSourceEngineRow value={engine} />;
     }
     const provider = storedRows.find((entry) => entry.id === id);
     return provider === undefined ? null : (
       <AiSourceProviderRow
         value={provider}
         isEnabled={switchDraft[id] ?? provider.is_enabled}
-        grip={grip}
         isBusy={isBusy}
         onToggle={(isEnabled) => {
           setSwitchDraft((draft) => ({ ...draft, [id]: isEnabled }));
@@ -406,9 +403,6 @@ export function AiSourcesPanel({
           }
           nameOf={nameOf}
           renderRow={renderRow}
-          onMoveInside={(fromId, toId) => {
-            onEdit(withSourceMoved(allLevels, fromId, toId));
-          }}
           onSplit={() => {
             onEdit(withLevelSplit(allLevels, key));
           }}

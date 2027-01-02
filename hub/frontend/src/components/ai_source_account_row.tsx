@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { ReactNode } from "react";
 
 import { AiSourceRow } from "./ai_source_row";
 import { DeviceGauge } from "./device_gauge";
@@ -44,8 +43,6 @@ type AccountAction = "refresh" | "pause" | "delete";
 
 interface AiSourceAccountRowProps {
   value: CliproxyApiAccountView;
-  /** The grip inside a merged level, null outside one. */
-  grip: ReactNode;
   isBusy: boolean;
   /** A write landed, with the list it returned. */
   onChanged: (view: CliproxyApiAccountsResponse) => void;
@@ -55,7 +52,6 @@ interface AiSourceAccountRowProps {
  * quota, pause it and delete it. Each acts at once. */
 export function AiSourceAccountRow({
   value,
-  grip,
   isBusy,
   onChanged,
 }: AiSourceAccountRowProps) {
@@ -95,7 +91,6 @@ export function AiSourceAccountRow({
 
   return (
     <AiSourceRow
-      grip={grip}
       tag={providerLabel(value.provider)}
       name={accountLabel(value)}
       detail={planWords(value)}
