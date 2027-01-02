@@ -835,7 +835,7 @@
   "ui.ai_test.choose_source": "Quelle wählen",
   "ui.ai_test.kinds": "Tests",
   "ui.ai_test.kind_speed": "Geschwindigkeit",
-  "ui.ai_test.kind_tool_calls": "Tool-Aufrufe",
+  "ui.ai_test.kind_tool_calls": "Korrekte Tool-Aufrufe",
   "ui.ai_test.kind_parallel": "Parallel",
   "ui.ai_test.tokens": "etwa {count} Tokens",
   "ui.ai_test.tokens_used": "{used} von etwa {count} Tokens",
