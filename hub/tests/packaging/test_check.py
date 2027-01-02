@@ -453,6 +453,28 @@ def test_the_hub_check_fails_on_a_plugin_that_does_not_run(check, monkeypatch, a
     assert "pw-panel" not in str(failed.value)
 
 
+def test_a_failed_plugin_check_prints_the_gateway_s_reason(
+    check, monkeypatch, capsys, tmp_path
+):
+    log = tmp_path / "cliproxyapi.log"
+    log.write_text(
+        "pluginhost: failed to load plugin neutrino-incremental: fatal error\n"
+        "GET /v1/models\n"
+    )
+    answer = _gateway_answer(fault={"code": "plugin_not_loaded", "params": {}})
+    monkeypatch.setitem(check.HUB_GATEWAY_LOGS, "darwin", log)
+    monkeypatch.setattr(
+        check.urllib.request, "build_opener", lambda *handlers: _Panel(answer)
+    )
+    monkeypatch.setattr(check, "HUB_PANEL_WAIT_S", 0)
+
+    with pytest.raises(SystemExit, match="plugin_not_loaded"):
+        check.check_hub_plugins("pw-panel", "darwin")
+    assert capsys.readouterr().out == (
+        "pluginhost: failed to load plugin neutrino-incremental: fatal error\n"
+    )
+
+
 @pytest.mark.parametrize("change", ["copies", "other", "gone"])
 def test_the_hub_check_fails_on_a_plugin_folder_that_changed(
     check, monkeypatch, plugin_folder, change

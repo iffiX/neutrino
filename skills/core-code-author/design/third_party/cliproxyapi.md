@@ -181,4 +181,4 @@ the hub's pin moves to that release.
 | --- | --- | --- |
 | `together` | the `go` job of `ci.yml`, on Linux | A conversation against a stand-in for the vendor continues with both plugins on, in either order of priority, and the guard refuses its schema. One switched off leaves the other working, and a switch needs no restart. A library cut short and one of another kind leave the gateway and the other plugin working, with the reason in the gateway's log. |
 | `installed` | the container of every Linux hub package | The gateway of the package runs every plugin of the table at the package's version, and the folder stays as it was. |
-| `hub_macos` and `hub_windows` of `check.py` | the hub's macOS and Windows jobs | The panel of the hub that was set up shows every plugin on and with no fault. |
+| `hub_macos` and `hub_windows` of `check.py` | the hub's macOS and Windows jobs | The panel of the hub that was set up shows every plugin on and with no fault. A failure prints the lines of the gateway's log about its plugins. |
