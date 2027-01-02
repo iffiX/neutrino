@@ -76,9 +76,15 @@ CATALOG = {
         {
             "name": "claude-person.json",
             "provider": "claude",
+            "account_label": "person@example.com",
             "models": ["claude-opus-4-6", "claude-new-model", "claude-unknown"],
         },
-        {"name": "codex-person.json", "provider": "codex", "models": ["gpt-6.2-astra"]},
+        {
+            "name": "codex-person.json",
+            "provider": "codex",
+            "account_label": "Work",
+            "models": ["gpt-6.2-astra"],
+        },
     ],
 }
 
@@ -296,7 +302,7 @@ def test_a_provider_with_no_list_serves_its_channel_and_a_custom_one_none():
     ).view(["gpt-6.2-astra"])
 
     assert view["cloud"][0]["sources"] == [
-        {"origin": "provider", "id": "api", "name": "api"}
+        {"origin": "provider", "id": "api", "name": "api", "account_label": ""}
     ]
 
 
@@ -324,7 +330,12 @@ def test_the_cloud_view_names_its_sources_its_set_length_and_its_default():
         {
             "model": "claude-opus-4-6",
             "sources": [
-                {"origin": "account", "id": "claude-person.json", "name": "claude"}
+                {
+                    "origin": "account",
+                    "id": "claude-person.json",
+                    "name": "claude",
+                    "account_label": "person@example.com",
+                }
             ],
             "context_length": None,
             "default_context_length": 200000,
@@ -332,13 +343,33 @@ def test_the_cloud_view_names_its_sources_its_set_length_and_its_default():
         {
             "model": "gpt-6.2-astra",
             "sources": [
-                {"origin": "account", "id": "codex-person.json", "name": "codex"},
-                {"origin": "provider", "id": "p1", "name": "relay"},
+                {
+                    "origin": "account",
+                    "id": "codex-person.json",
+                    "name": "codex",
+                    "account_label": "Work",
+                },
+                {
+                    "origin": "provider",
+                    "id": "p1",
+                    "name": "relay",
+                    "account_label": "",
+                },
             ],
             "context_length": 500000,
             "default_context_length": 272000,
         },
     ]
+
+
+def test_an_account_of_a_stored_read_without_a_label_has_an_empty_one():
+    first, *others = CATALOG["accounts"]
+    first = {key: value for key, value in first.items() if key != "account_label"}
+    held = {**CATALOG, "accounts": [first, *others]}
+
+    view = resolver(catalog=held).view(["claude-opus-4-6"])
+
+    assert view["cloud"][0]["sources"][0]["account_label"] == ""
 
 
 # --- an engine name's pool ---
@@ -424,7 +455,12 @@ def test_the_engine_view_names_each_machine_its_sources_and_the_cloud_default():
                     },
                 ],
                 "sources": [
-                    {"origin": "account", "id": "codex-person.json", "name": "codex"}
+                    {
+                        "origin": "account",
+                        "id": "codex-person.json",
+                        "name": "codex",
+                        "account_label": "Work",
+                    }
                 ],
                 "cloud_context_length": 272000,
                 "context_length": 8192,

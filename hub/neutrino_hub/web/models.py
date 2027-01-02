@@ -832,6 +832,7 @@ class AiModelSourceView(BaseModel):
     origin: str
     id: str
     name: str
+    account_label: str = ""
     price: AiModelDefaultPriceView | None = None
 
 
@@ -894,6 +895,7 @@ class AiTestSourceView(BaseModel):
     origin: Literal["account", "provider", "engine"]
     id: str
     name: str
+    account_label: str = ""
     module: str = ""
 
 

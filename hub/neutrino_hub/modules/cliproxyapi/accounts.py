@@ -163,6 +163,11 @@ class CliproxyApiAccount:
     priority: int = 0
     has_websockets: bool = False
 
+    @property
+    def account_label(self) -> str:
+        """What the panel calls the account: its label, else its email, else its token file."""
+        return self.label or self.email or self.name
+
 
 @dataclass
 class CliproxyApiLogin:

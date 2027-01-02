@@ -172,6 +172,7 @@ def test_a_read_takes_each_source_s_channel_and_each_account_s_names(gateway):
             {
                 "name": "claude-person.json",
                 "provider": "claude",
+                "account_label": "claude-person.json",
                 "models": ["claude-opus-5-5", "x"],
             }
         ],
@@ -193,6 +194,27 @@ def test_the_accounts_are_stored_in_serving_order(gateway):
         "kimi-person.json",
         "claude-person.json",
     ]
+
+
+@pytest.mark.parametrize(
+    ("label", "email", "shown"),
+    [
+        ("Work", "a@example.com", "Work"),
+        ("", "a@example.com", "a@example.com"),
+        ("", "", "claude-3fa91c07.json"),
+    ],
+)
+def test_an_account_is_stored_with_what_the_panel_calls_it(
+    gateway, label, email, shown
+):
+    held = account("claude-3fa91c07.json", "claude")
+    held.label, held.email = label, email
+    FakeClient.accounts = [held]
+
+    refresh_model_catalog(port=8317, management_key="k")
+
+    (stored,) = read_model_catalog()["accounts"]
+    assert stored["account_label"] == shown
 
 
 def test_an_unchanged_read_writes_nothing(gateway):

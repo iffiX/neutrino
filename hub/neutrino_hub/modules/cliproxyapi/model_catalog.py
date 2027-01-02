@@ -60,8 +60,8 @@ def read_model_catalog() -> "dict | None":
 
     Returns:
         ``{channels: {<channel>: [{id, context_length, input_limit,
-        output_limit}]}, accounts: [{name, provider, models}]}``, the
-        accounts in serving order; None while none is stored or it does not
+        output_limit}]}, accounts: [{name, provider, account_label,
+        models}]}``, the accounts in serving order; None while none is stored or it does not
         read.
     """
     try:
@@ -97,6 +97,7 @@ def refresh_model_catalog(*, port: int, management_key: str) -> "bool | None":
             {
                 "name": account.name,
                 "provider": account.provider,
+                "account_label": account.account_label,
                 "models": sorted(client.account_models(account.name)),
             }
             for account in client.settle_accounts()

@@ -12,13 +12,31 @@ from neutrino_hub.web.dependencies import get_runtime, require_session
 from neutrino_hub.web.routers.hub import ai_test as ai_test_router
 
 PATH = "/api/hub/ai/test"
-ACCOUNT = {"origin": "account", "id": "claude-a.json", "name": "claude", "price": None}
-PROVIDER = {"origin": "provider", "id": "p1", "name": "Relay", "price": None}
+ACCOUNT = {
+    "origin": "account",
+    "id": "claude-3fa91c07-a@example.com.json",
+    "name": "claude",
+    "account_label": "a@example.com",
+    "price": None,
+}
+PROVIDER = {
+    "origin": "provider",
+    "id": "p1",
+    "name": "Relay",
+    "account_label": "",
+    "price": None,
+}
 RESULT = {
     "id": "r1",
     "ended_at": "2027-01-01T10:00:00+00:00",
     "model": "m",
-    "source": {"origin": "provider", "id": "p1", "name": "Relay", "module": ""},
+    "source": {
+        "origin": "provider",
+        "id": "p1",
+        "name": "Relay",
+        "account_label": "",
+        "module": "",
+    },
     "first_token_s": 1.5,
     "read_per_s": None,
     "write_per_s": 60.0,
@@ -109,14 +127,15 @@ def test_a_hub_that_ran_no_test_answers_the_estimates_alone(page):
 
 
 def test_a_test_starts_on_the_account_asked_for(page):
-    answer = _start(page, "claude-opus-5-6", "claude-a.json", "tool_calls", "speed")
+    answer = _start(page, "claude-opus-5-6", ACCOUNT["id"], "tool_calls", "speed")
     assert answer.status_code == 200
     assert answer.json()["run"] == {
         "model": "claude-opus-5-6",
         "source": {
             "origin": "account",
-            "id": "claude-a.json",
+            "id": ACCOUNT["id"],
             "name": "claude",
+            "account_label": "a@example.com",
             "module": "",
         },
         "kinds": ["speed", "tool_calls"],
@@ -134,6 +153,7 @@ def test_an_engine_s_test_keeps_the_settings_the_engine_has(page):
         "origin": "engine",
         "id": page.engine_id,
         "name": "shelf",
+        "account_label": "",
         "module": "ollama",
     }
     test = page.runtime.ai_tests._test
@@ -152,7 +172,7 @@ def test_an_engine_s_test_keeps_the_settings_the_engine_has(page):
     [
         ("unknown", "p1"),
         ("claude-opus-5-6", "other.json"),
-        ("m", "claude-a.json"),
+        ("m", ACCOUNT["id"]),
         ("m", "ollama:d-asleep"),
     ],
 )
@@ -167,7 +187,7 @@ def test_a_source_that_does_not_serve_the_model_now_is_refused(page, model, sour
 
 
 def test_an_account_and_a_provider_have_no_parallel_test(page):
-    for source_id in ("claude-a.json", "p1"):
+    for source_id in (ACCOUNT["id"], "p1"):
         answer = _start(page, "claude-opus-5-6", source_id, "parallel")
         assert answer.status_code == 400
         assert answer.json()["detail"]["code"] == "ai_test_kind_unsupported"

@@ -13,7 +13,13 @@ from neutrino_hub.modules.ai_test.results import read_results
 from neutrino_hub.modules.ai_test.runner import AiTest, AiTestRunner
 
 ENGINE = {"origin": "engine", "id": "ollama:d1", "name": "shelf", "module": "ollama"}
-ACCOUNT = {"origin": "account", "id": "claude-a.json", "name": "claude", "module": ""}
+ACCOUNT = {
+    "origin": "account",
+    "id": "claude-a.json",
+    "name": "claude",
+    "account_label": "a@example.com",
+    "module": "",
+}
 WAIT_S = 10
 
 

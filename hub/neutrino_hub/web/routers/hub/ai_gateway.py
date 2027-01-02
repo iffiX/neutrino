@@ -856,7 +856,7 @@ def _usage_account(account: CliproxyApiAccount, row: dict) -> CliproxyApiUsagePr
     """One account's usage row, named the way the Sources panel names it."""
     return CliproxyApiUsageProvider(
         provider_id=account.name,
-        name=account.label or account.email or account.name,
+        name=account.account_label,
         kind=account.provider,
         is_account=True,
         first_seen_at=row["first_seen_at"],

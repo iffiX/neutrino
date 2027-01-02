@@ -222,8 +222,8 @@ class AiContextLengthResolver:
                 gives them.
             catalog: The stored catalog read, ``{channels: {<channel>:
                 [{id, context_length, input_limit, output_limit}]},
-                accounts: [{name, provider, models}]}``, the accounts in
-                serving order; None while none is stored.
+                accounts: [{name, provider, account_label, models}]}``, the
+                accounts in serving order; None while none is stored.
             providers: The stored providers turned on with a key,
                 :class:`AiProviderRecord` each.
             set_lengths: The lengths a person set, by served name.
@@ -434,6 +434,7 @@ class AiContextLengthResolver:
                     origin=AI_CONTEXT_ORIGIN_ACCOUNT,
                     id=str(account.get("name", "")),
                     name=provider,
+                    account_label=str(account.get("account_label", "")),
                     upstream=login_upstream_name(provider, name),
                     channel=AI_ACCOUNT_CHANNELS.get(provider.lower(), ""),
                 )
@@ -446,6 +447,7 @@ class AiContextLengthResolver:
                         origin=AI_CONTEXT_ORIGIN_PROVIDER,
                         id=provider.id,
                         name=provider.name,
+                        account_label="",
                         upstream=upstream,
                         channel=AI_PROVIDER_KIND_CHANNELS.get(provider.kind, ""),
                     )
@@ -480,6 +482,8 @@ class AiContextSource:
         id: The account's token file, or the provider's id.
         name: The account's login, as the gateway names its provider, or
             the provider's name.
+        account_label: What the panel calls the account, empty for a
+            provider.
         upstream: The name the source serves it as upstream.
         channel: The catalog channel the source reads, empty for none.
     """
@@ -487,12 +491,18 @@ class AiContextSource:
     origin: str
     id: str
     name: str
+    account_label: str
     upstream: str
     channel: str
 
     def view(self) -> dict:
         """The source as the context view names it."""
-        return {"origin": self.origin, "id": self.id, "name": self.name}
+        return {
+            "origin": self.origin,
+            "id": self.id,
+            "name": self.name,
+            "account_label": self.account_label,
+        }
 
 
 def _row_length(row: dict, *, is_account: bool = False) -> dict:

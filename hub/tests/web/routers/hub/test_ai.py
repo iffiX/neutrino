@@ -378,7 +378,13 @@ def test_the_model_view_names_each_cloud_name_s_sources_and_each_engine_name_s_m
 
     assert [row["model"] for row in view["cloud"]] == ["gpt-x", "lab-mini"]
     assert view["cloud"][0]["sources"] == [
-        {"origin": "provider", "id": "p1", "name": "relay", "price": None}
+        {
+            "origin": "provider",
+            "id": "p1",
+            "name": "relay",
+            "account_label": "",
+            "price": None,
+        }
     ]
     assert view["engine"][0]["machines"][0]["name"] == "argon"
 
