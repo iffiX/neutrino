@@ -1920,7 +1920,7 @@ runs and every 5 seconds otherwise, and takes the models and their sources from
 
 | Part | Idiom |
 | --- | --- |
-| **Model**, **Source** | two `Picker`s: every served name, and the accounts, the providers and the machines' engines that serve the picked one, each with its service, its name or its engine and, in the second line, the account's `account_label` or the machine. A name with one source has it picked. |
+| **Model**, **Source** | two `Picker`s: every served name but those whose sources all have `is_media_model`, and the accounts, the providers and the machines' engines that serve the picked one, each with its service, its name or its engine and, in the second line, the account's `account_label` or the machine. A name with one source has it picked. |
 | **Tests** | one check box per kind, each ticked at first; **Parallel** is left out for an account and a provider |
 | The foot | a line of words over a meter, and the button at its right. Before a start: `ui.ai_test.tokens` with the estimate of the ticked kinds, an empty meter and **Start**. During a test: the step with its parts, `ui.ai_test.tokens_used`, the meter at the view's `share` and **Cancel**. |
 | A failure | a red notice over the foot with the model, the source and the reason, until the next start |
