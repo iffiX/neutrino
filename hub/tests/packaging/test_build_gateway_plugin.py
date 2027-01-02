@@ -2,11 +2,15 @@
 
 What is asserted: the commands it builds are the plugin table's, a Linux
 library that needs a newer glibc than its target names is refused, the Zig that
-arrives is the pinned one or the build stops, and each target gets the compiler
-of a machine that can link it.
+arrives is the pinned one or the build stops, each target gets the compiler of a
+machine that can link it, the macOS amd64 library is built by the patched Go
+alone, and one that reads the gateway's thread slot is refused.
 """
 
+import os
 import re
+import subprocess
+from pathlib import Path
 
 import pytest
 
@@ -95,6 +99,68 @@ def test_a_mac_library_is_built_on_a_mac_for_its_own_machine(monkeypatch):
 
     assert " -arch x86_64 " in build_gateway_plugin.c_compiler("darwin-amd64")
     assert " -arch arm64 " in build_gateway_plugin.c_compiler("darwin-arm64")
+
+
+def _fake_go(tmp_path, monkeypatch, *, library=b"library"):
+    """A Go whose copy, patch and builds are recorded and write ``library``."""
+    root = tmp_path / "goroot"
+    (root / "bin").mkdir(parents=True)
+    (root / "bin" / "go").write_bytes(b"go")
+    ran = []
+
+    def run(arguments, **options):
+        ran.append((arguments, options))
+        if arguments[1] == "env":
+            return subprocess.CompletedProcess(arguments, 0, stdout=f"{root}\n")
+        if arguments[1] == "build":
+            Path(arguments[arguments.index("-o") + 1]).write_bytes(library)
+        return subprocess.CompletedProcess(arguments, 0)
+
+    monkeypatch.setattr(build_gateway_plugin.subprocess, "run", run)
+    monkeypatch.setattr(build_gateway_plugin.sys, "platform", "darwin")
+    monkeypatch.setattr(build_gateway_plugin, "GO_PATCH_CACHE", tmp_path / "cache")
+    monkeypatch.setattr(
+        build_gateway_plugin.go_build, "require_go", lambda: str(root / "bin" / "go")
+    )
+    return ran
+
+
+def test_the_intel_mac_library_is_built_by_the_patched_go_made_once(
+    monkeypatch, tmp_path
+):
+    ran = _fake_go(tmp_path, monkeypatch)
+    for _ in range(2):
+        build_gateway_plugin.build("neutrino_incremental", "darwin-amd64", tmp_path)
+
+    patched = str(next((tmp_path / "cache").glob("*/go/bin/go")))
+    steps = [arguments[1] for arguments, _options in ran]
+    assert steps == ["env", "-p1", "install", "build", "build"]
+    _step, install, *builds = [ran[index] for index in (1, 2, 3, 4)]
+    assert install[0][2:] == ["cmd/compile", "cmd/asm"]
+    for arguments, options in builds:
+        assert arguments[0] == patched
+        assert options["env"]["GOCACHE"].startswith(str(tmp_path / "cache"))
+        assert options["env"]["GOCACHE"] != install[1]["env"]["GOCACHE"]
+
+
+def test_every_other_library_is_built_by_the_pinned_go(monkeypatch, tmp_path):
+    ran = _fake_go(tmp_path, monkeypatch)
+    build_gateway_plugin.build("neutrino_incremental", "darwin-arm64", tmp_path)
+
+    ((arguments, options),) = ran
+    assert arguments[0] == str(tmp_path / "goroot" / "bin" / "go")
+    assert options["env"].get("GOCACHE") == os.environ.get("GOCACHE")
+
+
+def test_an_intel_mac_library_that_reads_the_gateway_s_slot_is_refused(
+    monkeypatch, tmp_path
+):
+    # movq %gs:0x30, %r14
+    _fake_go(tmp_path, monkeypatch, library=b"\0\x65\x4c\x8b\x34\x25\x30\x00\x00\x00\0")
+
+    with pytest.raises(SystemExit, match="reads the gateway's thread slot 1 times"):
+        build_gateway_plugin.build("neutrino_incremental", "darwin-amd64", tmp_path)
+    assert not list(tmp_path.glob("go/darwin-amd64/plugins/*"))
 
 
 def test_a_command_with_no_folder_is_refused(tmp_path):

@@ -38,6 +38,7 @@ other command folder. The hub's version goes into each library with `-ldflags
 | Zig is the `ziglang` wheel of `PACKAGING_ZIG_WHEELS`, checked against its SHA-256 before it is unpacked. | One archive compiles C for every Linux and Windows target and names the glibc it links against. |
 | The build reads the library's symbol versions and refuses one above its target's glibc. | A newer symbol would keep the gateway from loading the plugin on an older system. |
 | The macOS libraries are built on a Mac. | Go's `net` and `crypto/x509` link Apple's frameworks, which come with Apple's SDK alone. |
+| The `darwin-amd64` libraries are built by a copy of the pinned Go with `packaging/build/build_gateway_plugin.patch` applied. The patch gives the library's Go runtime a thread slot of its own. The build makes the copy, and refuses a library that reads the common slot. | On macOS amd64 every Go program keeps the running goroutine in one fixed slot of the thread, `%gs:0x30`. The gateway and a plugin are two Go runtimes in one process, and a plugin with the same slot takes the gateway's goroutine for its own and crashes. On every other target Go gives each library its own slot. |
 | The module requires the version of CLIProxyAPI the hub pins. | The plugin interface belongs to a release. |
 
 The gateway's release can load plugins on all five targets, and both editions
@@ -180,4 +181,4 @@ the hub's pin moves to that release.
 | --- | --- | --- |
 | `together` | the `go` job of `ci.yml`, on Linux | A conversation against a stand-in for the vendor continues with both plugins on, in either order of priority, and the guard refuses its schema. One switched off leaves the other working, and a switch needs no restart. A library cut short and one of another kind leave the gateway and the other plugin working, with the reason in the gateway's log. |
 | `installed` | the container of every Linux hub package | The gateway of the package runs every plugin of the table at the package's version, and the folder stays as it was. |
-| `hub_macos` and `hub_windows` of `check.py` | the hub's macOS and Windows jobs | The panel of the hub that was set up shows every plugin on and with no fault. |
+| `hub_macos` and `hub_windows` of `check.py` | the hub's macOS and Windows jobs | The panel of the hub that was set up shows every plugin on and with no fault. A failure prints the lines of the gateway's log about its plugins. |

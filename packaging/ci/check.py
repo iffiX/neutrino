@@ -466,6 +466,13 @@ HUB_LINUX_PLUGINS = "/opt/neutrino/hub/bin/plugins"
 # The panel's sign-in and the AI gateway's status on a machine the check set up.
 HUB_LOGIN_URL = "http://127.0.0.1:8080/api/hub/auth/login"
 HUB_GATEWAY_URL = "http://127.0.0.1:8080/api/hub/ai/gateway"
+# The AI gateway's own log there, and how its lines about its plugins start.
+HUB_GATEWAY_LOGS = {
+    "darwin": Path("/Library/Logs/Neutrino/hub/cliproxyapi.log"),
+    "windows": HUB_WINDOWS_DATA / "log" / "cliproxyapi.log",
+}
+HUB_GATEWAY_LOG_PLUGINS = "pluginhost:"
+HUB_GATEWAY_LOG_LINES = 20
 # The Go programs each package carries under its ``bin``, by system: every
 # one answers ``--version`` with the package's version. The prefix is what
 # the Linux container lists each one's answer under.
@@ -1910,6 +1917,7 @@ def hub_plugins_command() -> str:
 
 def check_hub_plugins(password: str, system: str) -> None:
     """The AI gateway of a hub that was set up runs every plugin of the package.
+    A failure prints the lines of the gateway's log about its plugins.
 
     Args:
         password: The panel's password.
@@ -1939,6 +1947,11 @@ def check_hub_plugins(password: str, system: str) -> None:
             print(f"the gateway runs {', '.join(hub_assets.plugin_keys())}")
             break
         if time.monotonic() >= deadline:
+            _print_log(
+                HUB_GATEWAY_LOGS[system],
+                (HUB_GATEWAY_LOG_PLUGINS,),
+                HUB_GATEWAY_LOG_LINES,
+            )
             raise SystemExit(
                 f"the gateway is active: {answer.get('is_active')}, and its plugins "
                 f"are {answer.get('plugins')}, not {wanted}"
@@ -2517,7 +2530,7 @@ def _remove_windows_package(msi: Path, services: tuple = ()) -> None:
 
 
 def _print_log(log: Path, patterns: tuple, count: int) -> None:
-    """Print the last lines of an msiexec log that name one of the patterns."""
+    """Print the last lines of a log that name one of the patterns."""
     if not log.is_file():
         return
     raw = log.read_bytes()
