@@ -788,6 +788,7 @@
   "ui.ollama.keep_alive_4h": "4 小時",
   "ui.ollama.keep_alive_never": "從不",
   "ui.ollama.context_length": "上下文長度（token）",
+  "ui.ollama.answers": "同時答幾個",
   "ui.ollama.gpus": "GPU",
   "ui.ollama.settings_apply": "套用設定",
   "ui.ollama.settings_apply_hint": "用這些設定重新啟動 Ollama。",

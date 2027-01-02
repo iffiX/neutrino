@@ -788,7 +788,7 @@ class CliproxyApiConfigApplier:
             ],
             module_keys=_opened_module_keys(),
             management_key=management_key,
-            order=registry.serving_order(
+            levels=registry.levels(
                 [engine_provider_id(e["module"], e["device_id"]) for e in engines]
             ),
             engines=[

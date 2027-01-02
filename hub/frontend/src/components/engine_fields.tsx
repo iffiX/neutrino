@@ -15,9 +15,9 @@ import "./engine_fields.css";
 
 /**
  * The fields of a local engine's **Settings**: how long a model stays in
- * memory with no request, the most tokens it holds, how many agents it
- * serves at once where the engine has that choice, and last the machine's
- * GPUs: one checkbox each, or a picker for an engine that runs on one.
+ * memory with no request, the most tokens it holds, how many agents or
+ * requests it serves at once, and last the machine's GPUs: one checkbox
+ * each, or a picker for an engine that runs on one.
  */
 
 /** The idle unload times, `-1` for never. */
@@ -29,8 +29,13 @@ const KEEP_ALIVE_CHOICES: { id: string; key: string }[] = [
   { id: "-1", key: "ui.ollama.keep_alive_never" },
 ];
 
-/** How many agents an engine serves at once. */
-const AGENT_CHOICES = [1, 2, 4, 8];
+/** The setting of how many agents or requests an engine serves at once. */
+interface AtOnceField {
+  label: string;
+  choices: number[];
+  value: number;
+  onChange: (count: number) => void;
+}
 
 interface EngineFieldsProps {
   draft: EngineFieldsDraft;
@@ -38,21 +43,18 @@ interface EngineFieldsProps {
   gpus: DeviceGpuInfo[];
   /** Whether the engine runs on one GPU alone, which is then picked. */
   isOneGpu?: boolean;
-  /** How many agents at once; left out for an engine without the choice. */
-  agents?: number;
+  atOnce: AtOnceField;
   isDisabled: boolean;
   onChange: (change: Partial<EngineFieldsDraft>) => void;
-  onAgents?: (agents: number) => void;
 }
 
 export function EngineFields({
   draft,
   gpus,
   isOneGpu = false,
-  agents,
+  atOnce,
   isDisabled,
   onChange,
-  onAgents,
 }: EngineFieldsProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
@@ -66,11 +68,7 @@ export function EngineFields({
       : null;
 
   return (
-    <div
-      className={`engine_fields ${
-        agents === undefined ? "" : "engine_fields--four"
-      }`}
-    >
+    <div className="engine_fields">
       <Picker
         options={KEEP_ALIVE_CHOICES.map((choice) => ({
           id: choice.id,
@@ -102,20 +100,18 @@ export function EngineFields({
           <span className="field_error">{contextLengthError}</span>
         )}
       </label>
-      {agents !== undefined && (
-        <Picker
-          options={AGENT_CHOICES.map((count) => ({
-            id: String(count),
-            name: String(count),
-          }))}
-          value={String(agents)}
-          onChange={(count) => {
-            onAgents?.(Number(count));
-          }}
-          label={t("ui.engine.agents")}
-          isDisabled={isDisabled}
-        />
-      )}
+      <Picker
+        options={atOnce.choices.map((count) => ({
+          id: String(count),
+          name: String(count),
+        }))}
+        value={String(atOnce.value)}
+        onChange={(count) => {
+          atOnce.onChange(Number(count));
+        }}
+        label={atOnce.label}
+        isDisabled={isDisabled}
+      />
       {gpus.length > 0 && isOneGpu && (
         <Picker
           options={gpus.map((gpu, place) => ({

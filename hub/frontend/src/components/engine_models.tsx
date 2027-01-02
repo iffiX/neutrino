@@ -13,7 +13,7 @@ import { useConfirm } from "../use_confirm";
 import type { MeterTone } from "./meter";
 import type {
   EngineModelSuggestion,
-  OllamaDeviceView,
+  LocalEngineDeviceView,
   OllamaModel,
   OllamaModelRequest,
   OllamaPull,
@@ -54,7 +54,7 @@ const SYSTEM_TONE: MeterTone = "secondary";
 /** MiB in bytes, for the report's memory readings. */
 const BYTES_PER_MIB = 1024 * 1024;
 
-interface EngineModelsProps<V extends OllamaDeviceView> {
+interface EngineModelsProps<V extends LocalEngineDeviceView> {
   /** The machine the engine runs on. */
   deviceId: string;
   /** Where the module answers: `/agent/module/<module>`. */
@@ -73,7 +73,7 @@ interface EngineModelsProps<V extends OllamaDeviceView> {
 }
 
 /** **Models**: the machine's resources, the pull form and the one list. */
-export function EngineModels<V extends OllamaDeviceView>({
+export function EngineModels<V extends LocalEngineDeviceView>({
   deviceId,
   basePath,
   saved,
@@ -283,7 +283,7 @@ export function EngineModels<V extends OllamaDeviceView>({
 }
 
 /** The machine's GPUs and its memory, each its memory used over its total. */
-function Resources({ saved }: { saved: OllamaDeviceView }) {
+function Resources({ saved }: { saved: LocalEngineDeviceView }) {
   const { gpus, memory_used_mb, memory_total_mb } = saved.resources;
   return (
     <div className="engine_resources_frame">

@@ -3,7 +3,7 @@
 What no unit test can promise: that the installed panel answers the usage
 contract end to end — the store behind it, the journal, the served order —
 on the box the collector actually runs on. Everything here is read-only
-except the order roundtrip, which puts the original order back.
+except the levels roundtrip, which puts the original levels back.
 """
 
 USAGE_RANGES = {"day": 24, "week": 7, "month": 30, "year": 365}
@@ -82,31 +82,30 @@ def test_an_apply_leaves_nothing_stale(panel):
     assert body["is_serving_stale"] is False
 
 
-def test_the_order_roundtrip_and_its_refusal(panel):
+def test_the_levels_roundtrip_and_their_refusal(panel):
     status, listed = panel.call("GET", "/hub/ai")
     assert status == 200, listed
-    original = [provider["id"] for provider in listed["providers"]]
+    original = listed["levels"]
 
     status, body = panel.call(
-        "POST", "/hub/ai/provider/order/set", {"provider_ids": ["no-such", *original]}
+        "POST", "/hub/ai/provider/level/set", {"levels": [["no-such"], *original]}
     )
     assert status == 400
-    assert body["detail"]["code"] == "provider_order_mismatch"
+    assert body["detail"]["code"] == "provider_level_mismatch"
     assert body["detail"]["params"]["unknown"] == ["no-such"]
 
-    reordered = list(reversed(original))
-    status, body = panel.call(
-        "POST", "/hub/ai/provider/order/set", {"provider_ids": reordered}
-    )
+    merged = [[source_id for level in original for source_id in level]]
+    merged = [level for level in merged if level]
+    status, body = panel.call("POST", "/hub/ai/provider/level/set", {"levels": merged})
     assert status == 200, body
-    assert [provider["id"] for provider in body["providers"]] == reordered
+    assert body["levels"] == merged
     try:
         status, body = panel.call("GET", "/hub/ai")
-        assert [provider["id"] for provider in body["providers"]] == reordered
+        assert body["levels"] == merged
     finally:
         status, body = panel.call(
-            "POST", "/hub/ai/provider/order/set", {"provider_ids": original}
+            "POST", "/hub/ai/provider/level/set", {"levels": original}
         )
         assert status == 200, body
     status, listed = panel.call("GET", "/hub/ai")
-    assert [provider["id"] for provider in listed["providers"]] == original
+    assert listed["levels"] == original

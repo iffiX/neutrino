@@ -242,17 +242,20 @@ export function ollamaTestSettings({
   version,
   keepAlive,
   contextLength,
+  answers,
   gpus,
 }: {
   version: string;
   keepAlive: string;
   contextLength: number;
+  answers: number;
   gpus: string[];
 }): AiTestSetting[] {
   return [
     { name: "version", parameter: "", value: version },
     { name: "keep_alive", parameter: "", value: keepAlive },
     { name: "context_length", parameter: "", value: contextLength },
+    { name: "answers", parameter: "", value: answers },
     { name: "gpus", parameter: "", value: gpus.join(", ") },
   ];
 }
@@ -388,6 +391,7 @@ function sampleResults(names: DemoTestNames): AiTestResult[] {
     version: "0.40.16",
     keepAlive: "30m",
     contextLength: 65536,
+    answers: 1,
     gpus: ["GeForce RTX 4070", "GeForce RTX 3060"],
   });
   const rows: [

@@ -19,6 +19,7 @@ from neutrino_hub.modules.ai.constants import (
     AI_PROVIDERS_PATH,
     AI_PROVIDER_KINDS,
 )
+from neutrino_hub.modules.ai.source_levels import kept_levels, source_ids
 from neutrino_hub.modules.credentials.vault import SecretVault
 from neutrino_hub.utils.json_file import (
     CONFIG_WRITE_LOCK,
@@ -105,39 +106,35 @@ class AiProviderRegistry:
     """Reads and edits the stored AI providers."""
 
     def __init__(self):
-        # The stored order: ids of stored providers and of machines' engines.
-        self._order: list = []
+        # The serving levels, the first served first. Each is a list of ids of
+        # stored providers and of machines' engines.
+        self._levels: list = []
         self._records = self._read()
         self._vault = SecretVault()
 
     def list_records(self) -> list[AiProviderRecord]:
-        """Read every provider, in served order.
-
-        The record order in the file is the order the gateway serves them
-        in: the renderer, the model a device is told to ask for, and the
-        panel's list all follow it. Reordering is :meth:`reorder`.
+        """Read every provider, level by level.
 
         Returns:
-            The stored records.
+            The stored records, in serving order.
         """
         return list(self._records)
 
-    def serving_order(self, engine_ids) -> list[str]:
-        """Every provider's id in the order the gateway serves them.
+    def levels(self, engine_ids) -> list:
+        """The levels the providers and the machines' engines serve in.
 
         Args:
             engine_ids: The ids of the machines' engines that serve now.
 
         Returns:
-            The engines the stored order lacks, then the stored order, a
-            machine with no provider now among it, then the stored providers
-            it lacks.
+            The levels, a list of ids each. An engine the stored levels lack
+            is a level of its own before them, and a stored provider they lack
+            one after them. An engine that does not serve now keeps its place.
         """
-        stored = [record.id for record in self._records]
+        held = source_ids(self._levels)
         return [
-            *(entry for entry in engine_ids if entry not in self._order),
-            *self._order,
-            *(entry for entry in stored if entry not in self._order),
+            *([engine_id] for engine_id in engine_ids if engine_id not in held),
+            *(list(level) for level in self._levels),
         ]
 
     def get(self, provider_id: str) -> AiProviderRecord | None:
@@ -192,6 +189,7 @@ class AiProviderRegistry:
         with _WRITE_LOCK:
             self._records = self._read()
             self._records.append(record)
+            self._levels.append([record.id])
             self._write()
         return record
 
@@ -247,29 +245,16 @@ class AiProviderRegistry:
             self._write()
             return record
 
-    def reorder(self, provider_ids: list[str]) -> list[AiProviderRecord]:
-        """Store a new served order.
+    def set_levels(self, levels: list) -> None:
+        """Store new serving levels.
 
         Args:
-            provider_ids: Every stored id exactly once, in the new order, with
-                the ids of machines' engines among them.
-
-        Returns:
-            The records, reordered.
-
-        Raises:
-            ValueError: If a stored id is missing or named twice.
+            levels: Every stored provider's id exactly once, with the ids of
+                the machines' engines among them. An empty level is left out.
         """
         with _WRITE_LOCK:
-            self._records = self._read()
-            stored = {record.id: record for record in self._records}
-            ordered = [entry for entry in provider_ids if entry in stored]
-            if sorted(ordered) != sorted(stored):
-                raise ValueError("the ids are not a permutation of the stored ones")
-            self._records = [stored[provider_id] for provider_id in ordered]
-            self._order = list(provider_ids)
+            self._records = self._read(levels)
             self._write()
-            return list(self._records)
 
     def delete(self, provider_id: str) -> None:
         """Remove a provider; the token it referenced stays in the vault.
@@ -285,7 +270,9 @@ class AiProviderRegistry:
             if self.get(provider_id) is None:
                 raise KeyError(provider_id)
             self._records = [r for r in self._records if r.id != provider_id]
-            self._order = [entry for entry in self._order if entry != provider_id]
+            self._levels = kept_levels(
+                self._levels, set(source_ids(self._levels)) - {provider_id}
+            )
             self._write()
 
     def open_api_key(self, record: AiProviderRecord) -> str:
@@ -310,22 +297,34 @@ class AiProviderRegistry:
             return ""
         return self._vault.open(record.secret_id).get("value", "")
 
-    def _read(self) -> list[AiProviderRecord]:
+    def _read(self, levels: "list | None" = None) -> list[AiProviderRecord]:
+        """Read the records in serving order, and the levels into ``_levels``.
+
+        Args:
+            levels: The levels to use in place of the stored ones.
+        """
         try:
             data = read_config(AI_PROVIDERS_PATH)
         except FileNotFoundError:
-            self._order = []
-            return []
-        self._order = [str(entry) for entry in data.get("order") or []]
-        return [
-            AiProviderRecord.from_dict(entry) for entry in data.get("providers", [])
+            data = {}
+        records = {
+            entry.get("id", ""): AiProviderRecord.from_dict(entry)
+            for entry in data.get("providers", [])
+        }
+        if levels is None:
+            levels = data.get("levels", [])
+        held = source_ids(levels)
+        self._levels = [
+            *(list(level) for level in levels if level),
+            *([record_id] for record_id in records if record_id not in held),
         ]
+        return [records[id_] for id_ in source_ids(self._levels) if id_ in records]
 
     def _write(self) -> None:
         write_config(
             AI_PROVIDERS_PATH,
             {
                 "providers": [record.to_dict() for record in self._records],
-                "order": self._order,
+                "levels": self._levels,
             },
         )

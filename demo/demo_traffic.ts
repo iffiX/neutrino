@@ -523,6 +523,7 @@ export function demoAiUsage(
   return {
     range,
     generated_at: secondsAgo(0),
+    cny_per_usd: 6.67,
     rates: { rpm: 4.2, tpm: 7800 },
     totals: scaledCounters(totals, share),
     series: shownSeries,

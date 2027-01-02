@@ -5,6 +5,7 @@ import type {
   AiTestSetting,
   DeviceGpuInfo,
   DeviceMetricsView,
+  LocalEngineDeviceView,
   ModuleDeviceState,
   OllamaDeviceView,
   OllamaGpuSetting,
@@ -167,6 +168,7 @@ function pulledFacts(name: string): {
 export class DemoOllama {
   keepAlive = "30m";
   contextLength = 65536;
+  answers = 1;
   gpus: OllamaGpuSetting[] | null = null;
   protected readonly machineGpus: DeviceGpuInfo[];
   protected readonly memoryTotalMb: number;
@@ -204,6 +206,11 @@ export class DemoOllama {
 
   /** The view the panel's Ollama tab draws. */
   view(row: DemoOllamaRow): OllamaDeviceView {
+    return { ...this.localEngineView(row), answers: this.answers };
+  }
+
+  /** What every local engine's view holds. */
+  protected localEngineView(row: DemoOllamaRow): LocalEngineDeviceView {
     const models = row.isRunning ? this.modelRows() : [];
     return {
       ...row.state,
@@ -301,6 +308,7 @@ export class DemoOllama {
       version,
       keepAlive: this.keepAlive,
       contextLength: this.contextLength,
+      answers: this.answers,
       gpus: this.machineGpus
         .filter((gpu, place) => this.isGpuUsed(gpu, place))
         .map((gpu) => gpu.name),

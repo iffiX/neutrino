@@ -13,15 +13,13 @@ import { Icon } from "./icon";
 import { describeAccountError } from "../ai_account_errors";
 import {
   isSameLevels,
-  levelsOf,
-  mergedLevels,
   settledLevels,
   visibleLevels,
   withLevelMoved,
   withLevelSplit,
   withSourcesMerged,
 } from "../ai_source_levels";
-import { apiPost, describeApplied } from "../api_client";
+import { apiGet, apiPost, describeApplied } from "../api_client";
 import { t, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
 import { HUB_EVENT_AI_USAGE } from "../use_hub_events";
@@ -35,6 +33,7 @@ import type {
   AiEngineProvidersResponse,
   AiProviderView,
   AiProvidersResponse,
+  AiSourceLevelsUpdate,
   ApplyResult,
   CliproxyApiAccountsResponse,
 } from "../api_types";
@@ -46,16 +45,16 @@ import "./ai_sources_panel.css";
  * machine's engine the gateway serves from, level by level.
  *
  * The accounts come first and the providers and engines after them, and no
- * drag and no merge crosses the two. The order, the levels and the
- * providers' switches are a draft the apply bar commits. A sign-in, a
+ * drag and no merge crosses the two. The levels and the providers' switches
+ * are a draft the apply bar commits. A sign-in, a
  * provider's record, a pause, a quota read and a delete write at once.
  */
 
 const ACCOUNTS_PATH = "/hub/ai/gateway/account";
 const PROVIDERS_PATH = "/hub/ai";
 const ENGINES_PATH = "/hub/ai/engine";
-// What moves the engine rows: the hub saying the gateway's providers or its
-// served list changed.
+// What moves the engine rows and their levels: the hub saying the gateway's
+// providers or its served list changed.
 const ENGINE_INVALIDATE_ON = [{ type: HUB_EVENT_AI_USAGE }];
 
 /** The table's columns but the actions: the grip, the number, a name of 20
@@ -73,7 +72,7 @@ interface ProviderDialogState {
   initial: AiProviderView | null;
 }
 
-/** The id of a machine's engine in the order. */
+/** The id of a machine's engine in the levels. */
 function engineId(provider: AiEngineProviderView): string {
   return `${provider.module}:${provider.device_id}`;
 }
@@ -93,7 +92,9 @@ export function AiSourcesPanel({
   useLanguage();
   const accounts =
     usePolledResource<CliproxyApiAccountsResponse>(ACCOUNTS_PATH);
-  const providers = useApiResource<AiProvidersResponse>(PROVIDERS_PATH);
+  const providers = useApiResource<AiProvidersResponse>(PROVIDERS_PATH, {
+    invalidateOn: ENGINE_INVALIDATE_ON,
+  });
   const engines = useApiResource<AiEngineProvidersResponse>(ENGINES_PATH, {
     invalidateOn: ENGINE_INVALIDATE_ON,
   });
@@ -121,31 +122,22 @@ export function AiSourcesPanel({
   const loginKinds = accounts.data?.login_kinds ?? [];
   const storedRows = providers.data?.providers ?? [];
   const engineRows = engines.data?.providers ?? [];
-  const savedOrder = providers.data?.order ?? [];
+  const savedAccounts = accounts.data?.levels ?? [];
+  const savedProviders = providers.data?.levels ?? [];
 
   const accountIds = accountRows.map((account) => account.name);
   const storedIds = storedRows.map((provider) => provider.id);
   const engineIds = engineRows.map(engineId);
-  // An engine not serving now keeps its place in the order and has no row.
+  // An engine not serving now keeps its place in the levels and has no row.
   const providerRowIds = [...engineIds, ...storedIds];
-  const knownIds = [...new Set([...savedOrder, ...providerRowIds])];
 
-  const savedAccounts = settledLevels(
-    levelsOf(accountIds, accounts.data?.merged_levels ?? []),
-    accountIds,
-  );
-  const savedProviders = settledLevels(
-    levelsOf(savedOrder, providers.data?.merged_levels ?? []),
-    knownIds,
-    engineIds,
-  );
   const accountLevels = settledLevels(
     accountDraft ?? savedAccounts,
-    accountIds,
+    savedAccounts.flat(),
   );
   const providerLevels = settledLevels(
     providerDraft ?? savedProviders,
-    knownIds,
+    savedProviders.flat(),
     engineIds,
   );
   const shownProviders = visibleLevels(providerLevels, providerRowIds);
@@ -155,8 +147,8 @@ export function AiSourcesPanel({
       (switchDraft[provider.id] ?? provider.is_enabled) !== provider.is_enabled,
   );
   const isAccountsDirty = !isSameLevels(accountLevels, savedAccounts);
-  const isOrderDirty = !isSameLevels(providerLevels, savedProviders);
-  const isProvidersDirty = isOrderDirty || changedSwitches.length > 0;
+  const areLevelsDirty = !isSameLevels(providerLevels, savedProviders);
+  const isProvidersDirty = areLevelsDirty || changedSwitches.length > 0;
   const hasDrafts = isAccountsDirty || isProvidersDirty;
 
   const isMerging = ticked !== null;
@@ -207,34 +199,9 @@ export function AiSourcesPanel({
     reloadAccounts();
   }, [reloadAccounts]);
 
-  const foldProviders = (
-    change: (list: AiProviderView[]) => AiProviderView[],
-  ) => {
-    if (providers.data !== null) {
-      providers.setData({
-        ...providers.data,
-        providers: change(providers.data.providers),
-      });
-    }
-  };
-
-  const handleProviderSaved = (saved: AiProviderView) => {
-    foldProviders((list) =>
-      list.some((provider) => provider.id === saved.id)
-        ? list.map((provider) => (provider.id === saved.id ? saved : provider))
-        : [...list, saved],
-    );
+  const handleProviderSaved = () => {
     setProviderDialog(null);
-  };
-
-  const handleProviderDeleted = (providerId: string) => {
-    if (providers.data !== null) {
-      providers.setData({
-        ...providers.data,
-        providers: storedRows.filter((provider) => provider.id !== providerId),
-        order: savedOrder.filter((id) => id !== providerId),
-      });
-    }
+    providers.reload();
   };
 
   const handleMerge = () => {
@@ -253,45 +220,29 @@ export function AiSourcesPanel({
   };
 
   const applyAccounts = async () => {
+    const update: AiSourceLevelsUpdate = { levels: accountLevels };
     accounts.setData(
       await apiPost<CliproxyApiAccountsResponse>(
-        "/hub/ai/gateway/account/order/set",
-        {
-          names: accountLevels.flat(),
-          merged_levels: mergedLevels(accountLevels),
-        },
+        "/hub/ai/gateway/account/level/set",
+        update,
       ),
     );
     setAccountDraft(null);
   };
 
   const applyProviders = async (): Promise<ApplyResult> => {
+    if (areLevelsDirty) {
+      const update: AiSourceLevelsUpdate = { levels: providerLevels };
+      await apiPost("/hub/ai/provider/level/set", update);
+    }
     for (const provider of changedSwitches) {
       await apiPost<AiProviderView>("/hub/ai/provider/set", {
         provider_id: provider.id,
         is_enabled: switchDraft[provider.id],
       });
     }
-    const order = providerLevels.flat();
-    const merged = mergedLevels(providerLevels);
-    if (isOrderDirty) {
-      await apiPost("/hub/ai/provider/order/set", {
-        provider_ids: order,
-        merged_levels: merged,
-      });
-    }
     const result = await apiPost<ApplyResult>("/hub/ai/gateway/apply");
-    if (providers.data !== null) {
-      providers.setData({
-        ...providers.data,
-        providers: storedRows.map((provider) => ({
-          ...provider,
-          is_enabled: switchDraft[provider.id] ?? provider.is_enabled,
-        })),
-        order,
-        merged_levels: merged,
-      });
-    }
+    providers.setData(await apiGet<AiProvidersResponse>(PROVIDERS_PATH));
     setProviderDraft(null);
     setSwitchDraft({});
     return result;
@@ -307,13 +258,14 @@ export function AiSourcesPanel({
       }
       if (isProvidersDirty || isServingStale) {
         setApplyNotice(describeApplied(await applyProviders()));
-        providers.reload();
         onApplied();
       } else {
         setApplyNotice(t("ui.api.applied"));
       }
     } catch (cause: unknown) {
       setApplyError(describeAccountError(cause));
+      accounts.reload();
+      providers.reload();
     } finally {
       setIsBusy(false);
     }
@@ -362,9 +314,7 @@ export function AiSourcesPanel({
         onEdit={() => {
           setProviderDialog({ initial: provider });
         }}
-        onDeleted={() => {
-          handleProviderDeleted(id);
-        }}
+        onDeleted={providers.reload}
       />
     );
   };

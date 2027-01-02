@@ -615,10 +615,13 @@ def test_the_settings_are_checked_and_reach_the_module_s_own_service(tmp_path):
         {"vendor": "nvidia", "is_used": False},
         {"vendor": "nvidia", "is_used": True},
     ]
-    runner.apply({"keep_alive": "4h", "context_length": 131072, "gpus": gpus})
+    runner.apply(
+        {"keep_alive": "4h", "context_length": 131072, "answers": 2, "gpus": gpus}
+    )
     assert applier.environment == {
         "OLLAMA_KEEP_ALIVE": "4h",
         "OLLAMA_CONTEXT_LENGTH": "131072",
+        "OLLAMA_NUM_PARALLEL": "2",
         "CUDA_VISIBLE_DEVICES": "1",
         "CUDA_DEVICE_ORDER": "PCI_BUS_ID",
     }

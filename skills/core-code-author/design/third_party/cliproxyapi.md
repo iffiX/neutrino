@@ -126,7 +126,7 @@ Each attempt is one usage record of the gateway. A refused one is a record with
 
 ### What the hub counts
 
-An account row of the **Accounts** panel shows the share of a Claude account's
+An account row of the **Sources** panel shows the share of a Claude account's
 Claude Code turns that went as `continue`, over the last 7 days
 ([ai.md](../hub_components/ai.md), "Quota on an account row"). The two numbers
 have two sources:

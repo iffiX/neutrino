@@ -1,14 +1,14 @@
 """The AI page's Sources panel: its list, its levels and its one apply bar.
 
-What these pin: the account rows' words say what ui_text.md writes in both
+What these pin: the panel's words say what ui_text.md writes in both
 languages; the accounts come first and the providers and engines after them,
 each dragged and merged among its own kind alone; every kind draws the one
 row template; the table's fixed widths are the ones the measure reads, and a
 narrower box draws cards; a level of several rows stands behind a bracket
 whose button takes it apart, and a level of one row has neither; a merge
 needs two ticked rows and disables the other buttons and every drag; the
-order, the levels and the switches are written by the apply bar, and the
-gateway restarts for a provider's change alone; a window not started, or past
+levels and the switches are written by the apply bar, and the gateway
+restarts for a provider's change alone; a window not started, or past
 its reset, at 0 percent and worded as not started; Pause and Resume keep one
 width; and the sign-in dialog draws the shared dialog frame.
 """
@@ -34,10 +34,12 @@ DRAG_PATH = FRONTEND_SRC_DIR / "use_row_drag.ts"
 STYLE_PATH = FRONTEND_SRC_DIR / "components/ai_sources_panel.css"
 DESIGN_DIR = HUB_DIR.parent / "skills/core-code-author/design"
 UI_TEXT = DESIGN_DIR / "ui/ui_text.md"
-# The account rows' words in ui_text.md.
-ROW_KEY_PATTERN = re.compile(
+# The panel's words in ui_text.md.
+PANEL_KEY_PATTERN = re.compile(
     r"^(state\.paused|ui\.ai\.(limited_until|plan|plan_until|quota_[a-z0-9_]+"
-    r"|thread_turns[a-z_]*|refresh|pause|resume)|code\.quota_read_[a-z]+)$"
+    r"|thread_turns[a-z_]*|refresh|pause|resume|sources_[a-z_]+|source_level|level_split"
+    r"|merge_[a-z]+|add_account|add_provider)"
+    r"|code\.(quota_read_[a-z]+|(account|provider)_level_mismatch))$"
 )
 
 
@@ -46,14 +48,14 @@ def flat(path: Path) -> str:
 
 
 def ui_text_words() -> dict:
-    """The account rows' words as ui_text.md writes them."""
+    """The panel's words as ui_text.md writes them."""
     words = {"en": {}, "zh-CN": {}}
     for line in UI_TEXT.read_text(encoding="utf-8").splitlines():
         if not line.startswith("| `"):
             continue
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         keys = re.findall(r"`([a-z_.0-9]+)`", cells[0])
-        if not keys or not all(ROW_KEY_PATTERN.match(key) for key in keys):
+        if not keys or not all(PANEL_KEY_PATTERN.match(key) for key in keys):
             continue
         english = cells[1].split(", ") if len(keys) > 1 else [cells[1]]
         chinese = cells[2].split("、") if len(keys) > 1 else [cells[2]]
@@ -64,13 +66,13 @@ def ui_text_words() -> dict:
 
 
 @pytest.mark.parametrize("language", ["en", "zh-CN"])
-def test_the_row_words_say_what_ui_text_writes(language):
+def test_the_panel_s_words_say_what_ui_text_writes(language):
     catalog = {}
     for name in ("modules.json", "codes.json"):
         catalog.update(json.loads((LOCALES_DIR / language / name).read_text("utf-8")))
     words = ui_text_words()[language]
 
-    assert len(words) == 22
+    assert len(words) == 34
     for key, sentence in words.items():
         assert catalog[key] == sentence
 
@@ -140,7 +142,6 @@ def test_the_merged_level_stands_at_its_topmost_row():
     assert (
         "return level[0] === topmost ? [merged, ...kept] : [...kept, merged];" in source
     )
-    assert "return levels.filter((level) => level.length > 1);" in source
 
 
 def test_a_tall_row_passes_a_short_one_by_its_edge():
@@ -150,17 +151,14 @@ def test_a_tall_row_passes_a_short_one_by_its_edge():
     assert "index > drag.fromIndex && bottom > centerY" in source
 
 
-def test_one_apply_bar_writes_the_order_the_levels_and_the_switches():
+def test_one_apply_bar_writes_the_levels_and_the_switches():
     source = flat(PANEL_PATH)
     apply = source[source.index("const handleApply = async") :]
     apply = apply[: apply.index("const handleReset")]
 
     assert source.count("<ApplyBar") == 1
-    assert (
-        "names: accountLevels.flat(), merged_levels: mergedLevels(accountLevels),"
-        in source
-    )
-    assert "provider_ids: order, merged_levels: merged," in source
+    for route in ("gateway/account/level/set", "provider/level/set"):
+        assert source.count(f'"/hub/ai/{route}"') == 1
     assert apply.index("await applyAccounts();") < apply.index("applyProviders()")
     assert "if (isProvidersDirty || isServingStale) {" in apply
     assert (

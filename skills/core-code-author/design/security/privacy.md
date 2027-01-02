@@ -9,7 +9,7 @@ updates, and the checks.
 
 | Rule | Reason |
 | --- | --- |
-| The hub, the agent and the clients contact a public address on their own for one purpose: reading the latest version of a release, a module or a public price list. | A version lookup is how a person learns of a security fix. |
+| The hub, the agent and the clients contact a public address on their own for one purpose: reading the latest version of a release, a module, or a public list of prices or exchange rates. | A version lookup is how a person learns of a security fix. |
 | Every other contact follows a feature the person turned on, and goes to the service that feature is for. | The person chose that service. |
 | Neutrino has no telemetry, no analytics and no crash reporting. | Nothing in the product needs data about the person. |
 | A request Neutrino makes on its own holds no name, no account and no identifier of a machine, in its address, its headers, its body or its `User-Agent`. | The answering server then cannot tie two requests to one install. |
@@ -26,6 +26,7 @@ updates, and the checks.
 | Release lookup | the desktop client, the Android app | at start, then every 24 hours | the release sites ([release.md](../../agent_work_rule/release.md), "Release sites") | a read of `latest.json` |
 | Module versions | the hub | once a day | each module's public source: its code host, package index, container registry or publisher's release page | a read of a public version list |
 | Model prices | the hub | once a day | the public price list the AI page names | a read of one public file |
+| The exchange rate | the hub | once a day | the first of three public hosts that returns the file ([ai.md](../hub_components/ai.md), "Cost") | a read of one public file |
 
 The hub reads its own release when the administrator selects **Check for
 updates**. The iOS app has no release lookup.

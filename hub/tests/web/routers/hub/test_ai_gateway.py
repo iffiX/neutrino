@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 
 import httpx
 import pytest
+import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -21,7 +22,10 @@ from neutrino_hub.modules.cliproxyapi import config as config_module
 from neutrino_hub.modules.cliproxyapi import ops as cliproxyapi_ops
 from neutrino_hub.modules.cliproxyapi.accounts import CliproxyApiAccountClient
 from neutrino_hub.modules.cliproxyapi import usage_store as usage_store_module
-from neutrino_hub.modules.cliproxyapi.constants import CLIPROXYAPI_LOGIN_KINDS
+from neutrino_hub.modules.cliproxyapi.constants import (
+    CLIPROXYAPI_GENERATED_NAME,
+    CLIPROXYAPI_LOGIN_KINDS,
+)
 from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiConfigApplier
 from neutrino_hub.modules.cliproxyapi.plugins import CliproxyApiPlugin, no_settings
 from neutrino_hub.modules.cliproxyapi.thread_turns import (
@@ -41,7 +45,7 @@ from neutrino_hub.web.routers.hub import ai_gateway as cliproxyapi_router
 from tests.conftest import unlock_vault
 
 LOGIN_PATH = "/api/hub/ai/gateway/account_login"
-ORDER_PATH = "/api/hub/ai/gateway/account/order/set"
+LEVEL_PATH = "/api/hub/ai/gateway/account/level/set"
 CONTINUED_PATH = "/v0/management/plugins/neutrino-incremental/continued-requests"
 
 
@@ -711,62 +715,91 @@ def _field_writes(gateway) -> list:
     ]
 
 
-def test_accounts_are_listed_in_serving_order(accounts_client, accounts_gateway):
+def test_accounts_are_listed_by_their_levels(accounts_client, accounts_gateway):
     accounts_gateway.files = three_accounts(1, None, 2)
 
-    listed = accounts_client.get("/api/hub/ai/gateway/account").json()["accounts"]
+    answer = accounts_client.get("/api/hub/ai/gateway/account").json()
 
-    assert [account["name"] for account in listed] == ["c.json", "a.json", "b.json"]
+    assert [account["name"] for account in answer["accounts"]] == [
+        "c.json",
+        "a.json",
+        "b.json",
+    ]
+    assert answer["levels"] == [["c.json"], ["a.json"], ["b.json"]]
     # A read writes nothing.
     assert _field_writes(accounts_gateway) == []
 
 
-def test_an_order_is_written_to_each_account_that_moves(
-    accounts_client, accounts_gateway
+def test_accounts_with_one_number_share_a_level(accounts_client, accounts_gateway):
+    accounts_gateway.files = three_accounts(2, 1, 2)
+
+    answer = accounts_client.get("/api/hub/ai/gateway/account").json()
+
+    assert answer["levels"] == [["a.json", "c.json"], ["b.json"]]
+
+
+@pytest.mark.parametrize(
+    "levels, written, shown",
+    [
+        (
+            [["b.json"], ["a.json"], ["c.json"]],
+            {"b.json": 3, "a.json": 2},
+            [["b.json"], ["a.json"], ["c.json"]],
+        ),
+        (
+            [["c.json", "a.json"], [], ["b.json"]],
+            {"c.json": 2, "a.json": 2, "b.json": 1},
+            [["a.json", "c.json"], ["b.json"]],
+        ),
+        (
+            [["a.json", "b.json", "c.json"]],
+            {"a.json": 1, "b.json": 1},
+            [["a.json", "b.json", "c.json"]],
+        ),
+    ],
+)
+def test_levels_are_written_to_each_account_whose_number_changes(
+    accounts_client, accounts_gateway, levels, written, shown
 ):
     accounts_gateway.files = three_accounts(3, 2, 1)
 
-    answer = accounts_client.post(
-        ORDER_PATH, json={"names": ["b.json", "a.json", "c.json"]}
-    )
+    answer = accounts_client.post(LEVEL_PATH, json={"levels": levels})
 
     assert answer.status_code == 200
-    assert [account["name"] for account in answer.json()["accounts"]] == [
-        "b.json",
-        "a.json",
-        "c.json",
-    ]
-    assert _field_writes(accounts_gateway) == [
-        {"name": "b.json", "priority": 3},
-        {"name": "a.json", "priority": 2},
-    ]
+    assert answer.json()["levels"] == shown
+    assert {
+        call["name"]: call["priority"] for call in _field_writes(accounts_gateway)
+    } == written
     assert AccountsRuntime.wakes == [1]
 
 
 @pytest.mark.parametrize(
-    "names, params",
+    "levels, params",
     [
-        (["a.json"], {"missing": ["b.json", "c.json"], "unknown": [], "duplicate": []}),
         (
-            ["a.json", "b.json", "c.json", "d.json"],
+            [["a.json"]],
+            {"missing": ["b.json", "c.json"], "unknown": [], "duplicate": []},
+        ),
+        (
+            [["a.json", "b.json"], ["c.json", "d.json"]],
             {"missing": [], "unknown": ["d.json"], "duplicate": []},
         ),
         (
-            ["a.json", "b.json", "c.json", "a.json"],
+            [["a.json", "b.json"], ["c.json", "a.json"]],
             {"missing": [], "unknown": [], "duplicate": ["a.json"]},
         ),
     ],
 )
-def test_an_order_that_is_not_the_signed_in_accounts_is_refused(
-    accounts_client, accounts_gateway, names, params
+def test_levels_that_do_not_hold_every_signed_in_account_once_are_refused(
+    accounts_client, accounts_gateway, levels, params
 ):
     accounts_gateway.files = three_accounts(3, 2, 1)
 
-    answer = accounts_client.post(ORDER_PATH, json={"names": names})
+    answer = accounts_client.post(LEVEL_PATH, json={"levels": levels})
 
     assert answer.status_code == 400
     assert answer.json()["detail"] == {
-        "code": "account_order_mismatch",
+        "code": "account_level_mismatch",
         "params": params,
     }
     assert _field_writes(accounts_gateway) == []
@@ -776,15 +809,18 @@ def test_an_order_that_is_not_the_signed_in_accounts_is_refused(
 @pytest.mark.parametrize(
     "priorities, written",
     [
-        # An earlier version's accounts: the order the list had.
+        # Accounts no level was ever given: a level each, in the list's order.
         ((None, None, None), {"a.json": 3, "b.json": 2, "c.json": 1}),
         # A new sign-in goes last.
         ((None, 2, 1), {"b.json": 3, "c.json": 2, "a.json": 1}),
+        # Two on one level stay there.
+        ((1, 1, None), {"a.json": 2, "b.json": 2, "c.json": 1}),
+        ((2, 2, 1), {}),
         # One signed out leaves a gap, which is no reason to write.
         ((5, 3, 1), {}),
     ],
 )
-def test_the_order_is_settled_where_an_account_has_no_tier_of_its_own(
+def test_the_levels_are_settled_where_an_account_has_no_number(
     accounts_gateway, priorities, written
 ):
     accounts_gateway.files = three_accounts(*priorities)
@@ -815,6 +851,41 @@ def test_every_codex_account_is_given_its_websocket_once(accounts_gateway):
         {"name": "c.json", "websockets": True},
     ]
     assert [account.has_websockets for account in settled] == [False, True, True]
+
+
+def test_the_apply_bar_s_requests_reach_the_gateway_s_file(
+    accounts_client, accounts_gateway, monkeypatch, tmp_path
+):
+    """What the Sources panel sends for levels and a switch, in its order."""
+    monkeypatch.setattr(cliproxyapi_ops, "UTILS_GENERATED_DIR", tmp_path / "generated")
+    monkeypatch.setattr(
+        CliproxyApiConfigApplier, "is_installed", property(lambda self: False)
+    )
+    accounts_client.app.include_router(ai_router.router)
+    accounts_gateway.files = three_accounts(3, 2, 1)
+    relays = [stored_provider(accounts_client) for _ in range(3)]
+
+    def sent(path, body) -> dict:
+        answer = accounts_client.post(f"/api/hub/ai/{path}", json=body)
+        assert answer.status_code == 200
+        return answer.json()
+
+    accounts = [["c.json"], ["a.json", "b.json"]]
+    providers = [[relays[2]], [relays[0], relays[1]]]
+    sent("gateway/account/level/set", {"levels": accounts})
+    sent("provider/level/set", {"levels": providers})
+    sent("provider/set", {"provider_id": relays[1], "is_enabled": False})
+    sent("gateway/apply", None)
+
+    shown = accounts_client.get("/api/hub/ai/gateway/account").json()
+    assert shown["levels"] == accounts
+    shown = accounts_client.get("/api/hub/ai").json()
+    assert shown["levels"] == providers
+    assert [row["is_enabled"] for row in shown["providers"]] == [True, True, False]
+    served = yaml.safe_load(
+        (tmp_path / "generated" / CLIPROXYAPI_GENERATED_NAME).read_text()
+    )
+    assert [row["priority"] for row in served["openai-compatibility"]] == [-1, -2]
 
 
 def test_deleting_an_account_signs_it_out(accounts_client, accounts_gateway):
@@ -1483,6 +1554,16 @@ def test_an_empty_store_answers_zeros_in_shape(usage_client):
     assert body["series"][0]["bucket"].endswith(":00:00Z")
     assert body["keys"] == []
     assert body["providers"] == []
+
+
+@pytest.mark.parametrize("held, shown", [(None, None), (6.67, 6.67)])
+def test_the_usage_carries_the_exchange_rate(usage_client, monkeypatch, held, shown):
+    rate = held and {"fetched_at": "2026-12-31T08:00:00Z", "cny_per_usd": held}
+    monkeypatch.setattr(cliproxyapi_router, "read_exchange_rate", lambda: rate)
+
+    answer = usage_client.get("/api/hub/ai/gateway/usage?range=day").json()
+
+    assert answer["cny_per_usd"] == shown
 
 
 def test_usage_lands_on_keys_devices_and_providers(usage_client):

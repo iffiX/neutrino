@@ -142,6 +142,7 @@ def test_an_engine_s_test_keeps_the_settings_the_engine_has(page):
         "version": "0.40.16",
         "keep_alive": "1h",
         "context_length": 65536,
+        "answers": 1,
         "gpus": "RTX 4070",
     }
 

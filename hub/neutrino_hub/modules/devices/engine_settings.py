@@ -4,6 +4,7 @@ Pure.
 """
 
 from neutrino_hub.modules.devices.constants import (
+    DEVICE_OLLAMA_ANSWERS_KEY,
     DEVICE_OLLAMA_CONTEXT_LENGTH_KEY,
     DEVICE_OLLAMA_GPUS_KEY,
     DEVICE_OLLAMA_KEEP_ALIVE_KEY,
@@ -34,13 +35,17 @@ def engine_settings(module: str, *, version: str, stored: dict, gpus: list) -> l
 
 
 def _ollama_settings(stored: dict, gpus: list) -> list:
-    """Ollama's three settings, the GPUs by the names of those in use."""
+    """Ollama's four settings, the GPUs by the names of those in use."""
     held = ollama_settings(stored)
     ticks = held[DEVICE_OLLAMA_GPUS_KEY] or [{"is_used": True}] * len(gpus)
     used = [gpu.get("name", "") for gpu, tick in zip(gpus, ticks) if tick["is_used"]]
     return [
         (name, held[name])
-        for name in (DEVICE_OLLAMA_KEEP_ALIVE_KEY, DEVICE_OLLAMA_CONTEXT_LENGTH_KEY)
+        for name in (
+            DEVICE_OLLAMA_KEEP_ALIVE_KEY,
+            DEVICE_OLLAMA_CONTEXT_LENGTH_KEY,
+            DEVICE_OLLAMA_ANSWERS_KEY,
+        )
     ] + [(DEVICE_OLLAMA_GPUS_KEY, ", ".join(used))]
 
 

@@ -44,6 +44,8 @@ from neutrino_hub.exceptions import (
 from neutrino_hub.modules.clients.registry import ClientRegistry
 from neutrino_hub.modules.devices.registry import DeviceRegistry
 from neutrino_hub import edition
+from neutrino_hub.modules.ai.constants import AI_PROVIDERS_PATH
+from neutrino_hub.modules.ai.registry import AiProviderRegistry
 from neutrino_hub.modules.cliproxyapi.constants import CLIPROXYAPI_VERSION
 from neutrino_hub.modules.credentials.vault import SecretVault
 from neutrino_hub.web import auth as web_auth
@@ -59,6 +61,8 @@ from neutrino_hub.web.routers.hub import setting as settings_router
 from neutrino_hub.web.routers.hub.setting import _checked_member, _renamed_member
 from neutrino_hub.web.task_stream import TaskStreamRegistry
 from tests.conftest import FakeChannelSessions
+
+AI_GOLDEN_DIR = Path(__file__).resolve().parents[3] / "modules/ai/golden"
 
 # --- the port: the write happens first and the restart is queued behind ---
 
@@ -1325,6 +1329,24 @@ def test_a_backup_holding_a_left_out_features_files_restores_them_unread(
 
     assert upload_restore(opened, archive_bytes, PASSPHRASE).status_code == 200
     assert (config_dir / "xray" / "nodes.json").is_file()
+
+
+def test_a_backup_of_0_7_9_serves_its_providers_in_their_order(client):
+    """0.7.9's providers file holds no levels."""
+    opened, config_dir = client
+    seed_config(config_dir)
+    golden = (AI_GOLDEN_DIR / "providers_0_7_9.json").read_bytes()
+    (config_dir / AI_PROVIDERS_PATH).parent.mkdir()
+    (config_dir / AI_PROVIDERS_PATH).write_bytes(golden)
+    archive_bytes = download_backup(opened)
+    wipe_box(config_dir)
+
+    assert upload_restore(opened, archive_bytes, PASSPHRASE).status_code == 200
+    assert (config_dir / AI_PROVIDERS_PATH).read_bytes() == golden
+    assert AiProviderRegistry().levels(["ollama:x"]) == [
+        ["ollama:x"],
+        *([entry["id"]] for entry in json.loads(golden)["providers"]),
+    ]
 
 
 def test_a_restored_key_replaces_the_one_already_on_the_box(client):

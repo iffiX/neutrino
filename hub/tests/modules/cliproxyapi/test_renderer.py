@@ -31,17 +31,19 @@ def _render(
     providers,
     api_keys,
     management_key: str = "",
-    order: "list | None" = None,
+    levels: "list | None" = None,
     engines: "list | tuple" = (),
 ) -> dict:
-    """The document, the providers serving in the list's order unless one is given."""
+    """The document, each provider a level of its own unless levels are given."""
     text = CliproxyApiConfigRenderer(
         config=CliproxyApiConfig(listen_port=8317),
         providers=providers,
         api_keys=api_keys,
         client_keys=["client-key-1"],
         management_key=management_key,
-        order=[provider.id for provider in providers] if order is None else order,
+        levels=(
+            [[provider.id] for provider in providers] if levels is None else levels
+        ),
         engines=engines,
     ).render()
     return yaml.safe_load(text)
@@ -54,7 +56,7 @@ def test_the_container_modules_keys_follow_the_client_keys():
         api_keys={},
         client_keys=["client-key-1"],
         management_key="",
-        order=[],
+        levels=[],
         module_keys=["module-key-1"],
     ).render()
 
@@ -177,7 +179,7 @@ def test_no_management_key_leaves_the_management_api_off():
     assert "usage-statistics-enabled" not in document
 
 
-def test_provider_blocks_follow_the_given_order():
+def test_provider_blocks_follow_the_levels():
     document = _render(
         [
             _provider(id="p2", kind="custom", name="Second", base_url="https://b/v1"),
@@ -201,17 +203,22 @@ def test_a_device_key_is_one_of_the_gateways_keys(monkeypatch, tmp_path):
         api_keys={},
         client_keys=["client-key-1"],
         management_key="",
-        order=[],
+        levels=[],
     ).render()
 
     assert yaml.safe_load(text)["api-keys"] == ["client-key-1", key.open_key()]
 
 
-def test_the_machines_engines_serve_from_their_places_in_the_order_each_with_its_key():
+def test_the_machines_engines_serve_from_their_levels_each_with_its_key():
     document = _render(
         [_provider(id="p1", kind="custom", name="Relay", base_url="https://a/v1")],
         {"p1": "k1"},
-        order=["ollama:0a1b", "ollama:gone", "p1", "lab_engine:0a1b", "ollama:2c3d"],
+        levels=[
+            ["ollama:0a1b"],
+            ["ollama:gone"],
+            ["p1", "lab_engine:0a1b"],
+            ["ollama:2c3d"],
+        ],
         engines=[
             {
                 "module": "ollama",
@@ -238,12 +245,12 @@ def test_the_machines_engines_serve_from_their_places_in_the_order_each_with_its
     )
 
     entries = document["openai-compatibility"]
-    # An engine that does not serve now takes no number.
+    # A level whose engine does not serve now takes no number.
     assert [(entry["name"], entry["priority"]) for entry in entries] == [
         ("ollama-0a1b", -1),
         ("relay", -2),
-        ("lab_engine-0a1b", -3),
-        ("ollama-2c3d", -4),
+        ("lab_engine-0a1b", -2),
+        ("ollama-2c3d", -3),
     ]
     assert entries[0] == {
         "name": "ollama-0a1b",
@@ -283,7 +290,7 @@ def test_a_native_kind_lands_in_its_own_block():
     assert "openai-compatibility" not in document
 
 
-def test_each_stored_provider_written_is_a_tier_of_its_own_down_the_list():
+def test_each_level_written_is_one_number_down_the_list():
     document = _render(
         [
             _provider(id="p1", kind="custom", name="First", base_url="https://a/v1"),
@@ -295,13 +302,13 @@ def test_each_stored_provider_written_is_a_tier_of_its_own_down_the_list():
             _provider(id="p5", kind="custom", name="Last", base_url="https://b/v1"),
         ],
         {"p1": "k1", "p2": "k2", "off": "k-off", "p3": "k3", "p4": "k4", "p5": "k5"},
+        levels=[["p1"], ["p2"], ["off", "keyless"], ["p3", "off2", "p4"], ["p5"]],
     )
 
-    # A provider turned off or with no key takes no number, and the next
-    # one moves up.
+    # A level of none written takes no number, and the next one moves up.
     assert [entry["priority"] for entry in document["openai-compatibility"]] == [
         -1,
-        -5,
+        -4,
     ]
     assert document["claude-api-key"][0]["priority"] == -2
     assert document["codex-api-key"] == [
@@ -311,23 +318,33 @@ def test_each_stored_provider_written_is_a_tier_of_its_own_down_the_list():
             "base-url": "https://api.openai.com/v1",
         },
     ]
-    assert document["gemini-api-key"][0]["priority"] == -4
-    assert "routing" not in document
+    assert document["gemini-api-key"][0]["priority"] == -3
 
 
-def test_a_drag_changes_the_tiers():
+def test_a_drag_changes_the_numbers():
     first = _provider(id="p1", kind="custom", name="A", base_url="https://a/v1")
     second = _provider(id="p2", kind="custom", name="B", base_url="https://b/v1")
 
-    in_order = _render([first, second], {"p1": "k1", "p2": "k2"})
-    dragged = _render([second, first], {"p1": "k1", "p2": "k2"})
+    def numbers(levels) -> dict:
+        document = _render([first, second], {"p1": "k1", "p2": "k2"}, levels=levels)
+        return {
+            entry["name"]: entry["priority"]
+            for entry in document["openai-compatibility"]
+        }
 
-    assert {
-        entry["name"]: entry["priority"] for entry in in_order["openai-compatibility"]
-    } == {"a": -1, "b": -2}
-    assert {
-        entry["name"]: entry["priority"] for entry in dragged["openai-compatibility"]
-    } == {"b": -1, "a": -2}
+    assert numbers([["p1"], ["p2"]]) == {"a": -1, "b": -2}
+    assert numbers([["p2"], ["p1"]]) == {"b": -1, "a": -2}
+    assert numbers([["p1", "p2"]]) == {"a": -1, "b": -1}
+
+
+def test_a_conversation_keeps_its_source_and_a_sub_agent_is_one_of_its_own():
+    assert _render([], {})["routing"] == {
+        "strategy": "round-robin",
+        "session-affinity": True,
+        "session-affinity-ttl": "1h",
+        "session-affinity-subagents": False,
+        "session-affinity-rebind-on": "quota",
+    }
 
 
 def _plugin(key, priority, *, is_enabled=True, configure=no_settings):
@@ -346,7 +363,7 @@ def _render_plugins(plugins, **renderer) -> dict:
         api_keys={},
         client_keys=["client-key-1"],
         management_key="",
-        order=[],
+        levels=[],
         plugins=plugins,
     )
     return yaml.safe_load(CliproxyApiConfigRenderer(**{**fields, **renderer}).render())
@@ -423,7 +440,7 @@ def test_the_prefix_is_on_the_tested_provider_alone(tested, marked):
             api_keys={"p1": "k1", "p2": "k2"},
             client_keys=["client-key-1"],
             management_key="",
-            order=["p1", "ollama:d1", "p2"],
+            levels=[["p1", "ollama:d1"], ["p2"]],
             engines=[
                 {
                     "module": "ollama",

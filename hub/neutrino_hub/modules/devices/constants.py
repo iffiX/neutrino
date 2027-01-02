@@ -382,8 +382,9 @@ DEVICE_GITEA_MODULE = "gitea"
 DEVICE_OLLAMA_MODULE = "ollama"
 # The settings: how long a model a request loaded stays in memory, as
 # ``OLLAMA_KEEP_ALIVE`` spells it with ``-1`` for never, and its default;
-# the most tokens a loaded model holds, its least and most value and its
-# default; and the key of the GPUs the server uses. ``kept_models``, the
+# the most tokens each request to a loaded model holds, its least and most
+# value and its default; how many requests a loaded model answers at once and
+# its default; and the key of the GPUs the server uses. ``kept_models``, the
 # models a person loaded, stays in the file and never reaches the machine.
 DEVICE_OLLAMA_KEEP_ALIVE_CHOICES = ("5m", "30m", "1h", "4h", "-1")
 DEVICE_OLLAMA_KEEP_ALIVE_DEFAULT = "30m"
@@ -392,6 +393,9 @@ DEVICE_OLLAMA_CONTEXT_LENGTH_MIN = 4096
 DEVICE_OLLAMA_CONTEXT_LENGTH_MAX = 262144
 DEVICE_OLLAMA_CONTEXT_LENGTH_DEFAULT = 65536
 DEVICE_OLLAMA_CONTEXT_LENGTH_KEY = "context_length"
+DEVICE_OLLAMA_ANSWERS_CHOICES = (1, 2, 4)
+DEVICE_OLLAMA_ANSWERS_DEFAULT = 1
+DEVICE_OLLAMA_ANSWERS_KEY = "answers"
 DEVICE_OLLAMA_GPUS_KEY = "gpus"
 DEVICE_OLLAMA_KEPT_MODELS_KEY = "kept_models"
 # How often a machine that keeps a model has its ``/api/ps`` read for one

@@ -123,7 +123,7 @@ export class DemoEngine extends DemoOllama {
 
   engineView(row: DemoOllamaRow): EngineDeviceView {
     return {
-      ...this.view(row),
+      ...this.localEngineView(row),
       agents: this.agents,
       expert: this.spec.expert.map((entry) =>
         this.expertSetting(entry, row.version),

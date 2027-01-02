@@ -403,11 +403,11 @@ def _start_samplers() -> None:
     """The process-wide background readers, started with the panel application.
 
     Each watches something no write announces: what the gateway metered and
-    its model catalog, the models.dev prices, what the interfaces are doing, what each module's
-    publisher released, the machines' engines, and, with the
-    proxy, what every exit node measures. Each publishes an event when its reading moves, so no page
-    has to ask on a timer. The traffic history counts every interface's bytes
-    beside them.
+    its model catalog, the models.dev prices, the exchange rate, what the
+    interfaces are doing, what each module's publisher released, the
+    machines' engines, and, with the proxy, what every exit node measures.
+    Each publishes an event when its reading moves, so no page has to ask on
+    a timer. The traffic history counts every interface's bytes beside them.
     """
     global _usage_collector
     runtime = shared_runtime()
@@ -424,6 +424,7 @@ def _start_samplers() -> None:
     runtime.model_catalog.start()
     runtime.ai_tests.start()
     runtime.model_prices.start()
+    runtime.exchange_rate.start()
     runtime.link_sampler.start()
     runtime.address_sampler.start()
     runtime.engine_providers.start()

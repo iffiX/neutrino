@@ -786,8 +786,8 @@ export interface CliproxyApiQuotaWindowView {
 /** Every account, and the sign-ins this gateway build actually offers. */
 export interface CliproxyApiAccountsResponse {
   accounts: CliproxyApiAccountView[];
-  /** The names of each level of two or more; absent reads as none. */
-  merged_levels?: string[][];
+  /** The accounts' names by level, the first level served first. */
+  levels: string[][];
   login_kinds: string[];
 }
 
@@ -818,15 +818,14 @@ export interface CliproxyApiLoginStateView {
   message: string;
 }
 
-/** `GET /api/hub/ai`: the providers, the order the gateway tries them in,
+/** `GET /api/hub/ai`: the providers, the levels the gateway serves from,
  * and the vendor presets. */
 export interface AiProvidersResponse {
   providers: AiProviderView[];
   /** The ids of the stored providers and, as `<module>:<device id>`, of the
-   * machines' engines, one not running now among them. */
-  order: string[];
-  /** The ids of each level of two or more; absent reads as none. */
-  merged_levels?: string[][];
+   * machines' engines, one not running now among them, by level. The first
+   * level serves first. */
+  levels: string[][];
   vendors: AiVendorView[];
 }
 
@@ -1041,9 +1040,10 @@ export interface AiTestResultRemove {
   result_ids: string[];
 }
 
-/** The serving order write: every provider id, in the order tried. */
-export interface AiProviderOrderUpdate {
-  provider_ids: string[];
+/** The write of the levels the gateway serves from: the accounts', or the
+ * providers' and the machines' engines'. */
+export interface AiSourceLevelsUpdate {
+  levels: string[][];
 }
 
 export type AiUsageRange = "day" | "week" | "month" | "year";
@@ -1145,6 +1145,9 @@ export interface AiUsageResponse {
   keys: AiUsageKey[];
   providers: AiUsageProvider[];
   models: AiUsageModel[];
+  /** How many CNY one USD is, for a sort by cost; null until the hub first
+   * read a rate. */
+  cny_per_usd: number | null;
 }
 
 /** The gateway's journal tail, most recent line last. */
@@ -2421,16 +2424,22 @@ export interface OllamaResourcesView {
   memory_total_mb: number | null;
 }
 
-/** The Ollama module's settings on one device. */
-export interface OllamaSettingsUpdate {
+/** The settings every local engine has, on one device. */
+export interface LocalEngineSettingsUpdate {
   device_id: string;
   /** How long a model a request loaded stays in memory after its last
    * request, as `OLLAMA_KEEP_ALIVE` spells it; `-1` is never. */
   keep_alive: string;
-  /** The most tokens a loaded model holds, from 4096 to 262144. */
+  /** The most tokens each request holds, from 4096 to 262144. */
   context_length: number;
   /** The machine's GPUs in its report's order; null for every GPU. */
   gpus: OllamaGpuSetting[] | null;
+}
+
+/** The Ollama module's settings on one device. */
+export interface OllamaSettingsUpdate extends LocalEngineSettingsUpdate {
+  /** How many requests a loaded model answers at once: 1, 2 or 4. */
+  answers: number;
 }
 
 /** One pull in a machine's queue. */
@@ -2446,9 +2455,9 @@ export interface OllamaPull {
   params: Record<string, unknown>;
 }
 
-/** One machine's Ollama: where the module stands, its settings, its models
- * and its pulls. */
-export interface OllamaDeviceView extends ModuleDeviceState {
+/** What every local engine's view of one machine holds: where the module
+ * stands, its settings, its models and its pulls. */
+export interface LocalEngineDeviceView extends ModuleDeviceState {
   device_id: string;
   host: string;
   /** The version the machine reports; empty before it reports one. */
@@ -2468,6 +2477,13 @@ export interface OllamaDeviceView extends ModuleDeviceState {
   total_bytes: number;
   /** The machine's pulls, the running one first. */
   pulls: OllamaPull[];
+}
+
+/** One machine's Ollama. */
+export interface OllamaDeviceView extends LocalEngineDeviceView {
+  /** How many requests a loaded model answers at once, 1 while none is
+   * stored. */
+  answers: number;
 }
 
 /** One model named on one machine. */
@@ -2531,9 +2547,9 @@ export interface EngineModelSuggestion {
   is_fitting: boolean;
 }
 
-/** One machine's llama.cpp, Strata or Seppia: what Ollama's view holds, and
- * the settings those three have beyond it. At most one model is in memory. */
-export interface EngineDeviceView extends OllamaDeviceView {
+/** One machine's llama.cpp, Strata or Seppia, and the settings those three
+ * have beside every local engine's. At most one model is in memory. */
+export interface EngineDeviceView extends LocalEngineDeviceView {
   /** How many agents the engine serves at once. */
   agents: number;
   /** The expert settings the engine has, in the page's order. */
@@ -2551,7 +2567,7 @@ export interface EngineDeviceView extends OllamaDeviceView {
 }
 
 /** The settings of llama.cpp, Strata or Seppia on one device. */
-export interface EngineSettingsUpdate extends OllamaSettingsUpdate {
+export interface EngineSettingsUpdate extends LocalEngineSettingsUpdate {
   agents: number;
   /** The expert settings with a value of the person's; one left out is
    * automatic. */

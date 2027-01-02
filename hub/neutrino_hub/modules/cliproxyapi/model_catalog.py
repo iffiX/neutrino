@@ -81,7 +81,7 @@ def read_model_catalog() -> "dict | None":
 def refresh_model_catalog(*, port: int, management_key: str) -> "bool | None":
     """Read the catalog from the gateway and store it when it changed.
 
-    The accounts get a tier each first, where one has none of its own.
+    A new account gets its level first.
 
     Args:
         port: Where the gateway listens.

@@ -66,9 +66,14 @@ const HEALTH_SLOT_IDLE_PX = 3;
 
 interface AiUsageProvidersProps {
   providers: AiUsageProvider[];
+  /** The exchange rate a sort by cost compares at; null for none. */
+  cnyPerUsd: number | null;
 }
 
-export function AiUsageProviders({ providers }: AiUsageProvidersProps) {
+export function AiUsageProviders({
+  providers,
+  cnyPerUsd,
+}: AiUsageProvidersProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const [kind, setKind] = useState<string>("all");
@@ -87,7 +92,7 @@ export function AiUsageProviders({ providers }: AiUsageProvidersProps) {
   const filtered = providers.filter(
     (provider) => kind === "all" || provider.kind === kind,
   );
-  const sorted = sortedByUsage(filtered, sortKey, (provider) => ({
+  const sorted = sortedByUsage(filtered, sortKey, cnyPerUsd, (provider) => ({
     name: provider.name,
     counters: provider,
   }));

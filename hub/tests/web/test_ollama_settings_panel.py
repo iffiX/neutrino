@@ -1,11 +1,12 @@
-"""The Ollama tab's Settings: the context length field, held against ui_text.md and the hub's bounds.
+"""The Ollama tab's Settings: the context length and the answers at once, held against ui_text.md and the hub's bounds.
 
-What these pin: the label and the refusal say what ui_text.md writes in both
+What these pin: the labels and the refusal say what ui_text.md writes in both
 languages, the refusal filling ``{min}`` and ``{max}``; the field is a number
 field bounded by the hub's least and most length; its text becomes the
 request's ``context_length`` only while it is a whole number within them,
 and otherwise the field shows the refusal under it and the apply bar is
-disabled; the form starts from the view's stored length.
+disabled; the answers at once are a picker of the hub's choices under a label
+of their own; the form starts from the view's stored settings.
 """
 
 import json
@@ -15,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from neutrino_hub.modules.devices.constants import (
+    DEVICE_OLLAMA_ANSWERS_CHOICES,
     DEVICE_OLLAMA_CONTEXT_LENGTH_MAX,
     DEVICE_OLLAMA_CONTEXT_LENGTH_MIN,
 )
@@ -30,7 +32,10 @@ SETTINGS_PATHS = (
 )
 WORDS = {
     "en": {
-        "modules.json": {"ui.ollama.context_length": "Context length (tokens)"},
+        "modules.json": {
+            "ui.ollama.context_length": "Context length (tokens)",
+            "ui.ollama.answers": "Answers at once",
+        },
         "codes.json": {
             "code.ollama_context_length_invalid": (
                 "The context length must be between {min} and {max} tokens."
@@ -38,7 +43,10 @@ WORDS = {
         },
     },
     "zh-CN": {
-        "modules.json": {"ui.ollama.context_length": "上下文长度（token）"},
+        "modules.json": {
+            "ui.ollama.context_length": "上下文长度（token）",
+            "ui.ollama.answers": "同时答几个",
+        },
         "codes.json": {
             "code.ollama_context_length_invalid": (
                 "非法上下文长度：要在 {min} 到 {max} 个 token 之间。"
@@ -92,7 +100,19 @@ def test_a_length_outside_the_bounds_shows_the_refusal_and_disables_the_bar():
     assert "context_length: contextLength," in source
 
 
-def test_the_form_starts_from_the_stored_length():
+def test_the_answers_at_once_are_picked_among_the_hub_s_choices():
     source = settings_source()
+    choices = ", ".join(str(count) for count in DEVICE_OLLAMA_ANSWERS_CHOICES)
+    assert f"const ANSWER_CHOICES = [{choices}];" in source
+    assert (
+        'label: t("ui.ollama.answers"), choices: ANSWER_CHOICES, '
+        "value: draft.answers," in source
+    )
+    assert "answers: draft.answers," in source
+
+
+def test_the_form_starts_from_the_stored_settings():
+    source = settings_source()
+    assert "{ ...engineFieldsOf(view), answers: view.answers }" in source
     start = source[source.index("function engineFieldsOf(") :]
     assert "context_length: String(view.context_length)," in start

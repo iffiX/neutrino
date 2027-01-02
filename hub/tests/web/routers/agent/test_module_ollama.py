@@ -11,8 +11,8 @@ of a model the machine does not have answers 404, and a remove and an
 unload change what the next view lists. The settings: the view's defaults
 while none are stored and the machine's resources from its last report;
 ``set`` storing them beside ``kept_models`` after the agent checked them
-without ``kept_models``, the context length among them, refusing a value
-outside the choices, and a context length outside 4096 to 262144 with
+without ``kept_models``, the context length and the answers at once among
+them, refusing a value outside the choices, and a context length outside 4096 to 262144 with
 ``ollama_context_length_invalid {context_length, min, max}``. A load
 keeps a pulled model's name and starts its load, refuses a name the
 machine does not hold, and an unload and a remove take the name off.
@@ -176,11 +176,8 @@ def test_the_view_carries_the_default_settings_and_the_machine_s_resources(api):
     client, runtime, server = api
     runtime.report(DEVICE, "ollama", state="running", engine=ENGINE)
     held = view(client)
-    assert (held["keep_alive"], held["context_length"], held["gpus"]) == (
-        "30m",
-        65536,
-        None,
-    )
+    assert (held["keep_alive"], held["context_length"]) == ("30m", 65536)
+    assert (held["answers"], held["gpus"]) == (1, None)
     assert held["resources"] == {
         "gpus": [],
         "memory_used_mb": None,
@@ -212,26 +209,26 @@ def test_set_stores_the_settings_beside_the_kept_models(api):
             "device_id": DEVICE,
             "keep_alive": "1h",
             "context_length": 32768,
+            "answers": 2,
             "gpus": gpus,
         },
     )
     assert answer.status_code == 200
     held = answer.json()
-    assert (held["keep_alive"], held["context_length"], held["gpus"]) == (
-        "1h",
-        32768,
-        gpus,
-    )
+    assert (held["keep_alive"], held["context_length"]) == ("1h", 32768)
+    assert (held["answers"], held["gpus"]) == (2, gpus)
     assert _stored(runtime) == {
         "kept_models": ["a:1"],
         "keep_alive": "1h",
         "context_length": 32768,
+        "answers": 2,
         "gpus": gpus,
     }
     assert runtime.agent_sessions.validations[-1][2] == {
         "engine_key": "",
         "keep_alive": "1h",
         "context_length": 32768,
+        "answers": 2,
         "gpus": gpus,
     }
     assert runtime.agent_sessions.pushes
@@ -241,6 +238,7 @@ def test_set_stores_the_settings_beside_the_kept_models(api):
             "device_id": DEVICE,
             "keep_alive": "-1",
             "context_length": 262144,
+            "answers": 1,
             "gpus": None,
         },
     )
@@ -249,29 +247,36 @@ def test_set_stores_the_settings_beside_the_kept_models(api):
         "kept_models": ["a:1"],
         "keep_alive": "-1",
         "context_length": 262144,
+        "answers": 1,
     }
     assert runtime.agent_sessions.validations[-1][2] == {
         "engine_key": "",
         "keep_alive": "-1",
         "context_length": 262144,
+        "answers": 1,
     }
 
 
 def test_set_refuses_a_value_outside_the_choices(api):
     client, runtime, server = api
-    for body in (
-        {"keep_alive": "2h", "context_length": 65536},
-        {"keep_alive": "30m", "context_length": 65536, "gpus": [{"vendor": "nvidia"}]},
-        {"keep_alive": "30m"},
-        {"keep_alive": "30m", "context_length": "65536"},
-        {"keep_alive": "30m", "context_length": 65536.5},
+    taken = {"keep_alive": "30m", "context_length": 65536, "answers": 1}
+    for change in (
+        {"keep_alive": "2h"},
+        {"gpus": [{"vendor": "nvidia"}]},
+        {"context_length": None},
+        {"context_length": "65536"},
+        {"context_length": 65536.5},
+        {"answers": None},
+        {"answers": 0},
+        {"answers": 3},
+        {"answers": 8},
+        {"answers": "2"},
     ):
-        answer = client.post(f"{BASE}/set", json={"device_id": DEVICE, **body})
+        answer = client.post(
+            f"{BASE}/set", json={"device_id": DEVICE, **taken, **change}
+        )
         assert answer.status_code == 422
-    answer = client.post(
-        f"{BASE}/set",
-        json={"device_id": OFFLINE, "keep_alive": "5m", "context_length": 65536},
-    )
+    answer = client.post(f"{BASE}/set", json={"device_id": OFFLINE, **taken})
     assert answer.json()["detail"]["code"] == "agent_offline"
     assert _stored(runtime) == {}
 
@@ -285,6 +290,7 @@ def test_set_refuses_a_context_length_outside_its_bounds(api, context_length):
             "device_id": DEVICE,
             "keep_alive": "30m",
             "context_length": context_length,
+            "answers": 1,
         },
     )
     assert answer.status_code == 400

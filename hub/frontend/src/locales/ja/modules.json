@@ -788,6 +788,7 @@
   "ui.ollama.keep_alive_4h": "4時間",
   "ui.ollama.keep_alive_never": "しない",
   "ui.ollama.context_length": "コンテキスト長（トークン）",
+  "ui.ollama.answers": "同時に答える数",
   "ui.ollama.gpus": "GPU",
   "ui.ollama.settings_apply": "設定を適用",
   "ui.ollama.settings_apply_hint": "この設定でOllamaを再起動します。",

@@ -1,6 +1,7 @@
 """The AI provider registry: token references in, resolved keys out."""
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -9,6 +10,8 @@ from neutrino_hub.modules.ai.constants import AI_PROVIDERS_PATH
 from neutrino_hub.modules.ai.registry import AiProviderRegistry
 from neutrino_hub.modules.credentials.vault import SecretVault
 from tests.conftest import unlock_vault
+
+GOLDEN_DIR = Path(__file__).parent / "golden"
 
 
 @pytest.fixture()
@@ -115,3 +118,91 @@ def test_a_dangling_secret_reference_reads_as_no_key(config_dir):
     SecretVault().delete(token_id)
 
     assert AiProviderRegistry().open_api_key(record) == ""
+
+
+def _added(*names) -> list:
+    """Each new provider's id, one provider per name."""
+    registry = AiProviderRegistry()
+    return [registry.add(name=name, kind="custom", base_url="").id for name in names]
+
+
+def _stored(config_dir) -> dict:
+    return json.loads(_stored_text(config_dir))
+
+
+def test_a_new_provider_is_a_level_of_its_own_at_the_end(config_dir):
+    a, b = _added("a", "b")
+    AiProviderRegistry().set_levels([[b, a]])
+    (c,) = _added("c")
+
+    assert AiProviderRegistry().levels([]) == [[b, a], [c]]
+
+
+def test_the_levels_are_stored_and_the_providers_follow_them(config_dir):
+    a, b, c = _added("a", "b", "c")
+
+    AiProviderRegistry().set_levels([[c], [], ["ollama:x", a], [b]])
+
+    assert _stored(config_dir)["levels"] == [[c], ["ollama:x", a], [b]]
+    assert [entry["id"] for entry in _stored(config_dir)["providers"]] == [c, a, b]
+    assert [record.id for record in AiProviderRegistry().list_records()] == [c, a, b]
+
+
+def test_an_engine_the_levels_lack_is_a_level_of_its_own_at_the_top(config_dir):
+    (a,) = _added("a")
+    registry = AiProviderRegistry()
+
+    assert registry.levels(["ollama:x", "ollama:y"]) == [
+        ["ollama:x"],
+        ["ollama:y"],
+        [a],
+    ]
+
+    registry.set_levels([[a, "ollama:x"]])
+    assert registry.levels(["ollama:x", "ollama:y"]) == [["ollama:y"], [a, "ollama:x"]]
+
+
+def test_an_engine_that_does_not_serve_keeps_its_place(config_dir):
+    (a,) = _added("a")
+    AiProviderRegistry().set_levels([[a], ["ollama:x"]])
+    AiProviderRegistry().update(a, name="renamed")
+
+    assert AiProviderRegistry().levels([]) == [[a], ["ollama:x"]]
+
+
+def test_a_removed_provider_leaves_its_level_and_an_empty_level_goes(config_dir):
+    a, b, c = _added("a", "b", "c")
+    registry = AiProviderRegistry()
+    registry.set_levels([[a, b], [c]])
+
+    registry.delete(a)
+    assert AiProviderRegistry().levels([]) == [[b], [c]]
+    registry.delete(b)
+    assert AiProviderRegistry().levels([]) == [[c]]
+
+
+def test_a_file_of_0_7_9_serves_each_provider_from_a_level_in_the_file_s_order(
+    config_dir,
+):
+    """The file is 0.7.9's own, its ids counted up: it holds no levels."""
+    golden = GOLDEN_DIR / "providers_0_7_9.json"
+    path = config_dir / AI_PROVIDERS_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(golden.read_bytes())
+    ids = [entry["id"] for entry in json.loads(golden.read_text())["providers"]]
+    levels = [["ollama:x"], ["ollama:y"], *([id_] for id_ in ids)]
+
+    registry = AiProviderRegistry()
+    assert registry.levels(["ollama:x", "ollama:y"]) == levels
+    assert [record.name for record in registry.list_records()] == [
+        "last",
+        "off",
+        "anth",
+        "nokey",
+        "relay",
+    ]
+    assert path.read_bytes() == golden.read_bytes()
+
+    registry.update(ids[1], is_enabled=True)
+    assert _stored(config_dir)["levels"] == [[id_] for id_ in ids]
+    assert AiProviderRegistry().levels(["ollama:x", "ollama:y"]) == levels

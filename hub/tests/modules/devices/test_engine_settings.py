@@ -16,11 +16,12 @@ def _values(stored, gpus=GPUS) -> dict:
     return {setting["name"]: setting["value"] for setting in settings}
 
 
-def test_ollama_has_its_version_and_its_three_settings_with_their_defaults():
+def test_ollama_has_its_version_and_its_four_settings_with_their_defaults():
     assert list(_values({}).items()) == [
         ("version", "0.40.16"),
         ("keep_alive", "30m"),
         ("context_length", 65536),
+        ("answers", 1),
         ("gpus", "GeForce RTX 4070, GeForce RTX 3060"),
     ]
 

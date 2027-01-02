@@ -788,6 +788,7 @@
   "ui.ollama.keep_alive_4h": "4 Stunden",
   "ui.ollama.keep_alive_never": "Nie",
   "ui.ollama.context_length": "Kontextlänge (Tokens)",
+  "ui.ollama.answers": "Gleichzeitige Antworten",
   "ui.ollama.gpus": "GPUs",
   "ui.ollama.settings_apply": "Einstellungen anwenden",
   "ui.ollama.settings_apply_hint": "Startet Ollama mit diesen Einstellungen neu.",

@@ -87,6 +87,7 @@ import {
   demoMetrics,
 } from "./demo_traffic";
 import type { DemoFrameReadings } from "./demo_traffic";
+import { visibleLevels } from "../hub/frontend/src/ai_source_levels";
 import type {
   AccountListView,
   AiCloudModelView,
@@ -667,6 +668,14 @@ function delay(ms: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+/** The levels without one source. */
+function withoutSource(levels: string[][], id: string): string[][] {
+  return visibleLevels(
+    levels,
+    levels.flat().filter((other) => other !== id),
+  );
+}
+
 /** The text of a body's field, empty when it holds none. */
 export function textField(body: DemoBody, name: string): string {
   const value = body[name];
@@ -750,7 +759,7 @@ export class DemoHub {
     structuredClone(DEMO_AI_ACCOUNTS);
   /** The names each account serves, by its token file. */
   private readonly aiAccountModels = structuredClone(DEMO_AI_ACCOUNT_MODELS);
-  /** The stored providers and the order of them and the engines. */
+  /** The stored providers and the levels of them and the engines. */
   private readonly aiProviders: AiProvidersResponse =
     structuredClone(DEMO_AI_PROVIDERS);
   /** The sign-in a visitor started, null while none runs. */
@@ -1138,7 +1147,7 @@ export class DemoHub {
       }),
       "/hub/dashboard/history": (query) =>
         demoHistory((query.get("range") ?? "month") as TrafficHistoryRange),
-      "/hub/ai": () => this.aiProviders,
+      "/hub/ai": () => this.providerList(),
       "/hub/ai/gateway": () => this.aiStatus(),
       "/hub/ai/gateway/usage": (query) =>
         demoAiUsage(
@@ -1296,14 +1305,9 @@ export class DemoHub {
       "/hub/ai/provider/set": (_query, body) => this.setAiProvider(body),
       "/hub/ai/provider/remove": (_query, body) =>
         this.removeAiProvider(textField(body, "provider_id")),
-      "/hub/ai/provider/order/set": (_query, body) => {
-        const update = body as {
-          provider_ids: string[];
-          merged_levels?: string[][];
-        };
-        this.aiProviders.order = update.provider_ids;
-        this.aiProviders.merged_levels = update.merged_levels ?? [];
-        return this.aiProviders;
+      "/hub/ai/provider/level/set": (_query, body) => {
+        this.aiProviders.levels = body.levels as string[][];
+        return this.providerList();
       },
       "/hub/ai/gateway/apply": async () => {
         await delay(APPLY_MS);
@@ -1321,10 +1325,9 @@ export class DemoHub {
       },
       "/hub/ai/gateway/account/remove": (_query, body) =>
         this.removeAiAccount(textField(body, "name")),
-      "/hub/ai/gateway/account/order/set": (_query, body) => {
-        const update = body as { names: string[]; merged_levels?: string[][] };
-        this.aiAccounts.merged_levels = update.merged_levels ?? [];
-        return this.orderAccounts(update.names);
+      "/hub/ai/gateway/account/level/set": (_query, body) => {
+        this.aiAccounts.levels = body.levels as string[][];
+        return this.aiAccounts;
       },
       "/hub/ai/gateway/account/disable": (_query, body) =>
         this.pauseAccount(textField(body, "name"), true),
@@ -1740,6 +1743,7 @@ export class DemoHub {
     this.aiAccounts.accounts = this.aiAccounts.accounts.filter(
       (account) => account.name !== name,
     );
+    this.aiAccounts.levels = withoutSource(this.aiAccounts.levels, name);
     this.publish("ai_usage", "");
     return this.aiAccounts;
   }
@@ -1792,6 +1796,7 @@ export class DemoHub {
     const name = `${provider}-${email}.json`;
     const now = secondsAgo(0);
     const hasQuotaRead = AI_QUOTA_PROVIDERS.includes(provider);
+    this.aiAccounts.levels.push([name]);
     this.aiAccounts.accounts.push({
       name,
       provider,
@@ -1824,6 +1829,19 @@ export class DemoHub {
     this.publish("ai_usage", "");
   }
 
+  /** The stored providers, with each engine the levels lack a level of its
+   * own before them. */
+  private providerList(): AiProvidersResponse {
+    const held = this.aiProviders.levels.flat();
+    const added = this.engineProviders()
+      .providers.map((engine) => `${engine.module}:${engine.device_id}`)
+      .filter((id) => !held.includes(id));
+    return {
+      ...this.aiProviders,
+      levels: [...added.map((id) => [id]), ...this.aiProviders.levels],
+    };
+  }
+
   private addAiProvider(body: DemoBody): AiProviderView {
     this.aiAddCount += 1;
     const provider: AiProviderView = {
@@ -1839,7 +1857,7 @@ export class DemoHub {
       endpoint: "",
     };
     this.aiProviders.providers.push(provider);
-    this.aiProviders.order.push(provider.id);
+    this.aiProviders.levels.push([provider.id]);
     return this.writeAiProvider(provider, body);
   }
 
@@ -1879,19 +1897,12 @@ export class DemoHub {
     this.aiProviders.providers = this.aiProviders.providers.filter(
       (provider) => provider.id !== providerId,
     );
-    this.aiProviders.order = this.aiProviders.order.filter(
-      (id) => id !== providerId,
+    this.aiProviders.levels = withoutSource(
+      this.aiProviders.levels,
+      providerId,
     );
     this.publish("ai_usage", "");
-    return this.aiProviders;
-  }
-
-  /** Puts the accounts in the order they are used in. */
-  private orderAccounts(names: string[]): CliproxyApiAccountsResponse {
-    this.aiAccounts.accounts.sort(
-      (one, other) => names.indexOf(one.name) - names.indexOf(other.name),
-    );
-    return this.aiAccounts;
+    return this.providerList();
   }
 
   private aiAccountOf(name: string) {
@@ -2528,6 +2539,9 @@ export class DemoHub {
     ollama.keepAlive = textField(body, "keep_alive") || ollama.keepAlive;
     if (typeof body.context_length === "number") {
       ollama.contextLength = body.context_length;
+    }
+    if (typeof body.answers === "number") {
+      ollama.answers = body.answers;
     }
     ollama.gpus = Array.isArray(body.gpus)
       ? (structuredClone(body.gpus) as OllamaGpuSetting[])

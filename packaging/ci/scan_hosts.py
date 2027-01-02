@@ -65,6 +65,7 @@ HOSTS_ROWS = (
     "release lookup",
     "module versions",
     "model prices",
+    "the exchange rate",
     "installing a module",
     "the ai gateway",
     "a virtual network",

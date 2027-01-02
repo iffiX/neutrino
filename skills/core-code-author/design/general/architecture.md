@@ -660,8 +660,9 @@ therefore never a configuration change, and nothing about it lights an apply
 bar.
 
 Both kinds serve the same names, and the renderer ranks them: accounts
-first, then the providers in the order the Providers panel lists them, each
-taking over while the ones above it are limited
+first, then the providers, level by level as the Sources panel lists them. A
+level takes over while the ones above it are limited, and the sources of one
+level share the new conversations
 ([hub_components/ai.md](../hub_components/ai.md), "How a request routes"). A
 subscription is paid for already, so it is spent before a key spends money.
 

@@ -277,6 +277,7 @@ export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
       ...engine.map((row) => engineRow(row)),
     ],
     sortKey,
+    usage?.cny_per_usd ?? null,
     (row) => ({ name: row.model, counters: usageOf(row.model) }),
   );
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));

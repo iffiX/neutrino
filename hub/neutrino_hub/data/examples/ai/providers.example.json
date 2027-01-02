@@ -1,7 +1,7 @@
 {
   "_comment": "AI providers, managed from the AI page. One entry per service or relay; Dev Setup reads these when pointing a device's AI tools (Claude Code, Codex, Gemini, OpenCode) at an endpoint. A provider holds no key of its own: secret_id references a token sealed in the credential vault, added on the Credentials page.",
   "_comment_fields": "Each entry: id (panel-assigned uuid), name, kind (anthropic | openai | gemini | vertex | xai | meta | custom), base_url (empty means the service's default; set it for relays), secret_id (a vault token id, or null for a provider stored without a key), is_enabled, models, created_at. The list ships empty; the panel fills it.",
-  "_comment_order": "The order the gateway tries them in: the providers' ids and <module>:<device id> of each machine's engine. The panel writes it at a drag.",
+  "_comment_levels": "The levels the gateway serves from, the first one first. Each is a list of ids, a provider's or <module>:<device id> of a machine's engine, and the sources of one level share its work.",
   "providers": [],
-  "order": []
+  "levels": []
 }

@@ -195,14 +195,12 @@ card puts its fields in five tracks, three under 624 px and two under 380 px.
 | The page measures the width the fixed columns and the widest row's actions need (`use_table_cards.ts`), and container queries lay out the cards' grids. | The actions' width depends on the language and on the buttons a row has, which a container query cannot know. |
 | Every card shares one grid, so a field starts at the same place in every card. | An offline machine's short status moved the fields after it left of the cards above. |
 
-The **Accounts** panel of the AI page lays its accounts out the same way, by
+The **Sources** panel of the AI page lays its rows out the same way, by
 its own box and with the same measure (`use_table_cards.ts`): a table of one
-line per account while the box holds every column and each line's buttons
-on one line, and a card per account in a narrower box ("The Accounts panel
+line per source while the box holds every column and each line's buttons
+on one line, and a card per source in a narrower box ("The Sources panel
 of the AI page"). Its table has no header row: each cell carries its own
-words. With the panel's fonts it needs about 940 px in Chinese and 1001 px
-in English, so a 1440 px window shows the table, and the demo's half of a
-1440 px window and a phone show the cards.
+words.
 
 A destructive action repeated on every row arms instead of opening a dialog —
 `device_monitor`'s kill button turns red on the first click and acts on the
@@ -1094,7 +1092,7 @@ machine with no default").
 An address with `?module=<name>&configure=1` opens the page on that tab with
 its panel open, as **Configure** opens it; picking another tab takes
 `configure` out of the address. The engine rows of the AI page link there
-("The engine rows of the Providers panel").
+("The Sources panel of the AI page").
 
 The chips are `badge`s between the title and the state, in the table's
 order, each plain but the obsolete chip, which wears the warn tone
@@ -1548,6 +1546,7 @@ own apply bar, as the Containers tab's **Run settings**:
 | --- | --- |
 | **Idle unload time** (`ui.ollama.keep_alive`) | the panel's picker over `ui.ollama.keep_alive_5m`, `_30m`, `_1h`, `_4h` and `_never`, the view's `keep_alive` chosen |
 | **Context length (tokens)** (`ui.ollama.context_length`) | a number field of whole tokens from 4096 to 262144 holding the view's `context_length`, with no hint. While it holds a number outside them or none, the field shows `code.ollama_context_length_invalid {min, max}` under it and the apply bar is disabled, as the Containers tab's **Disk limit (GiB)** does |
+| **Answers at once** (`ui.ollama.answers`) | the panel's picker over 1, 2 and 4, the view's `answers` chosen, with no hint |
 | **GPUs** (`ui.ollama.gpus`) | one checkbox per GPU of the view's `resources.gpus`, in its order, with the GPU's name, or `ui.ollama.gpu_number {number}` for one the report names none; ticked while the view's `gpus` is null, else by the stored card at its place of the same vendor, a card it does not name unticked. No checkbox is required. The row is not drawn on macOS or while the report names no GPU |
 
 The bar's label is `ui.ollama.settings_apply` and its hint
@@ -1711,15 +1710,15 @@ An amount reads as follows, in today's line, in every **Actual cost** and **Equi
 | Rule | Reason |
 | --- | --- |
 | An amount is its currency's sign and two decimals, `$3.10` or `¥12.40`; an amount above 0 and under 0.01 reads `<$0.01` or `<¥0.01`, and 0 reads `$0` or `¥0`. | A cent is the least a bill names, and a sum of small requests read as `$0.00` looks free. |
-| Two currencies are two amounts joined by ` + `, USD first: `$3.10 + ¥12.40`. They are never added. | No rate converts one into the other ([hub_components/ai.md](../hub_components/ai.md), "Cost"). |
+| Two currencies are two amounts joined by ` + `, USD first: `$3.10 + ¥12.40`. They are never added. A list sorted by cost compares them at the exchange rate the usage answer carries. | A sum at a day's rate is no amount anybody paid ([hub_components/ai.md](../hub_components/ai.md), "Cost"). |
 | An equivalent cost cell holds the row's `cost` plus its `api_value`, per currency. An actual cost cell holds its `cost`, and `$0` or `¥0` for each currency the equivalent cost holds and the cost does not. While the row has neither amount, both cells hold `ui.usage.no_price`, faint, if its `unpriced_requests` is above 0, else nothing; today's line reads `—` in their place. A cell with an amount and `unpriced_requests` above 0 carries `ui.usage.unpriced_requests {count}` as its title. | A missing price is never a 0, while a request an account served spent no money, so its actual cost is a 0 in the currency of its price. A row of a machine's Ollama alone has nothing to price. |
 | A model-unknown row's two cost cells are empty. | Those days carry no model and no cost. |
 | The range is one for the panel: the three tables and the **Models** panel read the same range, and the Upstream table's health strip keeps its last 5 hours. | A cost column beside a token column of another range compares nothing. |
 
 ## The provider form of the AI page
 
-The **Providers** panel's **Add provider** and a row's **Edit** open the
-provider form in place ("Inline forms"). Its fields, in order:
+The **Sources** panel's **Add provider** and a provider row's **Edit** open the
+provider form in a dialog. Its fields, in order:
 
 | Field | Idiom |
 | --- | --- |
@@ -1736,33 +1735,83 @@ provider form in place ("Inline forms"). Its fields, in order:
 | The **Vendor** and **Plan and region** pickers show the endpoint whose base URL equals the field's, and **Custom** while none does: a base URL edited to another address turns the picker to **Custom**. | The record stores no vendor, and the price lookup reads the vendor from the base URL the same way, so what the form shows is what the prices follow. |
 | An **Edit** opens on the vendor and endpoint its base URL names. | The same rule as above, on the stored record. |
 
-## The engine rows of the Providers panel
+## The Sources panel of the AI page
 
-The **Providers** panel of the AI page lists, among the stored providers,
-one row for each provider the hub generates from a machine's local
-engine ([hub_components/ai.md](../hub_components/ai.md), "Every machine's
-engines"). The rows stand in the order the gateway tries them in, the view's
-`order`. The engine rows come from `GET /api/hub/ai/engine`,
-read again at each `ai_usage` event.
+The **Sources** panel (`ui.ai.sources_title`) lists what the gateway serves
+from, in the levels it serves in
+([hub_components/ai.md](../hub_components/ai.md), "How a request routes"): the
+signed-in accounts, then the stored providers with one row for each provider
+the hub generates from a machine's engine
+([hub_components/ai.md](../hub_components/ai.md), "Every machine's engines").
+It reads `GET /api/hub/ai/gateway/account` every 15 seconds while the page is
+open, and `GET /api/hub/ai` and `GET /api/hub/ai/engine` at each `ai_usage`
+event.
+
+A level is one frame with a grip, its number from 1 on, and its rows. A level
+of several rows has a bracket down their left side.
 
 | Part | Idiom |
 | --- | --- |
-| The name | `ui.ai.engine_provider {machine, engine}`, `engine` the module's title, in the place of a stored row's name |
-| The models | the names the engine serves, joined by commas, faint and cut with an ellipsis, in the place of a stored row's endpoint, with the whole list as its title |
-| **Manage** | `ui.ai.engine_models`, a ghost `button--small` link at the row's right to `/agents/<device id>?module=<module>&configure=1`, the machine page on the engine's tab with its panel open ("The machine page") |
+| The head's buttons | **Merge levels** `ui.ai.merge_levels`, **Add account** `ui.ai.add_account`, which opens the sign-in dialog, and **Add provider** `ui.ai.add_provider`, which opens the provider form |
+| While a merge is picked | each row's checkbox in the grip's place, and **Cancel merge** `ui.ai.merge_cancel` and **Finish merge** `ui.ai.merge_done` in the place of **Merge levels** |
+| A row, whatever its kind | the service, the kind or the engine as a tag, the name with a second line under it, the kind's own part, the status lines, and ghost `button--small`s at the right end |
+| The bracket's button | `ui.ai.level_split` as its title; it takes the level apart, each row a level of its own in the same place |
+| The apply bar | `ui.ai.sources_apply`, with `ui.ai.sources_apply_warning` while a provider's level or switch changed, and `ui.ai.sources_apply_stale_hint` while the gateway serves an older file and no draft stands |
 
 | Rule | Reason |
 | --- | --- |
-| A row has a grip as a stored row has, and no switch, no **Edit** and no **Delete**. | The hub generates the row from the machine's engine, and its models change on the engine's tab. Its place is the person's. |
-| A drag moves any row to any place. The order is a draft of the panel: the apply bar lights, and the gateway restarts at **Apply**. An engine the order lacks is at the top, and one with no row now keeps its place. | The list is the one serving order ([hub_components/ai.md](../hub_components/ai.md), "How a request routes"). |
-| Every row, a stored one and an engine's, is drawn with the grip at its left, which a pointer drags. The dragged row follows the pointer, and each row it passes moves one step the other way. The grips are gone while the list has one row or a row's form is open. | One list has one way to be ordered, and the accounts are dragged the same way ("The Accounts panel of the AI page"). |
-| The panel's empty state shows while it has neither a stored provider nor a generated one. | A generated row is a provider the gateway serves. |
-| A row goes when its machine goes offline, its engine stops or holds no model, and comes back with them, at the event the change publishes. | The page draws the gateway as it serves now ("Nothing asks for a refresh"). |
+| A pointer drags a level by its grip, over the levels of its own kind alone: the accounts, or the providers with the engines. The dragged level follows the pointer, and each one it passes moves one step the other way. The grip is disabled while its kind has one level, and while a merge is picked. | Every account serves before every provider, so no level crosses over. |
+| A tick of one kind disables the other kind's checkboxes, and **Finish merge** needs two ticks. The merged level stands at the place of its topmost row, and the rest of a level a row left stays together. | A level holds one kind. |
+| The rows of a level have no order and no grip of their own. | The gateway takes turns among them. |
+| The levels and the providers' switches are one draft. **Apply** writes the accounts' levels, then the providers' levels, then each switch that moved, and then applies the gateway, each only where something changed. The gateway restarts for a provider's change alone. | The accounts' levels are in their token files, which the gateway reads at once. |
+| A refused write shows the code's words in the apply bar, keeps the draft and reads both lists again. A source that appeared or went since is placed in the draft as the hub places it: an engine first, anything else last. | The refusal says that the list changed elsewhere, and the person's levels hold for the rest. |
+| A sign-in, a provider's **Save**, **Refresh**, **Pause**, **Resume** and **Delete** write at once. A refusal shows the code's words under the row, and the button stays live. | Signing in is never staged ([architecture.md](../general/architecture.md)), and a pause is undone by **Resume**. |
+| An engine's row goes when its machine goes offline, its engine stops or holds no model, and comes back with them, at the event the change publishes. Its place in the levels stays meanwhile. | The page draws the gateway as it serves now ("Nothing asks for a refresh"). |
+| In a box that holds every column the sources are a table: the grip (32 px), the number (26 px), the tag and the name (at least 250 px, and the room the other columns leave), the kind's part (328 px), the status lines, and the buttons. In a narrower box each level is a card on one grid every card shares: the kind's part under the name, and the buttons under the status. In a box under 640 px each of them has a line of its own. | The same width never shows a button over two lines or a name cut to nothing. |
+| The panel's empty state shows while it has no row. | A generated row is a source too. |
+
+A stored provider's row:
+
+| Part | Idiom |
+| --- | --- |
+| The second line | the endpoint's name of a preset |
+| The middle | the base URL, and the names it serves, mono and cut with an ellipsis, each with the whole text as its title |
+| The status | `ok` `state.serving`, `idle` `ui.ai.not_serving_label` while it is turned off, or `warn` `state.no_key` while it names no token |
+| The buttons | the switch, dead while it names no token, then **Edit** and **Delete** |
+
+An engine's row:
+
+| Part | Idiom |
+| --- | --- |
+| The name | `ui.ai.engine_provider {machine, engine}`, `engine` the module's title |
+| The middle | the names the engine serves, joined by commas, with the whole list as its title |
+| **Manage** | `ui.ai.engine_models`, a link to `/agents/<device id>?module=<module>&configure=1`, the machine page on the engine's tab with its panel open ("The machine page") |
+
+It has no switch, no **Edit** and no **Delete**: the hub generates it, and its
+models change on the engine's tab.
+
+An account's row:
+
+| Part | Idiom |
+| --- | --- |
+| The plan | on a Codex row, `ui.ai.plan {plan}` and `ui.ai.plan_until {date}` as the second line, each while the view names it |
+| The status lines | a `StatusDot` with its word: `ok` `state.serving`; `warn` `ui.ai.limited_until {time}` while the view's `is_unavailable` is true and its `next_retry_after` is set; `error` `state.unavailable` while it is unavailable with no time; `idle` `state.paused` while `is_disabled` is true, the gateway's `status_message` as its title. Then the ok and failed counts in tabular figures, and `ui.ai.quota_updated {ago}` faint with the time the newest window was seen |
+| The windows | one cell of one width per window, four across: a ring gauge, the used percent inside and under it the window's word, `ui.ai.quota_5h`, `ui.ai.quota_1d`, `ui.ai.quota_7d`, `ui.ai.quota_month`, `ui.ai.quota_7d_model {model}` for a `7d_` window with its family's first letter in capitals, or an Antigravity model's name, then `ui.ai.quota_resets {time}` faint, or `ui.ai.quota_not_started` faint for a window not started, the time the clock time today and else the date alone, with the whole time as the cell's title; the ring `ok` under 80 percent, `warn` from 80 and `error` at 100, as the Agents page's rings take tones |
+| The turns | after the windows, on a Claude row whose `thread_turns` is not null: one more cell with the same ring, the percent `continued` is of `total` inside and `ui.ai.thread_turns` under it, then `ui.ai.thread_turns_count {continued, total}` faint, with `ui.ai.thread_turns_title {continued, total}` as the cell's title; the ring `ok` at every percent |
+| **Refresh** | `ui.ai.refresh`, on a Claude, Codex, Kimi.com, Antigravity or Devin row; busy while its read runs, then the row redrawn from the route's answer |
+| **Pause**, **Resume** | `ui.ai.pause` while the account serves and `ui.ai.resume` while it is paused, the button as wide as the wider of the two words |
+| **Delete** | at the line's end or the card's foot |
+
+| Rule | Reason |
+| --- | --- |
+| The 15-second read sends no request to a vendor. Only **Refresh** does. | The windows of a Claude or Codex row follow the account's own requests through the gateway's signals, and the vendors' endpoints are read at a press alone ([hub_components/ai.md](../hub_components/ai.md), "Quota on an account row"). |
+| A row with no window draws no rings and no updated line. | A Kimi.com or Antigravity row has windows only after its first **Refresh**, and an xAI, Kimi.ai, Meta or Copilot row has none. |
+| A row draws every window its view holds, in the view's order, and a window not started as a ring at 0 percent. A window whose reset time has passed is drawn the same, at 0 percent and not started. | A window the vendor names is a limit the account has, used or not ([hub_components/ai.md](../hub_components/ai.md), "Quota on an account row"). Past its reset the vendor has started the window again, and the share seen before it is no longer used. |
 
 ## Account sign-in on the AI page
 
-An account sign-in runs in a dialog on the **AI** page's **Accounts**
-surface ([hub_components/ai.md](../hub_components/ai.md), "What each panel surface owns"),
+An account sign-in runs in a dialog of the **AI** page's **Sources**
+panel ([hub_components/ai.md](../hub_components/ai.md), "What each panel surface owns"),
 which the page polls with `GET /api/hub/ai/gateway/account_login` until the
 gateway reports the flow `complete` or `failed`.
 
@@ -1771,50 +1820,10 @@ gateway reports the flow `complete` or `failed`.
 | When the hub's session for the flow ends before the gateway reports either, the route returns `login_expired`, and the dialog stays open on the screen it was showing, with the code's words under it. It never resets to its first screen. | A person who sees the first screen again cannot tell a timeout from a click that did nothing. |
 | A flow that ends `failed` shows the gateway's own reason, the view's `message`, under the code's words when the gateway sent one. | The gateway's reason names the provider's refusal, which the code alone cannot. |
 
-## The Accounts panel of the AI page
-
-The **Accounts** panel stands above **Providers**, as the accounts serve
-first. It lists one row per signed-in account in the order they serve in,
-read with `GET /api/hub/ai/gateway/account` every 15 seconds while the page
-is open.
-In a box that holds every column, the accounts are a table, one line per
-account as the Agents table's rows are, in the card's blocks: the grip (28 px), the service
-(92 px), the label or email with the plan under it (180 px), the account's
-windows ([hub_components/ai.md](../hub_components/ai.md), "Quota on an account
-row") in cells of 84 px, four across (380 px), then the counts, the status
-and the time the windows were seen stacked and right-aligned (164 px), and
-the buttons at the line's right end, each in one column on every line. The
-room the columns leave stands between the windows and the three lines, so
-the three lines keep beside the buttons. In a narrower box each account is
-a card, as an Agents card is: at its left the grip, the service and the label, and
-under the label the windows; at its right those three lines, right-aligned;
-and at its foot, right-aligned, its buttons. The grip, the service, the label, the
-three lines and the buttons stand in columns every card shares.
-
-| Part | Idiom |
-| --- | --- |
-| The three lines | the ok and failed counts in tabular figures, the status, and `ui.ai.quota_updated {ago}` faint with the time the newest window was seen, each right-aligned |
-| The status | a `StatusDot` with its word: `ok` `state.serving`; `warn` `ui.ai.limited_until {time}` while the view's `is_unavailable` is true and its `next_retry_after` is set; `error` `state.unavailable` while it is unavailable with no time; `idle` `state.paused` while `is_disabled` is true. The gateway's `status_message` is the dot's title |
-| The plan | on a Codex row, `ui.ai.plan {plan}` and `ui.ai.plan_until {date}` after the label, faint, each while the view names it |
-| The windows | one cell of one width per window: a ring gauge, 30 px, the used percent inside and under it the window's word, `ui.ai.quota_5h`, `ui.ai.quota_1d`, `ui.ai.quota_7d`, `ui.ai.quota_month`, `ui.ai.quota_7d_model {model}` for a `7d_` window with its family's first letter in capitals, or an Antigravity model's name, then `ui.ai.quota_resets {time}` faint, or `ui.ai.quota_not_started` faint for a window not started, the time the clock time today and else the date alone, with the whole time as the cell's title; the ring `ok` under 80 percent, `warn` from 80 and `error` at 100, as the Agents page's rings take tones |
-| The turns | after the windows, on a Claude row whose `thread_turns` is not null: one more cell with the same ring, the percent `continued` is of `total` inside and `ui.ai.thread_turns` under it, then `ui.ai.thread_turns_count {continued, total}` faint, with `ui.ai.thread_turns_title {continued, total}` as the cell's title; the ring `ok` at every percent |
-| The buttons | **Refresh**, **Pause** or **Resume**, then **Delete**, ghost `button--small`s right-aligned at the line's end or at the card's foot, as the Agents table's actions are |
-| The grip | the one of the Providers rows, gone while there is one account; a drop writes `POST /api/hub/ai/gateway/account/order/set` at once |
-| **Refresh** | `ui.ai.refresh`, on a Claude, Codex, Kimi.com, Antigravity or Devin row; busy while its read runs, then the row redrawn from the route's answer |
-| **Pause**, **Resume** | `ui.ai.pause` while the account serves and `ui.ai.resume` while it is paused, the button as wide as the wider of the two words |
-
-| Rule | Reason |
-| --- | --- |
-| A drag, **Refresh**, **Pause** and **Resume** write at once, with no confirmation and no apply bar. A drop whose write fails shows the code's words over the list and draws the accounts as the gateway has them. A refusal shows the code's words under the row, and the button stays live. | Signing in is never staged ([architecture.md](../general/architecture.md)), and a pause is undone by **Resume**. |
-| The 15-second read sends no request to a vendor. Only **Refresh** does. | The windows of a Claude or Codex row follow the account's own requests through the gateway's signals, and the vendors' endpoints are read at a press alone ([hub_components/ai.md](../hub_components/ai.md), "Quota on an account row"). |
-| A row with no window draws no rings and no updated line. | A Kimi.com or Antigravity row has windows only after its first **Refresh**, and an xAI, Kimi.ai, Meta or Copilot row has none. |
-| A row draws every window its view holds, in the view's order, and a window not started as a ring at 0 percent. A window whose reset time has passed is drawn the same, at 0 percent and not started. | A window the vendor names is a limit the account has, used or not ([hub_components/ai.md](../hub_components/ai.md), "Quota on an account row"). Past its reset the vendor has started the window again, and the share seen before it is no longer used. |
-| In a panel under 520 px wide the card stacks in the same order: the service and the label, the windows four across, the three lines right-aligned, then the buttons at the foot's right. | The windows and the three lines side by side leave a phone's rings no room. |
-
 ## The Models panel of the AI page
 
-The **Models** panel (`ui.ai.models_title`) of the AI page comes after
-**Providers** and before **Access**. It has one row for each name the gateway
+The **Models** panel (`ui.ai.models_title`) of the AI page stands between
+**Activity** and **Sources**. It has one row for each name the gateway
 serves, the cloud names by name and then the Ollama names by name, each with
 the length the AI tools are given for it
 ([hub_components/ai.md](../hub_components/ai.md), "Each model's context
@@ -1830,7 +1839,7 @@ tables draw.
 | --- | --- |
 | The head row | `ui.ai.context_col_model`, `ui.ai.context_col_source`, `ui.ai.context_col_tokens`, `ui.usage.header_requests`, `ui.usage.header_tokens`, `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, faint, over the one grid every row shares, as the Agents table's columns are: the name as wide as the longest, from 12 to 36 characters, the sources at their own width, the length and the four use columns sharing the room the row has evenly, each at least 96 px, with 24 px between columns, each head right-aligned over its numbers, and the buttons at the right end; the chips wrap before the name gets narrower than 12 characters |
 | **Model** | the served name, mono, cut with an ellipsis, with the whole name as its title |
-| **From** of a cloud name | one chip per source, its accounts and then its providers: an account's chip is the service name the **Accounts** panel shows for its login kind, a provider's its name |
+| **From** of a cloud name | one chip per source, its accounts and then its providers: an account's chip is the service name the **Sources** panel shows for its login kind, a provider's its name |
 | **From** of an engine name | one chip per engine that serves it, `ui.module_title.<module>`, then one chip per account or stored provider that also serves the name, as a cloud name's |
 | **Context** | the name's length, mono, right-aligned in tabular figures and read-only: a cloud name's set length or else its default, an engine name's computed length |
 | **Requests**, **Tokens** | the name's requests and its input plus output tokens over the range, mono and right-aligned in tabular figures, 0 while the range has no row for it |

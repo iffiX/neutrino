@@ -484,13 +484,13 @@ export const DEMO_AI_VENDORS: AiVendorView[] = [
 ];
 
 export const DEMO_AI_PROVIDERS: AiProvidersResponse = {
-  order: [
-    "ollama:dev_desktop",
-    "ollama:dev_laptop",
-    "provider_deepseek",
-    "provider_kimi",
-    "provider_zhipu",
-    "provider_relay",
+  levels: [
+    ["ollama:dev_desktop"],
+    ["ollama:dev_laptop"],
+    ["provider_deepseek"],
+    ["provider_kimi"],
+    ["provider_zhipu"],
+    ["provider_relay"],
   ],
   providers: [
     {
@@ -653,8 +653,10 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
     },
   ],
   // The two Claude accounts share one level.
-  merged_levels: [
+  levels: [
     ["claude-xiaoming@example.com.json", "claude-studio@example.com.json"],
+    ["codex-xiaoming@example.com.json"],
+    ["kimi-xiaoming.json"],
   ],
   login_kinds: [
     "anthropic",

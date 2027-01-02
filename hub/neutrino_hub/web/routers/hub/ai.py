@@ -35,6 +35,11 @@ from neutrino_hub.modules.ai.registry import (
     AiProviderRecord,
     AiProviderRegistry,
 )
+from neutrino_hub.modules.ai.source_levels import (
+    kept_levels,
+    level_mismatch,
+    source_ids,
+)
 from neutrino_hub.modules.ai.vendors import endpoint_of, load_vendors, vendor_endpoints
 from neutrino_hub.modules.clients.ai_keys import gateway_models
 from neutrino_hub.modules.cliproxyapi.ops import serving_engines
@@ -53,10 +58,10 @@ from neutrino_hub.web.models import (
     AiProviderCreate,
     AiProviderListView,
     AiProviderModelView,
-    AiProviderOrderUpdate,
     AiProviderRequest,
     AiProviderUpdate,
     AiProviderView,
+    AiSourceLevelsUpdate,
     AiVendorView,
 )
 
@@ -74,8 +79,8 @@ def list_providers() -> AiProviderListView:
     """Read every stored AI provider, and the vendor presets of the provider form.
 
     Returns:
-        The providers, in served order, each with the vendor and endpoint
-        its base URL names; the order they and the machines' engines serve
+        The providers, in serving order, each with the vendor and endpoint
+        its base URL names; the levels they and the machines' engines serve
         in; and the presets, in the table's order.
     """
     return _provider_list(AiProviderRegistry())
@@ -208,46 +213,26 @@ def update_models(request: AiModelUpdate, runtime=Depends(get_runtime)) -> AiMod
     return AiModelView(**runtime.model_view())
 
 
-@router.post("/provider/order/set", response_model=AiProviderListView)
-def reorder_providers(request: AiProviderOrderUpdate) -> AiProviderListView:
-    """Store a new served order.
+@router.post("/provider/level/set", response_model=AiProviderListView)
+def set_provider_levels(request: AiSourceLevelsUpdate) -> AiProviderListView:
+    """Store the levels the providers and the machines' engines serve in.
 
     Args:
-        request: Every stored provider id exactly once, in the new order,
-            with the ids of machines' engines among them.
+        request: Every id of the levels as read, each once.
 
     Returns:
-        The providers, in the order now served.
+        The providers and the levels after the change.
 
     Raises:
-        HTTPException: 400 with ``provider_order_mismatch`` when a stored
-            provider is missing, an id is named twice, or one is neither a
-            stored provider's nor a machine's.
+        HTTPException: 400 with ``provider_level_mismatch`` when an id is
+            missing or named twice, or is neither a stored provider's nor a
+            machine's.
     """
     registry = AiProviderRegistry()
-    stored_ids = [record.id for record in registry.list_records()]
-    missing = set(stored_ids) - set(request.provider_ids)
-    unknown = set(request.provider_ids) - set(stored_ids) - _engine_ids()
-    is_repeated = len(set(request.provider_ids)) < len(request.provider_ids)
-    if missing or unknown or is_repeated:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail={
-                "code": "provider_order_mismatch",
-                "params": {
-                    "missing": sorted(missing),
-                    "unknown": sorted(unknown),
-                    "duplicate": sorted(
-                        {
-                            provider_id
-                            for provider_id in request.provider_ids
-                            if request.provider_ids.count(provider_id) > 1
-                        }
-                    ),
-                },
-            },
-        )
-    registry.reorder(request.provider_ids)
+    mismatch = level_mismatch(request.levels, source_ids(_known_levels(registry)))
+    if mismatch is not None:
+        raise _refused("provider_level_mismatch", **mismatch)
+    registry.set_levels(request.levels)
     return _provider_list(registry)
 
 
@@ -421,32 +406,39 @@ def _generated_ids() -> list:
     ]
 
 
-def _engine_ids() -> set:
-    """Every id of a machine's engine the order may hold, one that does not serve now among them."""
-    return {
+def _known_levels(registry: AiProviderRegistry) -> list:
+    """The levels, without the machines the hub no longer has.
+
+    Args:
+        registry: The stored providers and their levels.
+    """
+    generated = _generated_ids()
+    known = {record.id for record in registry.list_records()}
+    known.update(generated)
+    known.update(
         engine_provider_id(module, device.id)
         for device in DeviceRegistry().all_stored()
         for module in engine_module_names()
-    } | set(_generated_ids())
+    )
+    return kept_levels(registry.levels(generated), known)
 
 
 def _provider_list(registry: AiProviderRegistry) -> AiProviderListView:
-    """The providers in their order, and the vendor presets.
+    """The providers, their levels, and the vendor presets.
 
     Args:
-        registry: The stored providers and their order.
+        registry: The stored providers and their levels.
 
     Returns:
-        The view, its order without the machines the hub no longer has.
+        The view.
     """
     vendors = load_vendors()
     endpoints = vendor_endpoints(vendors)
-    records = registry.list_records()
-    known = {record.id for record in records} | _engine_ids()
-    order = registry.serving_order(_generated_ids())
     return AiProviderListView(
-        providers=[_provider_view(record, endpoints) for record in records],
-        order=[entry for entry in order if entry in known],
+        providers=[
+            _provider_view(record, endpoints) for record in registry.list_records()
+        ],
+        levels=_known_levels(registry),
         vendors=[AiVendorView(**vendor) for vendor in vendors],
     )
 

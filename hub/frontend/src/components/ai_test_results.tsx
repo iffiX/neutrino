@@ -348,6 +348,8 @@ function settingLabel({ name }: AiTestSetting): string {
       return t("ui.ollama.keep_alive");
     case "context_length":
       return t("ui.ollama.context_length");
+    case "answers":
+      return t("ui.ollama.answers");
     case "agents":
       return t("ui.engine.agents");
     case "gpus":
@@ -366,6 +368,7 @@ function settingText({ name, value }: AiTestSetting): string {
       return t(KEEP_ALIVE_KEYS[value] ?? String(value));
     case "version":
     case "context_length":
+    case "answers":
     case "agents":
     case "gpus":
     case "extra_parameters":

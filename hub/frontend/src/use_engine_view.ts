@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { apiPath } from "./api_client";
 import { usePolledResource } from "./use_polled_resource";
 import type { ApiResource } from "./use_api_resource";
-import type { OllamaDeviceView } from "./api_types";
+import type { LocalEngineDeviceView } from "./api_types";
 
 /** How often the view is read while a pull or a load runs, and otherwise. */
 const BUSY_POLL_INTERVAL_MS = 2000;
@@ -23,7 +23,7 @@ const PULL_FAILED = "failed";
  * Returns:
  *   The view as an API resource.
  */
-export function useEngineView<V extends OllamaDeviceView>(
+export function useEngineView<V extends LocalEngineDeviceView>(
   basePath: string,
   deviceId: string,
 ): ApiResource<V> {

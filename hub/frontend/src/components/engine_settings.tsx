@@ -16,8 +16,8 @@ import type { EngineDeviceView, EngineSettingsUpdate } from "../api_types";
 import "./engine_settings.css";
 
 /**
- * **Settings** of llama.cpp, Strata or Seppia on one machine: Ollama's
- * fields and how many agents at once, then the **Expert** fold. Applying
+ * **Settings** of llama.cpp, Strata or Seppia on one machine: the fields of
+ * every local engine and how many agents at once, then the **Expert** fold. Applying
  * stores them and restarts the engine, and holds until the machine reports
  * the module where the hub asks it. After settings the engine did not start
  * with, the fields show the earlier ones and the foot the engine's own
@@ -32,6 +32,9 @@ const STATE_RUNNING = "running";
 
 /** The `want` of a module a person pressed Start on. */
 const WANT_RUNNING = "running";
+
+/** How many agents an engine serves at once. */
+const AGENT_CHOICES = [1, 2, 4, 8];
 
 interface EngineSettingsProps {
   /** The engine's title. */
@@ -103,13 +106,17 @@ export function EngineSettings({
         draft={draft}
         gpus={listedGpus(saved, platformOs)}
         isOneGpu={saved.is_one_gpu}
-        agents={draft.agents}
+        atOnce={{
+          label: t("ui.engine.agents"),
+          choices: AGENT_CHOICES,
+          value: draft.agents,
+          onChange: (agents) => {
+            setDraft({ ...draft, agents });
+          },
+        }}
         isDisabled={isDisabled}
         onChange={(change) => {
           setDraft({ ...draft, ...change });
-        }}
-        onAgents={(agents) => {
-          setDraft({ ...draft, agents });
         }}
       />
       <EngineExpert

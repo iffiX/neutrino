@@ -39,6 +39,7 @@ export interface AiUsageSortable {
  * Args:
  *   rows: The rows.
  *   key: The sort.
+ *   cnyPerUsd: The exchange rate either cost is compared at; null for none.
  *   sortableOf: A row's name and counters.
  *
  * Returns:
@@ -48,14 +49,19 @@ export interface AiUsageSortable {
 export function sortedByUsage<Row>(
   rows: Row[],
   key: AiUsageSortKey,
+  cnyPerUsd: number | null,
   sortableOf: (row: Row) => AiUsageSortable,
 ): Row[] {
   return rows
     .map((row) => ({ row, sortable: sortableOf(row) }))
     .sort(
       (a, b) =>
-        compareFigures(a.sortable.counters, b.sortable.counters, key) ||
-        a.sortable.name.localeCompare(b.sortable.name),
+        compareFigures(
+          a.sortable.counters,
+          b.sortable.counters,
+          key,
+          cnyPerUsd,
+        ) || a.sortable.name.localeCompare(b.sortable.name),
     )
     .map((entry) => entry.row);
 }
@@ -64,6 +70,7 @@ function compareFigures(
   a: AiUsageCounters | undefined,
   b: AiUsageCounters | undefined,
   key: AiUsageSortKey,
+  cnyPerUsd: number | null,
 ): number {
   switch (key) {
     case "requests":
@@ -71,11 +78,16 @@ function compareFigures(
     case "tokens":
       return tokensIn(b) - tokensIn(a);
     case "actual_cost":
-      return compareAmounts(actualCostOf(a ?? {}), actualCostOf(b ?? {}));
+      return compareAmounts(
+        actualCostOf(a ?? {}),
+        actualCostOf(b ?? {}),
+        cnyPerUsd,
+      );
     case "equivalent_cost":
       return compareAmounts(
         equivalentCostOf(a ?? {}),
         equivalentCostOf(b ?? {}),
+        cnyPerUsd,
       );
     case "success":
       return successIn(b) - successIn(a);

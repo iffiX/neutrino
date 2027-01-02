@@ -190,14 +190,15 @@ overrides both, which is what makes a second instance testable. Details of the f
                             account_quota.json, each account's last quota
                             read from its vendor; thread_turns.json, each
                             Claude account's Claude Code turns by the hour,
-                            for 7 days; ai_tests.json, the last 50 results
+                            for 7 days; model_prices.json, the last price
+                            list read from models.dev that passed the hub's
+                            checks; exchange_rate.json, the last exchange
+                            rate that did; ai_tests.json, the last 50 results
                             of the AI page's tests, and tested_source.json,
-                            the source a running test reaches; and
-                            model_prices.json,
-                            the last price list read from models.dev that
-                            passed the hub's checks; and tmp/, the gateway's
-                            temporary folder on Linux and macOS, with its
-                            copies of the plugins
+                            the source a running test reaches; and tmp/, the
+                            gateway's temporary
+                            folder on Linux and macOS, with its copies of
+                            the plugins
         netbird/            the hub's own NetBird configuration and profile
         tailscale/          the hub's tailscaled state, its node key among
                             it, its log id and log buffer, the tailnet it

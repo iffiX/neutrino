@@ -69,6 +69,7 @@ class StubRuntime:
         self.release_sampler = StubLinkSampler()
         self.model_catalog = StubLinkSampler()
         self.model_prices = StubLinkSampler()
+        self.exchange_rate = StubLinkSampler()
         self.enrollment_sweeper = StubLinkSampler()
         self.web_share_sweeper = StubLinkSampler()
         self.traffic_history = StubStoppedSampler()
