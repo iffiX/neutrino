@@ -236,6 +236,56 @@ def test_the_carried_interpreter_loses_the_installer_and_the_shared_build(tmp_pa
     assert (staged_python / "bin" / "python3").is_file()
 
 
+def test_the_carried_interpreter_loses_what_builds_and_documents(tmp_path):
+    """Nothing is compiled against the interpreter, and nobody reads its
+    manual or starts a terminal program in it."""
+    library = tmp_path / "lib" / "python3.13"
+    unused = [
+        tmp_path / "include" / "python3.13" / "Python.h",
+        tmp_path / "share" / "terminfo" / "x" / "xterm",
+        tmp_path / "lib" / "pkgconfig" / "python3.pc",
+        tmp_path / "lib" / "thread3.0.6" / "pkgIndex.tcl",
+        library / "config-3.13-x86_64-linux-gnu" / "Makefile",
+        library / "pydoc_data" / "topics.py",
+        tmp_path / "bin" / "pydoc3.13",
+        tmp_path / "bin" / "python3.13-config",
+    ]
+    kept = [
+        tmp_path / "bin" / "python3.13",
+        library / "configparser.py",
+        library / "pydoc.py",
+        library / "threading.py",
+    ]
+    for path in unused + kept:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("")
+    (tmp_path / "bin" / "pydoc3").symlink_to("pydoc3.13")
+
+    venv_tree.trim_interpreter(tmp_path)
+
+    assert not [path for path in unused if path.exists()]
+    assert not (tmp_path / "bin" / "pydoc3").is_symlink()
+    assert all(path.is_file() for path in kept)
+
+
+def test_the_dependencies_extensions_are_stripped_and_the_interpreter_is_not(
+    tmp_path, monkeypatch
+):
+    """``strip`` breaks the interpreter's own program."""
+    site_packages = tmp_path / "lib" / "python3.13" / "site-packages"
+    extension = site_packages / "uvloop" / "loop.so"
+    extension.parent.mkdir(parents=True)
+    extension.write_bytes(b"")
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin" / "python3.13").write_bytes(b"")
+    commands = []
+    monkeypatch.setattr(venv_tree, "run", commands.append)
+
+    venv_tree.strip_extensions(tmp_path)
+
+    assert commands == [["strip", "--strip-unneeded", str(extension)]]
+
+
 def _elf_tree(root, versions):
     """A package tree of ELF files, each named for the glibc it needs.
 

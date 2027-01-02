@@ -258,6 +258,19 @@ def _package_lists():
 # tree: an installed package is replaced whole, never installed into.
 INTERPRETER_INSTALLER = ("pip", "ensurepip", "setuptools", "pkg_resources")
 
+# What the interpreter carries for building extensions, for reading its manual
+# and for drawing in a terminal, as patterns under its root.
+INTERPRETER_UNUSED = (
+    "include",
+    "share",
+    "bin/pydoc*",
+    "bin/python*-config",
+    "lib/pkgconfig",
+    "lib/thread*",
+    "lib/python*/config-*",
+    "lib/python*/pydoc_data",
+)
+
 # What the bytecode pass leaves alone: the standard library's own test suites
 # hold files that are deliberately unparseable, and nothing on a box imports
 # them.
@@ -523,6 +536,7 @@ def build_environment(
         stamp.unlink(missing_ok=True)
 
     trim_interpreter(staged_python)
+    strip_extensions(staged_python)
     compile_bytecode(staged_python, PYTHON_DIR)
     strip_build_paths(staged_python, tree)
     stage_agent_cache(
@@ -981,9 +995,31 @@ def trim_interpreter(staged_python: Path) -> None:
         (staged_python / "bin" / name).unlink(missing_ok=True)
     for path in (staged_python / "bin").glob("pip*"):
         path.unlink(missing_ok=True)
+    for pattern in INTERPRETER_UNUSED:
+        for path in staged_python.glob(pattern):
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
 
     _drop_tk(staged_python)
     _drop_dbm(staged_python)
+
+
+def strip_extensions(staged_python: Path) -> None:
+    """Strip the compiled extensions of the hub's dependencies.
+
+    Some wheels ship their debug sections. The interpreter's own program is
+    left as its release built it: ``strip`` breaks it.
+
+    Args:
+        staged_python: The interpreter tree as staged.
+
+    Raises:
+        SystemExit: When ``strip`` refuses a file.
+    """
+    for path in sorted((staged_python / "lib").glob("python*/site-packages/**/*.so")):
+        run(["strip", "--strip-unneeded", str(path)])
 
 
 def _drop_dbm(staged_python: Path) -> None:

@@ -176,6 +176,33 @@ def test_the_carried_interpreter_loses_what_draws_no_window(tmp_path):
     assert (tmp_path / "bin" / "python3").is_file()
 
 
+def test_the_carried_interpreter_loses_what_builds_and_documents(tmp_path):
+    """Nothing is compiled against the interpreter, and nobody reads its
+    manual or starts a terminal program in it."""
+    library = tmp_path / "lib" / "python3.13"
+    unused = [
+        tmp_path / "include" / "python3.13" / "Python.h",
+        tmp_path / "share" / "terminfo" / "x" / "xterm",
+        tmp_path / "lib" / "pkgconfig" / "python3.pc",
+        library / "config-3.13-x86_64-linux-gnu" / "Makefile",
+        library / "pydoc_data" / "topics.py",
+        tmp_path / "bin" / "python3.13-config",
+    ]
+    kept = [
+        tmp_path / "bin" / "python3.13",
+        library / "configparser.py",
+        library / "pydoc.py",
+    ]
+    for path in unused + kept:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("")
+
+    payload.trim_interpreter(tmp_path)
+
+    assert not [path for path in unused if path.exists()]
+    assert all(path.is_file() for path in kept)
+
+
 def test_the_carried_interpreter_loses_the_installer_and_the_shared_build(tmp_path):
     """The interpreter is linked statically and the agent is copied into the
     tree rather than installed, so both are weight no device reads."""

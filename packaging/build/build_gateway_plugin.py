@@ -64,6 +64,9 @@ ZIG_FETCH_TIMEOUT_S = 600
 # Clang's remark on the build machine's own GCC, which a build with Zig's own
 # headers takes nothing from. cgo turns each remark into an error.
 ZIG_FLAGS = "-Wno-gcc-install-dir-libstdcxx"
+# What Zig's linker is told beside Go's own -s and -w: no debug sections from
+# the C library parts it compiles.
+ZIG_LINKER_FLAGS = "-extldflags=-s"
 # What Apple's clang calls each machine, and the oldest macOS the libraries run
 # on, the one the Go toolchain names.
 CLANG_MACHINES = {"amd64": "x86_64", "arm64": "arm64"}
@@ -158,6 +161,9 @@ def build(command: str, target: str, output_dir: Path) -> Path:
         program = str(patched_go(program))
         environment["GOCACHE"] = str(Path(program).parents[2] / "build_cache")
         environment.pop("GOROOT", None)
+    linker_flags = f"-s -w -X {PLUGIN_VERSION_NAME}={go_build.package_version()}"
+    if goos != "darwin":
+        linker_flags += f" {ZIG_LINKER_FLAGS}"
     with tempfile.TemporaryDirectory() as workdir:
         # The build writes a C header beside the library.
         built = Path(workdir) / library
@@ -167,7 +173,7 @@ def build(command: str, target: str, output_dir: Path) -> Path:
             "-trimpath",
             "-buildmode=c-shared",
             "-ldflags",
-            f"-s -w -X {PLUGIN_VERSION_NAME}={go_build.package_version()}",
+            linker_flags,
             "-o",
             str(built),
             f"./cmd/{command}",

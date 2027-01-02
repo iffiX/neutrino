@@ -171,6 +171,19 @@ ARCH_ARCHITECTURES = {"x86_64": "x86_64"}
 # agent is copied into the tree, and an installed package is replaced whole.
 INTERPRETER_INSTALLER = ("pip", "ensurepip", "setuptools", "pkg_resources")
 
+# What the interpreter carries for building extensions, for reading its manual
+# and for drawing in a terminal, as patterns under its root.
+INTERPRETER_UNUSED = (
+    "include",
+    "share",
+    "bin/pydoc*",
+    "bin/python*-config",
+    "lib/pkgconfig",
+    "lib/thread*",
+    "lib/python*/config-*",
+    "lib/python*/pydoc_data",
+)
+
 # What the bytecode pass leaves alone: the standard library's own test suites
 # hold files that are deliberately unparseable, and nothing on a device
 # imports them.
@@ -555,6 +568,12 @@ def trim_interpreter(staged_python: Path) -> None:
         (staged_python / "bin" / name).unlink(missing_ok=True)
     for path in (staged_python / "bin").glob("pip*"):
         path.unlink(missing_ok=True)
+    for pattern in INTERPRETER_UNUSED:
+        for path in staged_python.glob(pattern):
+            if path.is_dir():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
 
 
 def compile_bytecode(staged_python: Path, install_python: Path) -> None:
