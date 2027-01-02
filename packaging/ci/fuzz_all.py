@@ -25,7 +25,12 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # The Go modules whose test files hold fuzz targets.
-FUZZ_MODULES = ("transport", "agent/sshserver", "client/android/engine")
+FUZZ_MODULES = (
+    "transport",
+    "agent/sshserver",
+    "client/android/engine",
+    "third_party/cliproxyapi",
+)
 FUZZ_TARGET = re.compile(r"^func (Fuzz\w+)\(f \*testing\.F\)", re.MULTILINE)
 # The release's run: every target, five minutes for all of them together.
 FUZZ_TOTAL_S = 300

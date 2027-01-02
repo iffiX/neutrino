@@ -469,11 +469,12 @@ jobs:
           cache-dependency-path: |
             transport/go.sum
             agent/sshserver/go.sum
+            third_party/cliproxyapi/go.sum
             third_party/tailscale/android/go.sum
 
       - name: gofmt
         run: |
-          unformatted="$(gofmt -l transport agent/sshserver client/android/engine third_party/tailscale/android third_party/netbird/android 2>/dev/null)"
+          unformatted="$(gofmt -l transport agent/sshserver client/android/engine third_party/cliproxyapi third_party/tailscale/android third_party/netbird/android 2>/dev/null)"
           if [ -n "${unformatted}" ]; then echo "${unformatted}"; exit 1; fi
 
       - name: transport
@@ -489,6 +490,16 @@ jobs:
       - name: ssh server
         if: hashFiles('agent/sshserver/go.mod') != ''
         working-directory: agent/sshserver
+        run: |
+          go mod tidy -diff
+          go vet ./...
+          go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+          go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet -severity high -confidence medium ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+          go test -race ./...
+
+      - name: AI gateway plugin
+        working-directory: third_party/cliproxyapi
         run: |
           go mod tidy -diff
           go vet ./...
@@ -564,6 +575,10 @@ jobs:
             agent/sshserver/session/environment.go
             client/android/engine/control_channel.go
             client/android/engine/control_message.go
+            third_party/cliproxyapi/guard/schema_guard.go
+            third_party/cliproxyapi/jsonscan/scanner.go
+            third_party/cliproxyapi/thread/content_digest.go
+            third_party/cliproxyapi/thread/message_digest.go
         run: |
           if [ -n "$BEFORE" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             changed="$(git diff --name-only "$BEFORE" HEAD | sed 's/_test\.go$/.go/')"

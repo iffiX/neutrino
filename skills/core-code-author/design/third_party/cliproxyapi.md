@@ -3,8 +3,8 @@
 `neutrino-gateway` is a shared library CLIProxyAPI loads into the hub's AI
 gateway. It sends Claude the new messages of a Claude Code conversation in place
 of the whole one, through the Messages API's message threads. It rejects a
-request whose JSON schema would crash a local engine. It is a prototype: no
-package carries it, and the hub writes no configuration for it.
+request whose JSON schema would crash a local engine. No package carries it, and
+the hub writes no configuration for it.
 
 `third_party/cliproxyapi/` holds the plugin, its own Go module and its tests. The
 gateway's own source stays as its release holds it.

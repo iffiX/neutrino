@@ -46,6 +46,9 @@ third_party/         Third-party code Neutrino changes or builds into, one
                      headless.rs, its tests and main.rs, which the build
                      copies into the pinned upstream checkout, and link/
                      the static Linux link. Design: third_party/cc_switch_headless.md.
+  cliproxyapi/       The plugin CLIProxyAPI loads into the hub's AI
+                     gateway, a Go module over the plugin interface of
+                     the pinned release. Design: third_party/cliproxyapi.md.
   easytier/android/  The Android app's EasyTier program, in Rust: the crate
                      the build puts into the pinned release's workspace.
                      Design: third_party/easytier.md.
@@ -439,5 +442,6 @@ editing it should not need to know how the code is arranged.
 | A script that builds a core the phones compile in | `packaging/build/build_core_<core>.py` |
 | A change to how the Android app runs NetBird, EasyTier or Tailscale | `third_party/<engine>/android/`, built by `packaging/build/build_core_<engine>.py`, and `client/android/engine/` for the control channel ([client.md](../client.md), "The Android app's virtual network") |
 | A change to what the client and the agent run to point AI tools at the gateway | `third_party/cc_switch_headless/`, in Rust, built by `packaging/build/build_cc_switch_headless.py` ([third_party/cc_switch_headless.md](../third_party/cc_switch_headless.md)) |
+| A change to how the AI gateway sends a Claude Code turn | `third_party/cliproxyapi/`, in Go ([third_party/cliproxyapi.md](../third_party/cliproxyapi.md)) |
 | A script that builds or checks a release target | `packaging/build/build_<target>.py`, `packaging/ci/check.py` |
 | A feature the mainland edition leaves out | its own files, every path listed in `PACKAGING_CN_LEFT_OUT_PATHS`, reached from outside only through the package's `edition.py` ([architecture.md](architecture.md)) |

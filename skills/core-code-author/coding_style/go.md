@@ -80,6 +80,9 @@ func (r *RelaySession) OpenEntry(ctx context.Context, entry EntryID) (net.Conn, 
   ([../design/transport.md](../design/transport.md), "The performance test,
   in the transport"),
   `github.com/pkg/sftp` for the SSH server's sftp subsystem,
+  `github.com/router-for-me/CLIProxyAPI/v8` for the plugin interface the AI
+  gateway's plugin is built on
+  ([../design/third_party/cliproxyapi.md](../design/third_party/cliproxyapi.md)),
   `golang.org/x/mobile` for the Android and iOS bindings, and for the
   guest path's gate four of pion's packages: `github.com/pion/stun/v3` for
   the Binding Requests and their answers, `github.com/pion/dtls/v3` for the
@@ -89,7 +92,8 @@ func (r *RelaySession) OpenEntry(ctx context.Context, entry EntryID) (net.Conn, 
   ([../design/transport.md](../design/transport.md), "The guest path");
   `pion/ice` and `pion/webrtc` stay out of the module. Adding one is a decision for the user
   ([../design/general/min_support.md](../design/general/min_support.md)).
-- `CGO_ENABLED=0` for every binary, so one static file per platform;
+- `CGO_ENABLED=0` for every binary, so one static file per platform. The AI
+  gateway's plugin alone is built with cgo, as a shared library must be;
   `packaging/build` cross-compiles them and stamps the version with
   `-ldflags "-X"`. Nothing in the module reads its version from a file.
 
