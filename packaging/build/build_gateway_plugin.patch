@@ -1,0 +1,128 @@
+Go 1.27.5 for the macOS amd64 libraries of the AI gateway's plugins: a thread
+slot of the runtime's own for g. Applied by build_gateway_plugin.py with
+`patch -p1` at the root of a copy of the toolchain.
+
+On macOS amd64 every Go runtime keeps g at %gs:0x30. A plugin's library and the
+gateway are two Go runtimes in one process, and each would read the other's g.
+With the patch the runtime takes a slot with pthread_key_create when it starts,
+and every read of g goes through runtime.tls_g, as in a library for Android.
+
+asm6.go, obj6.go: the access through runtime.tls_g, with the GS prefix.
+
+asm_amd64.s: runtime.tls_g, and its address as an argument of _cgo_init.
+
+gcc_darwin_amd64.c: the slot taken, and checked to lie where the code reads.
+
+sys_darwin_amd64.s: the first g of a thread stored in the same slot.
+
+--- a/src/cmd/internal/obj/x86/asm6.go
++++ b/src/cmd/internal/obj/x86/asm6.go
+@@ -2583,6 +2583,9 @@ func prefixof(ctxt *obj.Link, a *obj.Addr) int {
+ 		return 0x26
+ 
+ 	case REG_TLS:
++		if ctxt.Headtype == objabi.Hdarwin {
++			return 0x65 // GS
++		}
+ 		if ctxt.Flag_shared && ctxt.Headtype != objabi.Hwindows {
+ 			// When building for inclusion into a shared library, an instruction of the form
+ 			//     MOV off(CX)(TLS*1), AX
+@@ -3736,7 +3739,7 @@ func (ab *AsmBuf) asmandsz(ctxt *obj.Link, cursym *obj.LSym, p *obj.Prog, a *obj
+ 
+ 	if REG_AX <= base && base <= REG_R15 {
+ 		if a.Index == REG_TLS && !ctxt.Flag_shared && !isAndroid &&
+-			ctxt.Headtype != objabi.Hwindows {
++			ctxt.Headtype != objabi.Hdarwin && ctxt.Headtype != objabi.Hwindows {
+ 			rel = obj.Reloc{}
+ 			rel.Type = objabi.R_TLS_LE
+ 			rel.Siz = 4
+--- a/src/cmd/internal/obj/x86/obj6.go
++++ b/src/cmd/internal/obj/x86/obj6.go
+@@ -60,7 +60,7 @@ func CanUse1InsnTLS(ctxt *obj.Link) bool {
+ 	}
+ 
+ 	switch ctxt.Headtype {
+-	case objabi.Hplan9, objabi.Hwindows:
++	case objabi.Hplan9, objabi.Hwindows, objabi.Hdarwin:
+ 		return false
+ 	case objabi.Hlinux, objabi.Hfreebsd:
+ 		return !ctxt.Flag_shared
+@@ -163,7 +163,7 @@ func progedit(ctxt *obj.Link, p *obj.Prog, newprog obj.ProgAlloc) {
+ 	//	MOVQ TLS, BX
+ 	// to
+ 	//	MOVQ runtime.tls_g(SB), BX
+-	if (isAndroid || ctxt.Headtype == objabi.Hwindows) &&
++	if (isAndroid || ctxt.Headtype == objabi.Hdarwin || ctxt.Headtype == objabi.Hwindows) &&
+ 		(p.As == AMOVQ || p.As == AMOVL) && p.From.Type == obj.TYPE_REG && p.From.Reg == REG_TLS && p.To.Type == obj.TYPE_REG && REG_AX <= p.To.Reg && p.To.Reg <= REG_R15 {
+ 		p.From.Type = obj.TYPE_MEM
+ 		p.From.Name = obj.NAME_EXTERN
+--- a/src/runtime/asm_amd64.s
++++ b/src/runtime/asm_amd64.s
+@@ -200,6 +200,9 @@ nocpuinfo:
+ 	// Compensate for tls_g (+16).
+ 	MOVQ	-16(TLS), CX
+ #endif
++#ifdef GOOS_darwin
++	MOVQ	$runtime·tls_g(SB), DX 	// arg 3: &tls_g
++#endif
+ #ifdef GOOS_windows
+ 	MOVQ	$runtime·tls_g(SB), DX 	// arg 3: &tls_g
+ 	// Adjust for the Win64 calling convention.
+@@ -1628,6 +1631,12 @@ TEXT runtime·panicBounds<ABIInternal>(SB),NOSPLIT,$144-0
+ DATA runtime·tls_g+0(SB)/8, $16
+ GLOBL runtime·tls_g+0(SB), NOPTR, $8
+ #endif
++#ifdef GOOS_darwin
++// The last of the 768 slots of a thread, empty until gcc_darwin_amd64.c
++// takes a slot of this runtime's own.
++DATA runtime·tls_g+0(SB)/8, $6136
++GLOBL runtime·tls_g+0(SB), NOPTR, $8
++#endif
+ #ifdef GOOS_windows
+ GLOBL runtime·tls_g+0(SB), NOPTR, $8
+ #endif
+--- /dev/null
++++ b/src/runtime/cgo/gcc_darwin_amd64.c
+@@ -0,0 +1,29 @@
++#include <pthread.h>
++#include "libcgo.h"
++
++#define magic1 (0x23581321345589ULL)
++
++// inittls allocates a thread-local storage slot for g and writes its offset
++// from GS into runtime.tls_g.
++static void
++inittls(void **tlsg, void **tlsbase)
++{
++	pthread_key_t k;
++	uintptr_t offset, held;
++	int err;
++
++	err = pthread_key_create(&k, NULL);
++	if (err != 0) {
++		fatalf("pthread_key_create failed: %d", err);
++	}
++	offset = k * sizeof(void *);
++	pthread_setspecific(k, (void *)magic1);
++	__asm__ volatile("movq %%gs:(%1), %0" : "=r"(held) : "r"(offset));
++	if (held != magic1) {
++		fatalf("inittls: pthread key %lu is not at its slot", (unsigned long)k);
++	}
++	pthread_setspecific(k, NULL);
++	*tlsg = (void *)offset;
++}
++
++void (*x_cgo_inittls)(void **tlsg, void **tlsbase) = inittls;
+--- a/src/runtime/sys_darwin_amd64.s
++++ b/src/runtime/sys_darwin_amd64.s
+@@ -394,8 +394,8 @@ TEXT runtime·mstart_stub(SB),NOSPLIT|NOFRAME,$0
+ 	MOVQ	m_g0(DI), DX // g
+ 
+ 	// Initialize TLS entry.
+-	// See cmd/link/internal/ld/sym.go:computeTLSOffset.
+-	MOVQ	DX, 0x30(GS)
++	get_tls(CX)
++	MOVQ	DX, g(CX)
+ 
+ 	CALL	runtime·mstart(SB)
+ 

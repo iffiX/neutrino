@@ -17,6 +17,11 @@ names. Each library has the packages' version stamped and lands in
 takes it from. A Linux library that needs a newer glibc than its target names
 is refused.
 
+The macOS amd64 libraries are built by a copy of the pinned Go with
+``build_gateway_plugin.patch`` applied, made once under
+``~/.cache/neutrino/go_plugins/``. Its runtime takes a thread slot of its own,
+and a library that reads the gateway's is refused.
+
 Not pure: downloads, unpacks and compiles.
 """
 
@@ -39,6 +44,7 @@ sys.path.insert(0, str(REPO_ROOT / "hub"))
 from shared import download, edition_build, go_build  # noqa: E402
 from shared.constants import (  # noqa: E402
     PACKAGING_GO_TARGETS,
+    PACKAGING_GO_VERSION,
     PACKAGING_ZIG_TARGETS,
     PACKAGING_ZIG_VERSION,
     PACKAGING_ZIG_WHEELS,
@@ -62,6 +68,15 @@ ZIG_FLAGS = "-Wno-gcc-install-dir-libstdcxx"
 # on, the one the Go toolchain names.
 CLANG_MACHINES = {"amd64": "x86_64", "arm64": "arm64"}
 CLANG_FLAGS = "-mmacosx-version-min=13.0"
+# The target whose Go is patched, and the patch.
+PATCHED_GO_TARGET = "darwin-amd64"
+GO_PATCH = Path(__file__).resolve().with_suffix(".patch")
+GO_PATCH_CACHE = Path.home() / ".cache" / "neutrino" / "go_plugins"
+# The programs of the Go toolchain the patch changes.
+GO_PATCHED_COMMANDS = ("cmd/compile", "cmd/asm")
+# A move between a register and the thread slot every other Go program of
+# macOS amd64 uses, %gs:0x30.
+GO_SHARED_SLOT = re.compile(rb"\x65[\x48\x4c][\x89\x8b][\x04-\x3c]\x25\x30\x00\x00\x00")
 # A glibc version as an ELF file's version section spells it.
 GLIBC_SYMBOL_VERSION = re.compile(rb"GLIBC_(\d+)\.(\d+)(?:\.\d+)?\0")
 
@@ -118,7 +133,8 @@ def build(command: str, target: str, output_dir: Path) -> Path:
 
     Raises:
         SystemExit: When there is no such folder, the toolchain is missing,
-            the build fails, or the library needs a newer glibc.
+            the build fails, or the library needs a newer glibc or reads the
+            gateway's thread slot.
     """
     if not (PLUGIN_MODULE / "cmd" / command / "main.go").is_file():
         raise SystemExit(f"third_party/cliproxyapi/cmd/{command} holds no command")
@@ -138,6 +154,10 @@ def build(command: str, target: str, output_dir: Path) -> Path:
         GOTOOLCHAIN="local",
         GOFLAGS="-mod=readonly",
     )
+    if target == PATCHED_GO_TARGET:
+        program = str(patched_go(program))
+        environment["GOCACHE"] = str(Path(program).parents[2] / "build_cache")
+        environment.pop("GOROOT", None)
     with tempfile.TemporaryDirectory() as workdir:
         # The build writes a C header beside the library.
         built = Path(workdir) / library
@@ -162,6 +182,8 @@ def build(command: str, target: str, output_dir: Path) -> Path:
             )
         if goos == "linux":
             require_glibc(built, target)
+        if target == PATCHED_GO_TARGET:
+            require_own_slot(built)
         shutil.copyfile(built, destination)
     destination.chmod(0o755)
     return destination
@@ -186,6 +208,64 @@ def c_compiler(target: str) -> str:
     if sys.platform != "darwin":
         raise SystemExit(f"the {target} plugins are built on a Mac")
     return f"clang -arch {CLANG_MACHINES[goarch]} {CLANG_FLAGS}"
+
+
+def patched_go(program: str) -> Path:
+    """The pinned Go with the patch of the plugins applied, made once.
+
+    Args:
+        program: The pinned ``go``.
+
+    Returns:
+        The ``go`` of the patched copy.
+
+    Raises:
+        SystemExit: When the patch does not apply or its programs do not build.
+    """
+    digest = hashlib.sha256(GO_PATCH.read_bytes()).hexdigest()[:12]
+    directory = GO_PATCH_CACHE / f"{PACKAGING_GO_VERSION}-{digest}"
+    patched = directory / "go" / "bin" / "go"
+    if patched.is_file():
+        return patched
+    source = subprocess.run(
+        [program, "env", "GOROOT"], capture_output=True, text=True, check=True
+    ).stdout.strip()
+    GO_PATCH_CACHE.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=GO_PATCH_CACHE) as workdir:
+        made = Path(workdir) / "made"
+        shutil.copytree(source, made / "go", symlinks=True)
+        environment = dict(
+            os.environ, GOTOOLCHAIN="local", GOCACHE=str(Path(workdir) / "tools")
+        )
+        environment.pop("GOROOT", None)
+        for arguments in (
+            ["patch", "-p1", "--input", str(GO_PATCH)],
+            [str(made / "go" / "bin" / "go"), "install", *GO_PATCHED_COMMANDS],
+        ):
+            print(" ".join(arguments))
+            result = subprocess.run(
+                arguments, cwd=made / "go", env=environment, check=False
+            )
+            if result.returncode != 0:
+                raise SystemExit(f"{arguments[0]} exited {result.returncode}")
+        shutil.move(str(made), str(directory))
+    return patched
+
+
+def require_own_slot(library: Path) -> None:
+    """Refuse a macOS amd64 library that reads the gateway's thread slot.
+
+    Args:
+        library: The built library.
+
+    Raises:
+        SystemExit: When it does.
+    """
+    count = len(GO_SHARED_SLOT.findall(library.read_bytes()))
+    if count:
+        raise SystemExit(
+            f"{library.name} reads the gateway's thread slot {count} times"
+        )
 
 
 def require_glibc(library: Path, target: str) -> None:

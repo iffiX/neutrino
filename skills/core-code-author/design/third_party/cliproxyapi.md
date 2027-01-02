@@ -38,6 +38,7 @@ other command folder. The hub's version goes into each library with `-ldflags
 | Zig is the `ziglang` wheel of `PACKAGING_ZIG_WHEELS`, checked against its SHA-256 before it is unpacked. | One archive compiles C for every Linux and Windows target and names the glibc it links against. |
 | The build reads the library's symbol versions and refuses one above its target's glibc. | A newer symbol would keep the gateway from loading the plugin on an older system. |
 | The macOS libraries are built on a Mac. | Go's `net` and `crypto/x509` link Apple's frameworks, which come with Apple's SDK alone. |
+| The `darwin-amd64` libraries are built by a copy of the pinned Go with `packaging/build/build_gateway_plugin.patch` applied. The patch gives the library's Go runtime a thread slot of its own. The build makes the copy, and refuses a library that reads the common slot. | On macOS amd64 every Go program keeps the running goroutine in one fixed slot of the thread, `%gs:0x30`. The gateway and a plugin are two Go runtimes in one process, and a plugin with the same slot takes the gateway's goroutine for its own and crashes. On every other target Go gives each library its own slot. |
 | The module requires the version of CLIProxyAPI the hub pins. | The plugin interface belongs to a release. |
 
 The gateway's release can load plugins on all five targets, and both editions
