@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 import { AiUsageCost } from "./ai_usage_cost";
-import { Picker } from "./picker";
+import { UsageTableFoot } from "./usage_table_foot";
 import {
   cacheShareOf,
   formatBucketLabel,
@@ -10,10 +10,12 @@ import {
   successShareOf,
   tokensOf,
 } from "../ai_usage";
+import { sortedByUsage } from "../ai_usage_sort";
 import { formatCompact } from "../format_compact";
 import { formatTimeAgo } from "../format_duration";
 import { t, useLanguage } from "../i18n";
 import type { AiHealthState } from "../ai_usage";
+import type { AiUsageSortKey } from "../ai_usage_sort";
 import type {
   AiProviderKind,
   AiUsageHealthBucket,
@@ -27,8 +29,6 @@ import type {
  * Styles live in ai_page.css beside the page.
  */
 
-type SortKey = "requests" | "tokens" | "success" | "name";
-
 /** What each health reading is called in the table. */
 const HEALTH_LABEL_KEYS: Record<AiHealthState, string> = {
   healthy: "ui.usage.health_healthy",
@@ -36,14 +36,14 @@ const HEALTH_LABEL_KEYS: Record<AiHealthState, string> = {
   quiet: "ui.usage.health_quiet",
 };
 
-const SORT_LABEL_KEYS: Record<SortKey, string> = {
-  requests: "ui.usage.sort_requests",
-  tokens: "ui.usage.sort_tokens",
-  success: "ui.usage.sort_success",
-  name: "ui.usage.sort_name",
-};
-
-const SORT_KEYS: SortKey[] = ["requests", "tokens", "success", "name"];
+const SORT_KEYS: AiUsageSortKey[] = [
+  "requests",
+  "tokens",
+  "actual_cost",
+  "equivalent_cost",
+  "success",
+  "name",
+];
 const PAGE_SIZES = [10, 25, 50];
 const KIND_ORDER: AiProviderKind[] = [
   "anthropic",
@@ -72,7 +72,7 @@ export function AiUsageProviders({ providers }: AiUsageProvidersProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
   const [kind, setKind] = useState<string>("all");
-  const [sortKey, setSortKey] = useState<SortKey>("requests");
+  const [sortKey, setSortKey] = useState<AiUsageSortKey>("requests");
   const [pageSize, setPageSize] = useState(PAGE_SIZES[0] ?? 10);
   const [page, setPage] = useState(0);
 
@@ -87,7 +87,10 @@ export function AiUsageProviders({ providers }: AiUsageProvidersProps) {
   const filtered = providers.filter(
     (provider) => kind === "all" || provider.kind === kind,
   );
-  const sorted = sortProviders(filtered, sortKey);
+  const sorted = sortedByUsage(filtered, sortKey, (provider) => ({
+    name: provider.name,
+    counters: provider,
+  }));
   const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
   const currentPage = Math.min(page, pageCount - 1);
   const rows = sorted.slice(
@@ -156,66 +159,23 @@ export function AiUsageProviders({ providers }: AiUsageProvidersProps) {
         </table>
       </div>
 
-      <div className="usage_table_foot">
-        <div className="usage_table_control">
-          <span className="faint">{t("ui.usage.sort")}</span>
-          <Picker
-            className="usage_table_sort"
-            options={SORT_KEYS.map((option) => ({
-              id: option,
-              name: t(SORT_LABEL_KEYS[option]),
-            }))}
-            value={sortKey}
-            onChange={(id) => {
-              setSortKey(id as SortKey);
-              setPage(0);
-            }}
-            label={t("ui.usage.sort")}
-            isLabelHidden
-          />
-        </div>
-        <div className="usage_table_control">
-          <span className="faint">{t("ui.usage.size")}</span>
-          <Picker
-            options={PAGE_SIZES.map((option) => ({
-              id: String(option),
-              name: String(option),
-            }))}
-            value={String(pageSize)}
-            onChange={(id) => {
-              setPageSize(Number(id));
-              setPage(0);
-            }}
-            label={t("ui.usage.size")}
-            isLabelHidden
-          />
-        </div>
-        <div className="usage_table_pager">
-          <button
-            type="button"
-            className="button button--ghost button--small"
-            disabled={currentPage === 0}
-            onClick={() => {
-              setPage(currentPage - 1);
-            }}
-          >
-            {t("ui.usage.previous")}
-          </button>
-          <span className="mono muted">
-            {currentPage + 1}/{pageCount}
-          </span>
-          <button
-            type="button"
-            className="button button--ghost button--small"
-            disabled={currentPage >= pageCount - 1}
-            onClick={() => {
-              setPage(currentPage + 1);
-            }}
-          >
-            {t("ui.usage.next")}
-          </button>
-        </div>
-      </div>
+      <UsageTableFoot
+        sortKeys={SORT_KEYS}
+        sortKey={sortKey}
+        onSort={(key) => {
+          setSortKey(key);
+          setPage(0);
+        }}
+        pageSizes={PAGE_SIZES}
+        pageSize={pageSize}
+        onPageSize={(size) => {
+          setPageSize(size);
+          setPage(0);
+        }}
+        page={currentPage}
+        pageCount={pageCount}
+        onPage={setPage}
+      />
     </div>
   );
 }
@@ -356,25 +316,6 @@ function kindsOf(list: AiUsageProvider[]): string[] {
     ...KIND_ORDER.filter((option) => present.has(option)),
     ...[...present].filter((option) => !PROVIDER_KINDS.has(option)).sort(),
   ];
-}
-
-function sortProviders(
-  list: AiUsageProvider[],
-  key: SortKey,
-): AiUsageProvider[] {
-  const sorted = [...list];
-  if (key === "name") {
-    sorted.sort((a, b) => a.name.localeCompare(b.name));
-  } else if (key === "tokens") {
-    sorted.sort((a, b) => tokensOf(b) - tokensOf(a));
-  } else if (key === "success") {
-    sorted.sort(
-      (a, b) => (successShareOf(b) ?? -1) - (successShareOf(a) ?? -1),
-    );
-  } else {
-    sorted.sort((a, b) => b.requests - a.requests);
-  }
-  return sorted;
 }
 
 function successClass(share: number | null): string {

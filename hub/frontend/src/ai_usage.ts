@@ -167,6 +167,27 @@ export function actualCostOf(amounts: AiCostAmounts): AiUsageAmounts {
   return actual;
 }
 
+/**
+ * Compare two rows' amounts for a sort, the higher first.
+ *
+ * The USD amounts are compared first and the CNY ones decide a tie, as no
+ * rate converts one into the other. A row with no amount comes last.
+ */
+export function compareAmounts(a: AiUsageAmounts, b: AiUsageAmounts): number {
+  const hasA = Object.keys(a).length > 0;
+  const hasB = Object.keys(b).length > 0;
+  if (hasA !== hasB) {
+    return hasA ? -1 : 1;
+  }
+  for (const currency of CURRENCY_ORDER) {
+    const difference = (b[currency] ?? 0) - (a[currency] ?? 0);
+    if (difference !== 0) {
+      return difference;
+    }
+  }
+  return 0;
+}
+
 function currencyRank(currency: string): number {
   const rank = CURRENCY_ORDER.indexOf(currency);
   return rank < 0 ? CURRENCY_ORDER.length : rank;

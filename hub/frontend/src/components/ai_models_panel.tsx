@@ -7,6 +7,7 @@ import { ErrorPanel } from "./error_panel";
 import { Icon } from "./icon";
 import { Picker } from "./picker";
 import { Spinner } from "./spinner";
+import { UsageTableFoot } from "./usage_table_foot";
 import { providerLabel } from "../ai_provider_labels";
 import { AiUsageCost } from "./ai_usage_cost";
 import type { AiCostKind } from "./ai_usage_cost";
@@ -16,12 +17,14 @@ import {
   formatAmounts,
   tokensOf,
 } from "../ai_usage";
+import { sortedByUsage } from "../ai_usage_sort";
 import { apiPost, describeError } from "../api_client";
 import { formatCompact } from "../format_compact";
 import { t, useLanguage } from "../i18n";
 import { moduleTitle } from "../module_title";
 import { useApiResource } from "../use_api_resource";
 import { HUB_EVENT_AI_USAGE, HUB_EVENT_CONFIG } from "../use_hub_events";
+import type { AiUsageSortKey } from "../ai_usage_sort";
 import type {
   AiCloudModelView,
   AiModelDefaultPrice,
@@ -41,18 +44,28 @@ import "./ai_models_panel.css";
 
 /**
  * The Models panel of the AI page: one row for each name the gateway
- * serves, the cloud names by name and then the engine names by name, each
- * with where it comes from and the length every machine's AI tools are
- * given for it. A cloud row's Configure opens a dialog with the name's
- * length and its input and output price per million tokens, and its Save
- * writes that one name. Every row shows the name's requests, tokens, actual
- * cost and equivalent cost over the Activity panel's range, and its Details
- * opens a dialog of the same use and each source's use and price. An engine
- * name's length is read-only, and it has no price.
+ * serves, sorted and paged, each with where it comes from and the length
+ * every machine's AI tools are given for it. A cloud row's Configure opens
+ * a dialog with the name's length and its input and output price per million
+ * tokens, and its Save writes that one name. Every row shows the name's
+ * requests, tokens, actual cost and equivalent cost over the Activity
+ * panel's range, and its Details opens a dialog of the same use and each
+ * source's use and price. An engine name's length is read-only, and it has
+ * no price.
  */
 
 const MODEL_PATH = "/hub/ai/model";
 const MODEL_SET_PATH = "/hub/ai/model/set";
+const SORT_KEYS: AiUsageSortKey[] = [
+  "requests",
+  "tokens",
+  "actual_cost",
+  "equivalent_cost",
+  "name",
+];
+const SORT_START: AiUsageSortKey = "tokens";
+const PAGE_SIZES = [5, 10, 20];
+const PAGE_SIZE_START = 5;
 /** The words of each range the Details dialog's figures cover. */
 const RANGE_WORD_KEYS: Record<AiUsageRange, string> = {
   day: "ui.ai.details_range_day",
@@ -200,6 +213,36 @@ function engineId(machine: AiEngineModelMachineView): string {
   return `${machine.module}:${machine.device_id}`;
 }
 
+/** A served name as the list draws it. */
+interface ModelRow {
+  model: string;
+  isCloud: boolean;
+  sources: AiModelSourceView[];
+  /** The module of each machine's engine that serves it. */
+  engines: string[];
+  contextLength: number;
+}
+
+function cloudRow(row: AiCloudModelView): ModelRow {
+  return {
+    model: row.model,
+    isCloud: true,
+    sources: row.sources,
+    engines: [],
+    contextLength: lengthOf(row),
+  };
+}
+
+function engineRow(row: AiEngineModelView): ModelRow {
+  return {
+    model: row.model,
+    isCloud: false,
+    sources: row.sources,
+    engines: row.machines.map((machine) => machine.module),
+    contextLength: row.context_length,
+  };
+}
+
 interface AiModelsPanelProps {
   /** The range the Activity panel's chips picked. */
   range: AiUsageRange;
@@ -215,6 +258,9 @@ export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
   });
   const [configuring, setConfiguring] = useState<string | null>(null);
   const [detailing, setDetailing] = useState<string | null>(null);
+  const [sortKey, setSortKey] = useState<AiUsageSortKey>(SORT_START);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_START);
+  const [page, setPage] = useState(0);
 
   const view = resource.data;
   const cloud = view?.cloud ?? [];
@@ -224,6 +270,21 @@ export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
   const detailedEngine = engine.find((row) => row.model === detailing) ?? null;
   const usageOf = (model: string) =>
     usage?.models.find((entry) => entry.model === model);
+
+  const sorted = sortedByUsage(
+    [
+      ...cloud.map((row) => cloudRow(row)),
+      ...engine.map((row) => engineRow(row)),
+    ],
+    sortKey,
+    (row) => ({ name: row.model, counters: usageOf(row.model) }),
+  );
+  const pageCount = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const rows = sorted.slice(
+    currentPage * pageSize,
+    (currentPage + 1) * pageSize,
+  );
 
   const detailsButton = (model: string) => (
     <button
@@ -277,54 +338,56 @@ export function AiModelsPanel({ range, usage }: AiModelsPanelProps) {
                 {t("ui.usage.header_equivalent_cost")}
               </span>
             </div>
-            {cloud.map((row) => (
+            {rows.map((row) => (
               <div key={row.model} className="ai_models_row">
                 <span className="ai_models_model mono" title={row.model}>
                   {row.model}
                 </span>
                 <ModelField kind="sources" word={t("ui.ai.context_col_source")}>
-                  <SourceChips sources={row.sources} />
+                  <SourceChips sources={row.sources} engines={row.engines} />
                 </ModelField>
                 <ModelField kind="context" word={t("ui.ai.context_col_tokens")}>
-                  {lengthOf(row)}
+                  {row.contextLength}
                 </ModelField>
                 <ModelUse counters={usageOf(row.model)} />
                 <span className="ai_models_actions">
-                  <button
-                    type="button"
-                    className="button button--ghost button--small ai_models_configure"
-                    onClick={() => {
-                      setConfiguring(row.model);
-                    }}
-                  >
-                    {t("ui.ai.model_configure")}
-                  </button>
-                  {detailsButton(row.model)}
-                </span>
-              </div>
-            ))}
-            {engine.map((row) => (
-              <div key={row.model} className="ai_models_row">
-                <span className="ai_models_model mono" title={row.model}>
-                  {row.model}
-                </span>
-                <ModelField kind="sources" word={t("ui.ai.context_col_source")}>
-                  <SourceChips
-                    sources={row.sources}
-                    engines={row.machines.map((machine) => machine.module)}
-                  />
-                </ModelField>
-                <ModelField kind="context" word={t("ui.ai.context_col_tokens")}>
-                  {row.context_length}
-                </ModelField>
-                <ModelUse counters={usageOf(row.model)} />
-                <span className="ai_models_actions">
+                  {row.isCloud && (
+                    <button
+                      type="button"
+                      className="button button--ghost button--small ai_models_configure"
+                      onClick={() => {
+                        setConfiguring(row.model);
+                      }}
+                    >
+                      {t("ui.ai.model_configure")}
+                    </button>
+                  )}
                   {detailsButton(row.model)}
                 </span>
               </div>
             ))}
           </div>
         ))}
+
+      {sorted.length > 0 && (
+        <UsageTableFoot
+          sortKeys={SORT_KEYS}
+          sortKey={sortKey}
+          onSort={(key) => {
+            setSortKey(key);
+            setPage(0);
+          }}
+          pageSizes={PAGE_SIZES}
+          pageSize={pageSize}
+          onPageSize={(size) => {
+            setPageSize(size);
+            setPage(0);
+          }}
+          page={currentPage}
+          pageCount={pageCount}
+          onPage={setPage}
+        />
+      )}
 
       {configured !== null && (
         <ModelDialog

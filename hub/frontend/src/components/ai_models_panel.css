@@ -4,16 +4,16 @@
 }
 
 /* One grid for every row, as the Agents table's columns are: the name as
-   wide as the longest, at least 12 and at most 36 characters, then the
+   wide as the longest, at least 17 and at most 36 characters, then the
    sources at their own width, the length and the four use columns sharing
    the room the row has, each at least 96 px, and the two buttons at the
    right end. */
 .ai_models_list {
   display: grid;
   grid-template-columns:
-    minmax(12ch, max-content) minmax(min-content, max-content)
+    minmax(17ch, max-content) minmax(min-content, max-content)
     repeat(5, minmax(96px, 1fr)) max-content max-content;
-  gap: var(--space-2) var(--space-5);
+  gap: var(--space-2) var(--space-4);
 }
 
 .ai_models_head,
@@ -33,6 +33,7 @@
 
 .ai_models_head_number {
   justify-self: end;
+  text-align: right;
 }
 
 .ai_models_row {
@@ -311,6 +312,17 @@
       "tokens actual equivalent"
       "actions actions actions";
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* A long word takes two lines, and the values stay in line. */
+  .ai_models_word {
+    white-space: normal;
+  }
+
+  .ai_models_field--tokens,
+  .ai_models_field--actual,
+  .ai_models_field--equivalent {
+    align-self: end;
   }
 }
 

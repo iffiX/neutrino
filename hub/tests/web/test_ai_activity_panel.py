@@ -201,3 +201,17 @@ def test_the_cache_rate_and_the_line_under_it_share_one_denominator():
     assert "shareOf(counters.cache_read_tokens, counters.input_tokens)" in usage
     assert "prompt: formatCompact(totals.input_tokens)," in overview
     assert "input_tokens + totals.cache_read_tokens" not in overview
+
+
+def test_the_upstream_table_sorts_by_either_cost_and_starts_on_requests():
+    table = component("ai_usage_providers.tsx")
+    amounts = flat(FRONTEND_SRC_DIR / "ai_usage.ts")
+
+    assert (
+        'const SORT_KEYS: AiUsageSortKey[] = [ "requests", "tokens", "actual_cost", '
+        '"equivalent_cost", "success", "name", ];'
+    ) in table
+    assert 'useState<AiUsageSortKey>("requests")' in table
+    assert "<UsageTableFoot sortKeys={SORT_KEYS}" in table
+    # A row with no amount comes last under either cost.
+    assert "if (hasA !== hasB) { return hasA ? -1 : 1; }" in amounts
