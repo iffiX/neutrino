@@ -1,5 +1,7 @@
 """Fixed values of the tailscale module."""
 
+from neutrino_hub.platforms.constants import PLATFORM_OS_WINDOWS
+from neutrino_hub.platforms.detect import hub_os
 from neutrino_hub.utils.constants import (
     UTILS_RUNTIME_ROOT,
     UTILS_STATE_ROOT,
@@ -11,9 +13,10 @@ from neutrino_hub.utils.constants import (
 TAILSCALE = "tailscale"
 TAILSCALE_TITLE = "Tailscale"
 
-# What the hub's package carries: tailscaled and its CLI, built from the
-# pinned source for every system (packaging/build/build_tailscale.py). The
-# newest release whose go.mod the pinned Go builds.
+# What the hub's package carries: tailscaled with its CLI in the same program,
+# built from the pinned source for every system
+# (packaging/build/build_tailscale.py). The newest release whose go.mod the
+# pinned Go builds.
 TAILSCALE_VERSION = "1.104.5"
 TAILSCALE_SOURCE_URL = (
     "https://github.com/tailscale/tailscale/archive/refs/tags/v{version}.tar.gz"
@@ -36,7 +39,14 @@ TAILSCALE_FETCH_LIMIT_BYTES = 128 * 1024 * 1024
 TAILSCALE_DAEMON_NAME = "tailscaled"
 TAILSCALE_CLI_NAME = "tailscale"
 TAILSCALE_DAEMON_PATH = carried_program(TAILSCALE_DAEMON_NAME)
-TAILSCALE_CLI_PATH = carried_program(TAILSCALE_CLI_NAME)
+# The carried tailscaled runs as the CLI under the name ``tailscale``, a link
+# beside it on Linux and macOS, and wherever the variable is set.
+TAILSCALE_CLI_PATH = (
+    TAILSCALE_DAEMON_PATH
+    if hub_os() == PLATFORM_OS_WINDOWS
+    else carried_program(TAILSCALE_CLI_NAME)
+)
+TAILSCALE_CLI_ENVIRONMENT = {"TS_BE_CLI": "1"}
 
 # The unit the hub writes and drives, and the vendor's, which uses the same
 # device and port and is stood down before the hub's starts.

@@ -23,11 +23,17 @@ TAILSCALE_DAEMON_DOWN_MARKS = (
 # What the CLI writes for a key Tailscale refuses: spent, expired or unknown.
 TAILSCALE_KEY_REFUSED_MARKS = ("invalid key", "key expired", "authkey", "auth key")
 
-# Where the packages install the two programs, as the client's own bundled
-# paths name each system's.
+# Where the packages install tailscaled and its CLI, as the client's own
+# bundled paths name each system's. Both are one program. It runs as the CLI
+# under the name ``tailscale``, a link beside it on Linux and macOS, and
+# wherever the variable is set.
+TAILSCALE_CLI_ENVIRONMENT = {"TS_BE_CLI": "1"}
 TAILSCALE_BUNDLED_PATHS = {
     "linux": {"tailscale": "tailscale/tailscale", "tailscaled": "tailscale/tailscaled"},
-    "windows": {"tailscale": "bin\\tailscale.exe", "tailscaled": "bin\\tailscaled.exe"},
+    "windows": {
+        "tailscale": "bin\\tailscaled.exe",
+        "tailscaled": "bin\\tailscaled.exe",
+    },
     "darwin": {
         "tailscale": "Resources/tailscale/tailscale",
         "tailscaled": "Resources/tailscale/tailscaled",

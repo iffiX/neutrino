@@ -1,10 +1,11 @@
-# Tailscale on Android and Windows
+# Tailscale
 
 `libtailscale.so` is the program the Android app runs to join a hub's tailnet.
 It is Tailscale's own engine and local backend (`tailscale/tailscale`,
 BSD-3-Clause) put together by a Go `main` of Neutrino's, started by the app as
 a process of its own and handed the phone's TUN device over a unix socket. The
-hub and the desktop clients run the same release as `tailscaled`.
+hub and the desktop clients run the same release as `tailscaled`
+("tailscaled of the hub and the desktop client").
 
 `third_party/tailscale/windows/` holds one file the Windows build adds to the
 hub's and the desktop client's `tailscaled` ("tailscaled on Windows").
@@ -35,6 +36,16 @@ release. The control channel it speaks is the shared engine module
 | The program builds no log uploader and no network flow logger, and sets Tailscale's no-logs switch, `TS_NO_LOGS_NO_SUPPORT`, before it builds the node, as the desktop client's `--no-logs-no-support` does: the node tells the control server it keeps no logs, and a tailnet whose settings require logs stops it. | The phone and the desktop client run Tailscale under one rule, and the program sends no log to Tailscale's log server. |
 | A key goes to Tailscale only while the state holds no node of the hub's tailnet: the key the client link carried, else one the hub makes when the app asks with `overlay_key`. A state holding a node of another tailnet is logged out first. With no node and no key the program ends `overlay_key_needed`; a key Tailscale refuses, spent or expired, ends it `overlay_key_refused`. The app then asks the hub once and starts the program again. | The same rule as the desktop client's ([client.md](../client.md), "The client's tailscaled"): a turn of **Use** off and on again needs no key, and a key is worth nothing once used. |
 | The status the app reads is the backend's state, the phone's IPv4 address on the tailnet as a `/32`, and the IPv4 address of each online peer, every 10 s and at each change. | The app's line and its round follow the address and the peers. |
+
+## tailscaled of the hub and the desktop client
+
+| Rule | Reason |
+| --- | --- |
+| The release's build tag `ts_include_cli` puts the CLI into `tailscaled`, and no package holds a second program. | The two programs are 54 MB and the one is 24 MB: they share most of their code. Tailscale keeps the tag for this. |
+| `tailscaled` runs as the CLI when it is started under the name `tailscale` or with `TS_BE_CLI=1`. The hub and the client daemon always set the variable. On Linux and macOS a link named `tailscale` lies beside the program, for a person at a terminal and for the removal script of the client's package. | An `.msi` holds no link, and on Windows the program does not know itself under the name `tailscale.exe`. |
+| `TAILSCALE_LEFT_OUT` in `packaging/build/build_tailscale.py` lists the features left out, by the name Tailscale's `ts_omit_<name>` tags have: Tailscale's own SSH server, Serve and Funnel, the web client, the file server, Taildrop, the peer relay server, app connectors, the updater, the certificates, and the parts for Kubernetes, AWS, Synology and a desktop's tray. | Each needs a flag or a command that neither the hub nor the client gives, and `tailscale up --reset` turns each off. Taildrop passes files between the devices of one user, and both of Neutrino's are tagged devices. The updater would put a second copy of the program where the package manager keeps its own. |
+| Everything else stays, the state's encryption, the system policies, Tailnet Lock and the log uploader among them. | A tailnet's administrator can ask for each. The four are 1.5 MB. |
+| The build stops when the source has no feature of a name in the list. | A feature Tailscale renames would otherwise come back into the program unseen. |
 
 ## tailscaled on Windows
 

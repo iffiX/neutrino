@@ -23,6 +23,7 @@ from neutrino_hub.modules.tailscale.config import TailscaleConfig, read_tailscal
 from neutrino_hub.modules.tailscale.constants import (
     TAILSCALE_BACKEND_RUNNING,
     TAILSCALE_BACKENDS_WITHOUT_LOGIN,
+    TAILSCALE_CLI_ENVIRONMENT,
     TAILSCALE_CLI_PATH,
     TAILSCALE_CODE_JOIN_FAILED,
     TAILSCALE_CODE_NOT_CONFIGURED,
@@ -38,7 +39,11 @@ from neutrino_hub.modules.tailscale.constants import (
 )
 from neutrino_hub.platforms.constants import PLATFORM_OS_WINDOWS
 from neutrino_hub.platforms.detect import hub_os, is_linux, process_controller
-from neutrino_hub.utils.subprocess_run import command_failure_text, run
+from neutrino_hub.utils.subprocess_run import (
+    CommandResult,
+    command_failure_text,
+    run,
+)
 
 # The daemon's NetfilterMode in its prefs: 0 off, 1 no divert, 2 on.
 TAILSCALE_PREF_NETFILTER_OFF = 0
@@ -79,6 +84,24 @@ def tailscale_command(*words: str) -> list:
         RuntimeError: The system is none of the three.
     """
     return [str(TAILSCALE_CLI_PATH), f"--socket={socket_address()}", *words]
+
+
+def _run_cli(command: list, **options) -> CommandResult:
+    """Run one ``tailscale`` command, as :func:`run` runs it.
+
+    Args:
+        command: What :func:`tailscale_command` returned.
+        **options: The options of :func:`run`.
+
+    Returns:
+        The captured result.
+
+    Raises:
+        subprocess.CalledProcessError: As :func:`run`.
+        subprocess.TimeoutExpired: As :func:`run`.
+        FileNotFoundError: As :func:`run`.
+    """
+    return run(command, environment=TAILSCALE_CLI_ENVIRONMENT, **options)
 
 
 def up_flags(*, tag: str, routes: list, is_routes_accepted: bool = False) -> list:
@@ -283,7 +306,7 @@ class TailscaleStatusReader:
             not there to ask.
         """
         try:
-            result = run(
+            result = _run_cli(
                 tailscale_command("status", "--json"),
                 is_checked=False,
                 timeout_s=TAILSCALE_COMMAND_TIMEOUT_S,
@@ -301,7 +324,7 @@ class TailscaleStatusReader:
             ``tailscale debug prefs`` as a dict; empty when it does not read.
         """
         try:
-            result = run(
+            result = _run_cli(
                 tailscale_command("debug", "prefs"),
                 is_checked=False,
                 timeout_s=TAILSCALE_COMMAND_TIMEOUT_S,
@@ -454,7 +477,7 @@ class TailscaleSession:
         key_path = TAILSCALE_STATE_DIR / TAILSCALE_KEY_FILE_NAME
         try:
             _write_private(key_path, key)
-            run(
+            _run_cli(
                 tailscale_command(
                     "up",
                     f"--auth-key=file:{key_path}",
@@ -504,7 +527,7 @@ class TailscaleSession:
         prefs = self._reader.prefs()
         if is_prefs_current(prefs, tag=config.tag, routes=routes):
             return ""
-        run(
+        _run_cli(
             tailscale_command(
                 "up",
                 f"--timeout={TAILSCALE_UP_TIMEOUT_S - 10}s",
@@ -531,7 +554,7 @@ class TailscaleSession:
         """
         if bool(self._reader.prefs().get("RouteAll")) == is_accepted:
             return True
-        return run(
+        return _run_cli(
             tailscale_command(
                 "set", f"--accept-routes={'true' if is_accepted else 'false'}"
             ),
@@ -553,7 +576,7 @@ class TailscaleSession:
         if status.is_logged_in and hub_os() == PLATFORM_OS_WINDOWS:
             _forget_node()
         elif status.is_logged_in:
-            run(tailscale_command("logout"), timeout_s=TAILSCALE_LOGOUT_TIMEOUT_S)
+            _run_cli(tailscale_command("logout"), timeout_s=TAILSCALE_LOGOUT_TIMEOUT_S)
         self._record.set()
 
 

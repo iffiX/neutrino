@@ -37,6 +37,7 @@ from neutrino_client.tailscale.constants import (
     CLIENT_TAILSCALE_UP_TIMEOUT_S,
     TAILSCALE_BACKEND_NO_STATE,
     TAILSCALE_BACKENDS_WITHOUT_LOGIN,
+    TAILSCALE_CLI_ENVIRONMENT,
     TAILSCALE_DAEMON_DOWN_MARKS,
     TAILSCALE_KEY_REFUSED_MARKS,
 )
@@ -335,6 +336,7 @@ class ClientTailscaleRoot:
                 text=True,
                 timeout=timeout_s,
                 check=False,
+                env={**os.environ, **TAILSCALE_CLI_ENVIRONMENT},
             )
         except (OSError, subprocess.SubprocessError) as error:
             return subprocess.CompletedProcess(command, 1, "", str(error))

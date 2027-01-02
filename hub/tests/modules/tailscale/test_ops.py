@@ -15,6 +15,7 @@ from neutrino_hub.modules.tailscale.ops import (
     TailscaleJoinRecord,
     TailscaleSession,
     TailscaleStatus,
+    TailscaleStatusReader,
     is_prefs_current,
     parse_status,
     up_flags,
@@ -390,6 +391,22 @@ def test_every_command_names_the_hubs_own_daemon(monkeypatch, system, socket):
     )
 
     assert ops.tailscale_command("status")[1:] == [socket, "status"]
+
+
+def test_the_carried_daemon_is_run_as_its_cli(monkeypatch):
+    """On Windows the package holds one program, and the variable makes it the
+    CLI."""
+    environments = []
+
+    def run(command, **keywords):
+        environments.append(keywords["environment"])
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(ops, "run", run)
+
+    TailscaleStatusReader().prefs()
+
+    assert environments == [{"TS_BE_CLI": "1"}]
 
 
 def test_the_routes_the_peers_offer_are_read():

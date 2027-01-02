@@ -1,7 +1,8 @@
-"""Tailscale in the client packages: its two programs and its daemon.
+"""Tailscale in the client packages: its program and its daemon.
 
-The packages carry tailscaled and tailscale, built from Tailscale's pinned
-source by the release into ``dist/go/<target>/`` beside the transport, and
+The packages carry tailscaled, which holds its CLI too, built from
+Tailscale's pinned source by the release into ``dist/go/<target>/`` beside
+the transport, with a link named ``tailscale`` on Linux and macOS. They
 register the daemon as a systemd unit on Linux and a LaunchDaemon on macOS.
 None of them starts it: the client daemon starts it while Tailscale is in
 use, on Windows as its own child. This module
@@ -37,8 +38,9 @@ from neutrino_client.tailscale.constants import (  # noqa: E402
 # The release packaging/build/build_tailscale.py builds, the hub's own pin
 # in neutrino_hub/modules/tailscale/constants.py.
 TAILSCALE_VERSION = "1.104.5"
-# The two programs, by the name the release builds them as.
-TAILSCALE_PROGRAMS = ("tailscaled", "tailscale")
+# The program, by the name the release builds it as, and the CLI's.
+TAILSCALE_PROGRAM = "tailscaled"
+TAILSCALE_CLI_NAME = "tailscale"
 
 # What Tailscale adds to every package: the version the About card shows and
 # the licence the package carries.
@@ -62,21 +64,22 @@ TAILSCALE_DATA_FOLDER_ID = "TAILSCALEDATAFOLDER"
 
 
 def stage_linux(prefix: Path, machine: str) -> None:
-    """Put both programs under a Linux package's prefix.
+    """Put the program and the CLI's link under a Linux package's prefix.
 
     Args:
         prefix: The install prefix inside the package tree.
         machine: The interpreter release's name for the machine.
 
     Raises:
-        SystemExit: When the release built them for no such target.
+        SystemExit: When the release built it for no such target.
     """
-    for name in TAILSCALE_PROGRAMS:
-        stage(prefix / TAILSCALE_BUNDLED_PATHS["linux"][name], name, "linux", machine)
+    paths = TAILSCALE_BUNDLED_PATHS["linux"]
+    stage(prefix / paths[TAILSCALE_PROGRAM], "linux", machine)
+    (prefix / paths[TAILSCALE_CLI_NAME]).symlink_to(TAILSCALE_PROGRAM)
 
 
 def stage_windows(installed: Path, machine: str) -> None:
-    """Put both programs into the Windows payload's ``bin``.
+    """Put the program into the Windows payload's ``bin``.
 
     Args:
         installed: The directory the installer lays down whole.
@@ -85,12 +88,11 @@ def stage_windows(installed: Path, machine: str) -> None:
     Raises:
         SystemExit: As :func:`stage_linux`.
     """
-    for name in TAILSCALE_PROGRAMS:
-        stage(installed / "bin" / f"{name}.exe", name, "windows", machine)
+    stage(installed / "bin" / f"{TAILSCALE_PROGRAM}.exe", "windows", machine)
 
 
 def stage_darwin(app_contents: Path, machine: str) -> None:
-    """Put both programs under an app bundle's Resources.
+    """Put the program and the CLI's link under an app bundle's Resources.
 
     Args:
         app_contents: The bundle's ``Contents`` directory.
@@ -99,36 +101,33 @@ def stage_darwin(app_contents: Path, machine: str) -> None:
     Raises:
         SystemExit: As :func:`stage_linux`.
     """
-    for name in TAILSCALE_PROGRAMS:
-        stage(
-            app_contents / TAILSCALE_BUNDLED_PATHS["darwin"][name],
-            name,
-            "darwin",
-            machine,
-        )
+    paths = TAILSCALE_BUNDLED_PATHS["darwin"]
+    stage(app_contents / paths[TAILSCALE_PROGRAM], "darwin", machine)
+    (app_contents / paths[TAILSCALE_CLI_NAME]).symlink_to(TAILSCALE_PROGRAM)
 
 
-def stage(target: Path, name: str, os_name: str, machine: str) -> None:
-    """Copy one program the release built for this package's target.
+def stage(target: Path, os_name: str, machine: str) -> None:
+    """Copy the tailscaled the release built for this package's target.
 
     Args:
         target: Where it belongs in the package.
-        name: ``tailscaled`` or ``tailscale``.
         os_name: ``linux``, ``windows`` or ``darwin``.
         machine: The interpreter release's name for the machine.
 
     Raises:
-        SystemExit: When ``dist/go/<target>/`` holds no such program.
+        SystemExit: When ``dist/go/<target>/`` holds no tailscaled.
     """
     import payload  # payload imports this module, so not at the top
 
     suffix = ".exe" if os_name == "windows" else ""
     source = (
-        payload.GO_PROGRAMS_DIR / payload.go_target(os_name, machine) / (name + suffix)
+        payload.GO_PROGRAMS_DIR
+        / payload.go_target(os_name, machine)
+        / (TAILSCALE_PROGRAM + suffix)
     )
     if not source.is_file():
         raise SystemExit(
-            f"the client for {os_name} {machine} carries {name} and there is "
+            f"the client for {os_name} {machine} carries tailscaled and there is "
             f"none at {source}; build it with packaging/build/build_tailscale.py "
             "first"
         )

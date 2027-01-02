@@ -26,6 +26,9 @@ class FakePlatform:
     def switch_tailscale_service(self, is_on: bool) -> None:
         self.switches.append(is_on)
 
+    def tailscale_socket_address(self) -> str:
+        return "/run/tailscaled.sock"
+
     def tailscale_child_command(self):
         return (["tailscaled", "--socket=pipe"], {"TS_LOGS_DIR": "state"})
 
@@ -320,3 +323,23 @@ def test_restore_runs_the_child_while_in_use(tmp_path):
         None,
         (["tailscaled", "--socket=pipe"], {"TS_LOGS_DIR": "state"}),
     ]
+
+
+def test_the_carried_daemon_is_run_as_its_cli(tmp_path, monkeypatch):
+    """On Windows the package holds one program, and the variable makes it the
+    CLI."""
+    ran = []
+
+    def run(command, **options):
+        ran.append((command[0], options["env"]["TS_BE_CLI"]))
+        return subprocess.CompletedProcess(command, 0, "", "")
+
+    monkeypatch.setattr(service_module.subprocess, "run", run)
+    monkeypatch.setattr(
+        service_module.bundled, "bundled_path", lambda name: f"/carried/{name}"
+    )
+    root = ClientTailscaleRoot(platform=FakePlatform(), state_dir=str(tmp_path))
+
+    root._run_cli(["down"], 1.0)
+
+    assert ran == [("/carried/tailscale", "1")]

@@ -44,7 +44,7 @@ def go_programs(tmp_path, monkeypatch):
     for target in GO_TARGETS:
         suffix = ".exe" if target.startswith("windows") else ""
         (root / target).mkdir(parents=True)
-        for name in ("neutrino_transport", "tailscaled", "tailscale"):
+        for name in ("neutrino_transport", "tailscaled"):
             program = root / target / (name + suffix)
             label = b"transport" if name == "neutrino_transport" else name.encode()
             program.write_bytes(label + b" for " + target.encode())

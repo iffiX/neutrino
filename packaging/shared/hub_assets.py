@@ -61,9 +61,14 @@ HUB_ASSET_PROGRAMS = {
 }
 # The Go programs every hub package carries, built by the release into
 # ``dist/go/<os>-<machine>/``: the transport, which holds the agent port,
-# from this repository (packaging/shared/go_build.py), and tailscaled and its
-# CLI from Tailscale's pinned source (packaging/build/build_tailscale.py).
-HUB_ASSET_GO_PROGRAMS = ("neutrino_transport", "tailscaled", "tailscale")
+# from this repository (packaging/shared/go_build.py), and tailscaled, which
+# holds its CLI too, from Tailscale's pinned source
+# (packaging/build/build_tailscale.py).
+HUB_ASSET_GO_PROGRAMS = ("neutrino_transport", "tailscaled")
+# The links beside the programs, each to the program it runs, on the systems
+# whose package can hold a link.
+HUB_ASSET_LINKS = {"tailscale": "tailscaled"}
+HUB_ASSET_LINK_SYSTEMS = ("linux", "darwin")
 HUB_ASSET_GO_DIR = Path("dist") / "go"
 # The module whose table names the AI gateway's plugins. The release builds
 # each library into ``dist/go/<os>-<machine>/plugins/``
@@ -158,6 +163,8 @@ def carried_names(os_name: str) -> list:
         if os_name == "windows":
             names += list(HUB_ASSET_WINDOWS_EXTRAS.get(program, ()))
     names += [_on(os_name, program) for program in HUB_ASSET_GO_PROGRAMS]
+    if os_name in HUB_ASSET_LINK_SYSTEMS:
+        names += list(HUB_ASSET_LINKS)
     names += plugin_names(os_name)
     return names
 
@@ -318,7 +325,8 @@ def stage_gateway_plugins(binaries: Path, os_name: str, machine: str) -> list:
 def stage_go_programs(
     binaries: Path, os_name: str, machine: str, *, programs_dir: "Path | None" = None
 ) -> list:
-    """Put the repository's own Go programs for one system and machine into a directory.
+    """Put the release's Go programs for one system and machine into a directory,
+    with the links beside them.
 
     Args:
         binaries: The directory they belong in.
@@ -349,6 +357,11 @@ def stage_go_programs(
         target.write_bytes(source.read_bytes())
         target.chmod(0o755)
         written.append(target)
+    if os_name in HUB_ASSET_LINK_SYSTEMS:
+        for name, program in HUB_ASSET_LINKS.items():
+            link = binaries / name
+            link.symlink_to(program)
+            written.append(link)
     return written
 
 

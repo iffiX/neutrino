@@ -7,6 +7,7 @@ of each archive for each system.
 """
 
 import io
+import os
 import re
 import shutil
 import struct
@@ -90,8 +91,7 @@ def go_programs(monkeypatch, tmp_path):
             target.mkdir(parents=True)
             suffix = ".exe" if os_name == "windows" else ""
             (target / f"neutrino_transport{suffix}").write_bytes(b"transport")
-            for name in ("tailscaled", "tailscale"):
-                (target / f"{name}{suffix}").write_bytes(name.encode())
+            (target / f"tailscaled{suffix}").write_bytes(b"tailscaled")
             for name in hub_assets.plugin_names(os_name):
                 (target / "plugins").mkdir(exist_ok=True)
                 (target / "plugins" / name).write_bytes(b"plugin " + name.encode())
@@ -241,6 +241,7 @@ def test_linux_takes_its_programs_and_the_plugins_and_nothing_beside_them(
     ]
     assert (tmp_path / "neutrino_transport").read_bytes() == b"transport"
     assert (tmp_path / "tailscaled").read_bytes() == b"tailscaled"
+    assert os.readlink(tmp_path / "tailscale") == "tailscaled"
     assert (tmp_path / "easytier-core").read_bytes() == b"engine"
     assert (tmp_path / "frpc").read_bytes() == b"frp client"
     assert (tmp_path / "cloudflared").read_bytes() == b"tunnel client"
@@ -370,7 +371,6 @@ def test_windows_takes_the_executables_and_easytiers_tun_driver(tmp_path, fetche
         "tun2socks.exe",
         "neutrino_transport.exe",
         "tailscaled.exe",
-        "tailscale.exe",
         "neutrino-incremental.dll",
     ]
     assert (tmp_path / "wintun.dll").read_bytes() == b"tun"
@@ -486,10 +486,9 @@ def test_a_program_whose_module_the_tree_lacks_is_not_carried(
             "easytier-core",
             "frpc",
             "neutrino_transport",
-            "tailscale",
             "tailscaled",
         ]
-        + (["wintun.dll"] if os_name == "windows" else [])
+        + (["wintun.dll"] if os_name == "windows" else ["tailscale"])
         + hub_assets.plugin_names(os_name)
     )
     assert not any(
