@@ -51,11 +51,12 @@ The libraries lie in `plugins/`, beside the gateway's own program
 | Rule | Reason |
 | --- | --- |
 | The folder holds the libraries and an empty file named `.shadow`. | The gateway loads a copy of each library, which it makes in a folder of that name. With a file in its place it writes nothing into the package's folder, and makes its copies in its temporary folder. |
-| The gateway's temporary folder is `cliproxyapi/tmp/` under the state root. | The gateway runs as root and loads what lies there. In the system's own temporary folder another account could put a file in its place. |
+| The gateway's temporary folder is `cliproxyapi/tmp/` under the state root on Linux and macOS. | The gateway runs as root and loads what lies there. In the system's own temporary folder another account could put a file in its place. |
+| On Windows it is `C:\Windows\SystemTemp`, the folder Windows gives a program of SYSTEM. One copy of each library stays there after an uninstall. | Only SYSTEM and the administrators can open it, and no variable changes it. |
 | On macOS the libraries are signed with every other program of the package, ad hoc and with no hardened runtime. | The gateway's own signature then asks for no library of the same team. |
 
-One more plugin adds about 9 MB to a package before compression, and 8 to 11 MB
-to the gateway's memory while it is on.
+One more plugin adds 8 to 9 MB to the installed files, about 3 MB to a package
+and 9 to 11 MB to the gateway's memory while it is on.
 
 ## Turning a plugin on or off
 

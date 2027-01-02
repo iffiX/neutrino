@@ -405,14 +405,25 @@ def _gateway_answer(*, is_active=True, is_enabled=True, fault=None) -> dict:
     return {"is_active": is_active, "plugins": [row]}
 
 
+@pytest.fixture()
+def plugin_folder(check, monkeypatch, tmp_path):
+    """The plugins' folder of a hub on a Mac, as its package left it."""
+    monkeypatch.setitem(check.HUB_FRPC_PATHS, "darwin", str(tmp_path / "bin/frpc"))
+    folder = tmp_path / "bin" / "plugins"
+    folder.mkdir(parents=True)
+    for name in (".shadow", "neutrino-incremental.dylib"):
+        (folder / name).write_bytes(b"")
+    return folder
+
+
 def test_the_hub_check_waits_until_the_gateway_runs_every_plugin(
-    check, monkeypatch, capsys
+    check, monkeypatch, capsys, plugin_folder
 ):
     panel = _Panel(_gateway_answer(is_active=False), _gateway_answer())
     monkeypatch.setattr(check.urllib.request, "build_opener", lambda *handlers: panel)
     monkeypatch.setattr(check.time, "sleep", lambda seconds: None)
 
-    check.check_hub_plugins("pw-panel")
+    check.check_hub_plugins("pw-panel", "darwin")
 
     sign_in, *reads = panel.asked
     assert sign_in.full_url == "http://127.0.0.1:8080/api/hub/auth/login"
@@ -438,8 +449,30 @@ def test_the_hub_check_fails_on_a_plugin_that_does_not_run(check, monkeypatch, a
     monkeypatch.setattr(check, "HUB_PANEL_WAIT_S", 0)
 
     with pytest.raises(SystemExit) as failed:
-        check.check_hub_plugins("pw-panel")
+        check.check_hub_plugins("pw-panel", "darwin")
     assert "pw-panel" not in str(failed.value)
+
+
+@pytest.mark.parametrize("change", ["copies", "other", "gone"])
+def test_the_hub_check_fails_on_a_plugin_folder_that_changed(
+    check, monkeypatch, plugin_folder, change
+):
+    """The gateway's folder of copies in place of the empty file, a file more
+    and a file less."""
+    if change == "other":
+        (plugin_folder / "x").write_bytes(b"")
+    else:
+        (plugin_folder / ".shadow").unlink()
+    if change == "copies":
+        (plugin_folder / ".shadow").mkdir()
+    monkeypatch.setattr(
+        check.urllib.request,
+        "build_opener",
+        lambda *handlers: _Panel(_gateway_answer()),
+    )
+
+    with pytest.raises(SystemExit, match="alone"):
+        check.check_hub_plugins("pw-panel", "darwin")
 
 
 def test_the_linux_hub_check_fails_when_the_install_hid_its_address(
@@ -1062,7 +1095,9 @@ def _macos_hub_check(check, monkeypatch, tmp_path, rm_codes):
     monkeypatch.setattr(check, "_set_up_hub", lambda nhub, **account: "pw-panel")
     monkeypatch.setattr(check, "_wait_for_panel", lambda: None)
     monkeypatch.setattr(
-        check, "check_hub_plugins", lambda password: ran.append(["plugins", password])
+        check,
+        "check_hub_plugins",
+        lambda password, system: ran.append(["plugins", password, system]),
     )
     monkeypatch.setattr(check, "_wait_for_job_gone", lambda job: True)
     monkeypatch.setattr(

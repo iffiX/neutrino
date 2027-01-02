@@ -193,7 +193,8 @@ overrides both, which is what makes a second instance testable. Details of the f
                             for 7 days; and model_prices.json,
                             the last price list read from models.dev that
                             passed the hub's checks; and tmp/, the gateway's
-                            temporary folder, with its copies of the plugins
+                            temporary folder on Linux and macOS, with its
+                            copies of the plugins
         netbird/            the hub's own NetBird configuration and profile
         tailscale/          the hub's tailscaled state, its node key among
                             it, its log id and log buffer, the tailnet it

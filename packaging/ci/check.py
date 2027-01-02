@@ -1605,7 +1605,7 @@ def check_hub_windows(msi: Path) -> None:
     if not _wait_for_service(HUB_WINDOWS_SERVICE, is_running=True):
         raise SystemExit("the hub's service is not running after setup")
     _wait_for_panel()
-    check_hub_plugins(password)
+    check_hub_plugins(password, "windows")
     _check_hub_windows_rules(
         "after setup",
         present=(HUB_WINDOWS_PANEL_RULE,),
@@ -1732,7 +1732,7 @@ def check_hub_macos(pkg: Path) -> None:
     if "state = running" not in job:
         raise SystemExit(f"{HUB_MACOS_JOB} is not running after setup")
     _wait_for_panel()
-    check_hub_plugins(password)
+    check_hub_plugins(password, "darwin")
     _sudo([HUB_MACOS_COMMAND, "stop", "--yes"])
 
     for job_name in (HUB_MACOS_JOB, AGENT_MACOS_JOB):
@@ -1908,15 +1908,17 @@ def hub_plugins_command() -> str:
     )
 
 
-def check_hub_plugins(password: str) -> None:
+def check_hub_plugins(password: str, system: str) -> None:
     """The AI gateway of a hub that was set up runs every plugin of the package.
 
     Args:
         password: The panel's password.
+        system: ``windows`` or ``darwin``, this machine's.
 
     Raises:
         SystemExit: When a plugin is missing from the panel's answer, is off,
-            or has a fault, or the panel does not answer in time.
+            or has a fault, the panel does not answer in time, or the plugins'
+            folder holds other files than the package's.
     """
     wanted = [
         {"key": key, "is_enabled": True, "fault": None}
@@ -1935,13 +1937,18 @@ def check_hub_plugins(password: str) -> None:
             answer = json.load(response)
         if answer.get("is_active") and answer.get("plugins") == wanted:
             print(f"the gateway runs {', '.join(hub_assets.plugin_keys())}")
-            return
+            break
         if time.monotonic() >= deadline:
             raise SystemExit(
                 f"the gateway is active: {answer.get('is_active')}, and its plugins "
                 f"are {answer.get('plugins')}, not {wanted}"
             )
         time.sleep(HUB_PANEL_POLL_S)
+    folder = Path(HUB_FRPC_PATHS[system]).parent / hub_assets.plugin_folder_name()
+    held = sorted(path.name for path in folder.iterdir())
+    carried = sorted(hub_assets.plugin_folder_files(system))
+    if held != carried or not all(path.is_file() for path in folder.iterdir()):
+        raise SystemExit(f"{folder} holds {held}, not {carried} alone")
 
 
 def check_go_programs(package: str, os_name: str, version: str) -> None:

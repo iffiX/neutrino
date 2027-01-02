@@ -24,6 +24,8 @@ CLIPROXYAPI_AUTH_DIR = CLIPROXYAPI_DIR / "auth"
 
 # The gateway's temporary files, in a folder root alone writes. The gateway
 # loads a plugin from a copy here when it can write none beside the library.
+# Windows gives a program of SYSTEM its own folder for them, SystemTemp, and
+# reads none of these variables.
 CLIPROXYAPI_TEMPORARY_DIR = CLIPROXYAPI_DIR / "tmp"
 CLIPROXYAPI_TEMPORARY_ENV = {
     name: str(CLIPROXYAPI_TEMPORARY_DIR) for name in ("TMPDIR", "TMP", "TEMP")

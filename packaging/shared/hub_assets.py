@@ -251,6 +251,33 @@ def plugin_keys() -> list:
     ]
 
 
+def plugin_folder_name() -> str:
+    """The name of the plugins' folder, beside the programs.
+
+    Returns:
+        The name.
+    """
+    return _runtime(
+        "neutrino_hub.modules.cliproxyapi.constants", "CLIPROXYAPI_PLUGIN_DIR_NAME"
+    )
+
+
+def plugin_folder_files(os_name: str) -> list:
+    """Every file of the plugins' folder on one system.
+
+    Args:
+        os_name: ``linux``, ``darwin`` or ``windows``.
+
+    Returns:
+        The libraries, and the empty file that keeps the gateway from writing
+        its copies of them there.
+    """
+    copies_name = _runtime(
+        "neutrino_hub.modules.cliproxyapi.constants", "CLIPROXYAPI_PLUGIN_COPIES_NAME"
+    )
+    return [*plugin_names(os_name), copies_name]
+
+
 def stage_gateway_plugins(binaries: Path, os_name: str, machine: str) -> list:
     """Put the AI gateway's plugins for one system and machine into their folder.
 
@@ -268,17 +295,13 @@ def stage_gateway_plugins(binaries: Path, os_name: str, machine: str) -> list:
     Raises:
         SystemExit: When a library was not built for the target.
     """
-    folder_name, copies_name = _runtime(
-        "neutrino_hub.modules.cliproxyapi.constants",
-        "CLIPROXYAPI_PLUGIN_DIR_NAME",
-        "CLIPROXYAPI_PLUGIN_COPIES_NAME",
-    )
-    built = HUB_ASSET_GO_DIR / f"{os_name}-{machine}" / folder_name
-    folder = binaries / folder_name
+    built = HUB_ASSET_GO_DIR / f"{os_name}-{machine}" / plugin_folder_name()
+    folder = binaries / plugin_folder_name()
     folder.mkdir(parents=True, exist_ok=True)
+    *libraries, copies_name = plugin_folder_files(os_name)
     (folder / copies_name).write_bytes(b"")
     written = []
-    for name in plugin_names(os_name):
+    for name in libraries:
         source = built / name
         if not source.is_file():
             raise SystemExit(

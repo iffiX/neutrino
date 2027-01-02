@@ -41,7 +41,8 @@ LOOPBACK = "127.0.0.1"
 MANAGEMENT_KEY = "check-management-key"
 CLIENT_KEY = "check-client-key"
 PLUGINS_PATH = "/v8/management/plugins"
-START_WAIT_S = 60
+# An arm64 package is checked under emulation, where the gateway starts slowly.
+START_WAIT_S = 180
 SWITCH_WAIT_S = 15
 POLL_S = 0.1
 
