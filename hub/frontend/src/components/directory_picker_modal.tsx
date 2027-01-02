@@ -1,6 +1,5 @@
-import { DialogLayer } from "./dialog_layer";
+import { DialogFrame } from "./dialog_frame";
 import { FileBrowser } from "./file_browser";
-import { Icon } from "./icon";
 import { t, useLanguage } from "../i18n";
 
 import "./directory_picker_modal.css";
@@ -39,20 +38,20 @@ export function DirectoryPickerModal({
   useLanguage();
 
   return (
-    <DialogLayer label={title} onDismiss={onCancel}>
-      <div className="directory_picker_modal">
-        <div className="directory_picker_head">
-          <Icon name={pick === "file" ? "file" : "folder"} size={16} />
-          <h2>{title}</h2>
-        </div>
-        <FileBrowser
-          deviceId={deviceId}
-          startPath={startPath}
-          pick={pick}
-          onPick={onPick}
-          onCancel={onCancel}
-        />
-      </div>
-    </DialogLayer>
+    <DialogFrame
+      title={title}
+      icon={pick === "file" ? "file" : "folder"}
+      className="directory_picker_modal"
+      hasHeadClose={false}
+      onClose={onCancel}
+    >
+      <FileBrowser
+        deviceId={deviceId}
+        startPath={startPath}
+        pick={pick}
+        onPick={onPick}
+        onCancel={onCancel}
+      />
+    </DialogFrame>
   );
 }

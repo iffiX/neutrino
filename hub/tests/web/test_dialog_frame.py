@@ -19,20 +19,39 @@ def rule(css: str, selector: str) -> str:
     return css.split(selector + " {")[1].split("}")[0]
 
 
+# The dialogs that draw their own frame on the layer: a shell, whose Escape
+# belongs to it, and the AI page's sign-in.
+OWN_FRAMES = {
+    "components/ai_accounts_panel.tsx",
+    "components/containers_panels.tsx",
+}
+
+
+def test_every_dialog_is_drawn_in_the_shared_frame():
+    users = {
+        path.relative_to(SOURCE).as_posix()
+        for path in SOURCE.rglob("*.tsx")
+        if "<DialogLayer" in path.read_text(encoding="utf-8")
+    }
+    assert "components/dialog_frame.tsx" in users
+    assert users - {"components/dialog_frame.tsx"} <= OWN_FRAMES
+
+
 def test_every_dialog_title_is_the_grey_label_of_a_section():
-    for path, selector in (
-        ("components/dialog_frame.css", ".dialog_title h2"),
-        ("components/confirm_modal.css", ".confirm_head h2"),
-        ("components/directory_picker_modal.css", ".directory_picker_head h2"),
+    title = rule(read("components/dialog_frame.css"), ".dialog_title h2")
+    for declaration in (
+        "color: var(--color-text-muted);",
+        "font-size: 11px;",
+        "font-weight: 600;",
+        "letter-spacing: 0.09em;",
+        "text-transform: uppercase;",
     ):
-        title = rule(read(path), selector)
-        for declaration in (
-            "color: var(--color-text-muted);",
-            "font-size: 11px;",
-            "letter-spacing: 0.09em;",
-            "text-transform: uppercase;",
-        ):
-            assert declaration in title, (path, declaration)
+        assert declaration in title, declaration
+    shell = read("components/containers_panels.tsx")
+    assert (
+        '<h2 className="section_label">{t("ui.module_title.terminal")}</h2> '
+        '<span className="container_shell_target">{name}</span>'
+    ) in shell
 
 
 def test_a_dialog_with_save_lights_its_frame_once_it_differs():
@@ -42,8 +61,8 @@ def test_a_dialog_with_save_lights_its_frame_once_it_differs():
     assert "border-color: var(--color-warn);" in lit
     assert "isDirty={isDirty}" in read("components/declare_service_modal.tsx")
     assert "isDirty={isChanged}" in read("components/ai_models_panel.tsx")
-    clients = read("pages/clients_page.tsx")
-    assert "isDirty={isDefaultDirty}" in clients
-    assert "onDirtyChange={setIsDefaultDirty}" in clients
+    default = read("components/default_permission_modal.tsx")
+    assert "isDirty={isDirty}" in default
+    assert "onDirtyChange={setIsDirty}" in default
     form = read("components/client_permission_form.tsx")
     assert "onDirtyChange?.(isDirty);" in form

@@ -1107,6 +1107,7 @@ function ContainerShellModal({
         <div className="container_shell_head">
           <div className="container_shell_title">
             <Icon name="terminal" size={15} />
+            <h2 className="section_label">{t("ui.module_title.terminal")}</h2>
             <span className="container_shell_target">{name}</span>
           </div>
           <div className="container_shell_actions">

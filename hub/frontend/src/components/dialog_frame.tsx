@@ -23,14 +23,16 @@ interface DialogFrameProps {
   /** Whether the head carries Close; a dialog whose foot holds Close has
    * none up there. */
   hasHeadClose?: boolean;
-  /** `dialog--wide` for the catalog. */
+  /** `dialog--wide` for the catalog, `dialog--narrow` for a confirmation. */
   className?: string;
   /** Whether anything in a dialog with Save differs from what it opened
    * on, which lights its frame. */
   isDirty?: boolean;
   /** The foot's buttons; no foot without them. */
   foot?: ReactNode;
-  onClose: () => void;
+  /** What Close, Escape and the backdrop do. Null while the dialog cannot be
+   * closed. */
+  onClose: (() => void) | null;
   children: ReactNode;
 }
 
@@ -57,7 +59,7 @@ export function DialogFrame({
             <h2>{title}</h2>
           </div>
           {headAction}
-          {hasHeadClose && (
+          {hasHeadClose && onClose !== null && (
             <button
               type="button"
               className="button button--small"

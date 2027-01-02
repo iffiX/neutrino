@@ -54,6 +54,21 @@
   margin-top: var(--space-3);
 }
 
+.confirm_text {
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.confirm_text p {
+  margin: 0;
+}
+
+.confirm_text p + p {
+  margin-top: var(--space-3);
+}
+
 .confirm_items {
   margin: 6px 0;
   padding-left: 20px;

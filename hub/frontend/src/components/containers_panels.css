@@ -203,24 +203,25 @@
   gap: var(--space-3);
   align-items: center;
   justify-content: space-between;
+  min-height: 54px;
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-elevated);
 }
 
-/* The title, as every dialog's: what the shell acts on, in mono, in the
-   grey of a section's label. */
+/* The title, as every dialog's: the grey label of a section, and beside it
+   what the shell acts on, in mono. */
 .container_shell_title {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   min-width: 0;
   color: var(--color-text-muted);
-  font-family: var(--font-mono);
   font-size: 11px;
 }
 
 .container_shell_target {
+  font-family: var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

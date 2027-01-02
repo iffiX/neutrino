@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { DialogLayer } from "./dialog_layer";
+import { DialogFrame } from "./dialog_frame";
 import { Icon } from "./icon";
 import { Meter } from "./meter";
 import { Spinner } from "./spinner";
@@ -28,6 +28,7 @@ import type {
   TaskStarted,
 } from "../api_types";
 
+import "./confirm_modal.css";
 import "./update_dialog.css";
 
 /**
@@ -266,161 +267,147 @@ function UpdateDialogModal({ dialog }: UpdateDialogModalProps) {
   };
 
   const version = target.version;
+  const isStreaming = isStaging || isInstalling;
+  const foot =
+    phase === "ask" ? (
+      <>
+        <button
+          type="button"
+          className="button"
+          onClick={closeUpdateDialog}
+          disabled={isStarting}
+        >
+          {t("ui.settings.cancel")}
+        </button>
+        <button
+          type="button"
+          className="button button--primary"
+          onClick={() => void start()}
+          disabled={isStarting}
+        >
+          {isStarting ? (
+            <Spinner size={14} />
+          ) : (
+            <Icon name="download" size={14} />
+          )}
+          {t("ui.settings.update_install_short")}
+        </button>
+      </>
+    ) : isStreaming ? (
+      <>
+        <span className="update_dialog_stage">
+          <Spinner
+            size={18}
+            label={
+              isStaging
+                ? t("ui.settings.update_preparing")
+                : progress?.stage === "installing" && reach === "answering"
+                  ? t("ui.settings.update_installing")
+                  : t("ui.settings.update_restarting")
+            }
+          />
+        </span>
+        {isStaging && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => void cancel()}
+            disabled={isCancelling}
+          >
+            {isCancelling && <Spinner size={14} />}
+            {t("ui.settings.cancel")}
+          </button>
+        )}
+      </>
+    ) : isSignedOut ? (
+      <button type="button" className="button button--primary" onClick={finish}>
+        {t("ui.settings.update_sign_in")}
+      </button>
+    ) : (
+      <button type="button" className="button" onClick={finish}>
+        {t("ui.settings.close")}
+      </button>
+    );
+
   return (
-    <DialogLayer
-      label={t("ui.settings.update_confirm_title", { version })}
-      onDismiss={isDismissable && !isStarting ? finish : null}
+    <DialogFrame
+      title={t("ui.settings.update_confirm_title", { version })}
+      icon="download"
+      className="dialog--narrow"
+      hasHeadClose={false}
+      onClose={isDismissable && !isStarting ? finish : null}
+      foot={foot}
     >
-      <div className="confirm_modal">
-        <div className="confirm_head">
-          <Icon name="download" size={16} />
-          <h2>{t("ui.settings.update_confirm_title", { version })}</h2>
-        </div>
-
-        {phase === "ask" && (
-          <>
-            <p className="confirm_body">
-              {t(
-                isInstallerFamily
-                  ? "ui.settings.update_confirm_body_installer"
-                  : "ui.settings.update_confirm_body",
-                { from: target.from, version },
-              )}
-            </p>
-            {!target.isRollbackAvailable && (
-              <div className="update_modal_fields">
-                <div className="notice notice--warn">
-                  <Icon name="alert" size={15} />
-                  <div className="notice_body">
-                    {t("ui.settings.update_confirm_no_rollback", {
-                      from: target.from,
-                      version,
-                    })}
-                  </div>
-                </div>
-              </div>
+      {phase === "ask" ? (
+        <>
+          <p className="confirm_text">
+            {t(
+              isInstallerFamily
+                ? "ui.settings.update_confirm_body_installer"
+                : "ui.settings.update_confirm_body",
+              { from: target.from, version },
             )}
-            {startError !== null && (
-              <div className="update_modal_fields">
-                <div className="notice notice--error">
-                  <Icon name="alert" size={15} />
-                  <div className="notice_body">{startError}</div>
-                </div>
+          </p>
+          {!target.isRollbackAvailable && (
+            <div className="notice notice--warn">
+              <Icon name="alert" size={15} />
+              <div className="notice_body">
+                {t("ui.settings.update_confirm_no_rollback", {
+                  from: target.from,
+                  version,
+                })}
               </div>
-            )}
-            <div className="confirm_foot">
-              <button
-                type="button"
-                className="button"
-                onClick={closeUpdateDialog}
-                disabled={isStarting}
-              >
-                {t("ui.settings.cancel")}
-              </button>
-              <button
-                type="button"
-                className="button button--primary"
-                onClick={() => void start()}
-                disabled={isStarting}
-              >
-                {isStarting ? (
-                  <Spinner size={14} />
-                ) : (
-                  <Icon name="download" size={14} />
-                )}
-                {t("ui.settings.update_install_short")}
-              </button>
             </div>
-          </>
-        )}
-
-        {phase !== "ask" && (
-          <div className="update_modal_fields update_dialog_progress">
-            {download !== null && <DownloadBar download={download} />}
-            {(phase === "staging" || streamLines.length > 0) && (
-              <pre className="log_output update_dialog_log" ref={logRef}>
-                {stripAnsi(joinPercentLines(streamLines).join("\n"))}
-              </pre>
-            )}
-            {isStaging && cancelError !== null && (
-              <div className="notice notice--error">
-                <Icon name="alert" size={15} />
-                <div className="notice_body">{cancelError}</div>
+          )}
+          {startError !== null && (
+            <div className="notice notice--error">
+              <Icon name="alert" size={15} />
+              <div className="notice_body">{startError}</div>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {download !== null && <DownloadBar download={download} />}
+          {(phase === "staging" || streamLines.length > 0) && (
+            <pre className="log_output update_dialog_log" ref={logRef}>
+              {stripAnsi(joinPercentLines(streamLines).join("\n"))}
+            </pre>
+          )}
+          {isStaging && cancelError !== null && (
+            <div className="notice notice--error">
+              <Icon name="alert" size={15} />
+              <div className="notice_body">{cancelError}</div>
+            </div>
+          )}
+          {phase === "staging_failed" && (
+            <div className="notice notice--error">
+              <Icon name="alert" size={15} />
+              <div className="notice_body">
+                {t("ui.settings.update_failed")}
               </div>
-            )}
-            {phase === "staging_failed" && (
-              <div className="notice notice--error">
-                <Icon name="alert" size={15} />
-                <div className="notice_body">
-                  {t("ui.settings.update_failed")}
-                </div>
+            </div>
+          )}
+          {phase === "following" && reach === "unanswered" && (
+            <div className="notice notice--warn">
+              <Icon name="alert" size={15} />
+              <div className="notice_body">
+                {t("ui.settings.update_unanswered")}
               </div>
-            )}
-            {phase === "following" && reach === "unanswered" && (
-              <div className="notice notice--warn">
-                <Icon name="alert" size={15} />
-                <div className="notice_body">
-                  {t("ui.settings.update_unanswered")}
-                </div>
-              </div>
-            )}
-            {phase === "finished" && progress !== null && (
-              <div className={`notice ${resultTone(progress.stage)}`}>
-                <Icon
-                  name={progress.stage === "installed" ? "check" : "alert"}
-                  size={15}
-                />
-                <div className="notice_body">{resultLine(progress)}</div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {(isStaging || isInstalling) && (
-          <div className="confirm_foot update_dialog_foot">
-            <Spinner
-              size={18}
-              label={
-                isStaging
-                  ? t("ui.settings.update_preparing")
-                  : progress?.stage === "installing" && reach === "answering"
-                    ? t("ui.settings.update_installing")
-                    : t("ui.settings.update_restarting")
-              }
-            />
-            {isStaging && (
-              <button
-                type="button"
-                className="button"
-                onClick={() => void cancel()}
-                disabled={isCancelling}
-              >
-                {isCancelling && <Spinner size={14} />}
-                {t("ui.settings.cancel")}
-              </button>
-            )}
-          </div>
-        )}
-
-        {isDismissable && phase !== "ask" && (
-          <div className="confirm_foot">
-            {isSignedOut ? (
-              <button
-                type="button"
-                className="button button--primary"
-                onClick={finish}
-              >
-                {t("ui.settings.update_sign_in")}
-              </button>
-            ) : (
-              <button type="button" className="button" onClick={finish}>
-                {t("ui.settings.close")}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-    </DialogLayer>
+            </div>
+          )}
+          {phase === "finished" && progress !== null && (
+            <div className={`notice ${resultTone(progress.stage)}`}>
+              <Icon
+                name={progress.stage === "installed" ? "check" : "alert"}
+                size={15}
+              />
+              <div className="notice_body">{resultLine(progress)}</div>
+            </div>
+          )}
+        </>
+      )}
+    </DialogFrame>
   );
 }
 

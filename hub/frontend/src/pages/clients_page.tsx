@@ -8,7 +8,7 @@ import type {
   PermissionDeviceChoice,
   PermissionValue,
 } from "../components/client_permission_form";
-import { DialogFrame } from "../components/dialog_frame";
+import { DefaultPermissionModal } from "../components/default_permission_modal";
 import { ErrorPanel } from "../components/error_panel";
 import { Icon } from "../components/icon";
 import { StatusDot } from "../components/status_dot";
@@ -26,7 +26,6 @@ import { useConfirm } from "../use_confirm";
 import { HUB_EVENT_CLIENTS } from "../use_hub_events";
 import { useTableCards } from "../use_table_cards";
 import type {
-  ClientDefaultPermissionRequest,
   ClientListView,
   ClientPermissionRequest,
   ClientUpdate,
@@ -95,7 +94,6 @@ export function ClientsPage() {
   const [isLinkOpen, setIsLinkOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isDefaultOpen, setIsDefaultOpen] = useState(false);
-  const [isDefaultDirty, setIsDefaultDirty] = useState(false);
   // The client whose name is being edited in its row, and the name typed.
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
@@ -185,21 +183,6 @@ export function ClientsPage() {
     } finally {
       setIsBusy(false);
     }
-  };
-
-  const saveDefaultPermission = async (value: PermissionValue | null) => {
-    const request: ClientDefaultPermissionRequest = {
-      kinds: value?.kinds ?? [],
-      devices: value?.devices ?? null,
-      entries: value?.entries ?? null,
-    };
-    resource.setData(
-      await apiPost<ClientListView>(
-        `${CLIENTS_PATH}/default_permission/set`,
-        request,
-      ),
-    );
-    setIsDefaultOpen(false);
   };
 
   const savePermission = async (
@@ -427,32 +410,17 @@ export function ClientsPage() {
         />
       )}
       {listView !== null && isDefaultOpen && (
-        <DialogFrame
-          title={t("ui.clients.default_permission_title")}
-          icon="lock"
-          isDirty={isDefaultDirty}
+        <DefaultPermissionModal
+          listView={listView}
+          devices={managedDevices}
+          onSaved={(view) => {
+            resource.setData(view);
+            setIsDefaultOpen(false);
+          }}
           onClose={() => {
             setIsDefaultOpen(false);
           }}
-        >
-          <p className="field_hint">
-            {t("ui.clients.default_permission_hint")}
-          </p>
-          <ClientPermissionForm
-            hint={t("ui.clients.default_permission_apply_hint")}
-            kinds={listView.permission_kinds}
-            rows={listView.permission_rows}
-            defaultValue={defaultPermissionOf(listView)}
-            applied={defaultPermissionOf(listView)}
-            devices={managedDevices}
-            canFollowDefault={false}
-            onDirtyChange={setIsDefaultDirty}
-            onSave={saveDefaultPermission}
-            onCancel={() => {
-              setIsDefaultOpen(false);
-            }}
-          />
-        </DialogFrame>
+        />
       )}
       {confirm.modal}
     </div>

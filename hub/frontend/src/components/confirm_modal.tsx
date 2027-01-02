@@ -1,5 +1,4 @@
-import { DialogLayer } from "./dialog_layer";
-import { Icon } from "./icon";
+import { DialogFrame } from "./dialog_frame";
 import { t, useLanguage } from "../i18n";
 
 import "./confirm_modal.css";
@@ -55,37 +54,14 @@ export function ConfirmModal({
   useLanguage();
 
   return (
-    <DialogLayer label={title} onDismiss={onCancel}>
-      <div className="confirm_modal">
-        <div className="confirm_head">
-          <Icon name="alert" size={16} />
-          <h2>{title}</h2>
-        </div>
-        {(body !== "" || detail !== "") && (
-          <div className="confirm_body">
-            {body !== "" && <p>{body}</p>}
-            {items.length > 0 && (
-              <ul className="confirm_items">
-                {items.map((item) => (
-                  <li key={item}>{item}</li>
-                ))}
-              </ul>
-            )}
-            {question !== "" && <p>{question}</p>}
-            {detail !== "" && (
-              <p
-                className={
-                  isDanger
-                    ? "confirm_detail confirm_detail--danger"
-                    : "confirm_detail"
-                }
-              >
-                {detail}
-              </p>
-            )}
-          </div>
-        )}
-        <div className="confirm_foot">
+    <DialogFrame
+      title={title}
+      icon="alert"
+      className="dialog--narrow"
+      hasHeadClose={false}
+      onClose={onCancel}
+      foot={
+        <>
           <button type="button" className="button" onClick={onCancel}>
             {cancelLabel ?? t("ui.confirm.cancel")}
           </button>
@@ -98,8 +74,33 @@ export function ConfirmModal({
           >
             {confirmLabel}
           </button>
+        </>
+      }
+    >
+      {(body !== "" || detail !== "") && (
+        <div className="confirm_text">
+          {body !== "" && <p>{body}</p>}
+          {items.length > 0 && (
+            <ul className="confirm_items">
+              {items.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          )}
+          {question !== "" && <p>{question}</p>}
+          {detail !== "" && (
+            <p
+              className={
+                isDanger
+                  ? "confirm_detail confirm_detail--danger"
+                  : "confirm_detail"
+              }
+            >
+              {detail}
+            </p>
+          )}
         </div>
-      </div>
-    </DialogLayer>
+      )}
+    </DialogFrame>
   );
 }

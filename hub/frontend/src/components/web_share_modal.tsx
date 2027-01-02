@@ -116,7 +116,7 @@ export function WebShareModal({
     ) : (
       <button
         type="button"
-        className="button button--primary button--commit"
+        className="button button--primary"
         onClick={onClose}
       >
         <Icon name="check" size={14} />
