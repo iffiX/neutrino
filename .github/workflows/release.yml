@@ -92,8 +92,8 @@ jobs:
 
   # The Go programs of every target, built once: neutrino_transport from
   # transport/ and neutrino_ssh_server from agent/sshserver/, static, with
-  # the version stamped, and tailscaled and tailscale from Tailscale's pinned
-  # source. Every package job of a target downloads its
+  # the version stamped, tailscaled and tailscale from Tailscale's pinned
+  # source, and the AI gateway from CLIProxyAPI's. Every package job of a target downloads its
   # go_<target> artifact into dist/go/<target>/ and carries the same files.
   go_programs:
     name: Go programs (${{ matrix.target }})
@@ -125,6 +125,7 @@ jobs:
             transport/go.sum
             agent/sshserver/go.sum
             third_party/cliproxyapi/go.sum
+            third_party/cliproxyapi/gateway/go.sum
 
       - uses: actions/setup-python@v7
         with:
@@ -136,6 +137,8 @@ jobs:
 
       - if: hashFiles('agent/sshserver/go.mod') != ''
         run: python3 packaging/build/build_ssh_server.py --target ${{ matrix.target }} --output-dir dist
+
+      - run: python3 packaging/build/build_gateway.py --target ${{ matrix.target }} --output-dir dist
 
       # The AI gateway's plugins, into dist/go/<target>/plugins/.
       - run: python3 packaging/build/build_gateway_plugin.py --target ${{ matrix.target }} --output-dir dist

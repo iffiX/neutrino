@@ -45,9 +45,6 @@ def _archive(url):
     exe = ".exe" if "windows" in url else ""
     if "Xray" in url:
         return _zip({f"xray{exe}": b"xray", "geoip.dat": b"db", "wintun.dll": b"x"})
-    if "CLIProxyAPI" in url:
-        names = {f"cli-proxy-api{exe}": b"gateway", "LICENSE": b"l"}
-        return _zip(names) if url.endswith(".zip") else _tarball(names)
     if "netbird" in url:
         return _tarball({f"netbird{exe}": b"client", "LICENSE": b"l"})
     if "fatedier/frp" in url:
@@ -90,7 +87,7 @@ def go_programs(monkeypatch, tmp_path):
             target.mkdir(parents=True)
             suffix = ".exe" if os_name == "windows" else ""
             (target / f"neutrino_transport{suffix}").write_bytes(b"transport")
-            for name in ("tailscaled", "tailscale"):
+            for name in ("tailscaled", "tailscale", "cli-proxy-api"):
                 (target / f"{name}{suffix}").write_bytes(name.encode())
             for name in hub_assets.plugin_names(os_name):
                 (target / "plugins").mkdir(exist_ok=True)
@@ -169,7 +166,6 @@ def test_the_linux_rows_are_the_files_the_linux_constants_name():
     from neutrino_hub.modules.easytier import constants as easytier
     from neutrino_hub.modules.netbird import constants as netbird
     from neutrino_hub.modules.xray import constants as xray
-    from neutrino_hub.modules.cliproxyapi import constants as cliproxyapi
 
     for machine in ("amd64", "arm64"):
         assert hub_assets.pinned("xray", "linux", machine) == (
@@ -193,18 +189,13 @@ def test_the_linux_rows_are_the_files_the_linux_constants_name():
             ),
             easytier.EASYTIER_SHA256[machine],
         )
-        url, _digest = hub_assets.pinned("cliproxyapi", "linux", machine)
-        assert url == cliproxyapi.CLIPROXYAPI_DOWNLOAD_URL.format(
-            version=cliproxyapi.CLIPROXYAPI_VERSION,
-            asset_arch=cliproxyapi.CLIPROXYAPI_ASSET_ARCHITECTURES[machine],
-        )
 
 
 @pytest.mark.feature("proxy")
 def test_every_asset_that_names_a_version_names_its_own():
     """xray's, tun2socks's and cloudflared's assets name no version; every
     other release names its own."""
-    for program in ("cliproxyapi", "netbird", "easytier", "frp"):
+    for program in ("netbird", "easytier", "frp"):
         module, prefix, _files = hub_assets.HUB_ASSET_PROGRAMS[program]
         version, assets = hub_assets._runtime(
             module, f"{prefix}_VERSION", f"{prefix}_ASSETS"
@@ -241,6 +232,7 @@ def test_linux_takes_its_programs_and_the_plugins_and_nothing_beside_them(
     ]
     assert (tmp_path / "neutrino_transport").read_bytes() == b"transport"
     assert (tmp_path / "tailscaled").read_bytes() == b"tailscaled"
+    assert (tmp_path / "cli-proxy-api").read_bytes() == b"cli-proxy-api"
     assert (tmp_path / "easytier-core").read_bytes() == b"engine"
     assert (tmp_path / "frpc").read_bytes() == b"frp client"
     assert (tmp_path / "cloudflared").read_bytes() == b"tunnel client"
@@ -297,8 +289,6 @@ def test_an_intel_mac_takes_the_x86_64_builds(tmp_path, fetched):
     assert fetched == [
         "https://github.com/XTLS/Xray-core/releases/download/"
         "v26.3.27/Xray-macos-64.zip",
-        "https://github.com/router-for-me/CLIProxyAPI/releases/download/"
-        "v8.1.43/CLIProxyAPI_8.1.43_darwin_amd64.tar.gz",
         "https://github.com/netbirdio/netbird/releases/download/"
         "v0.78.1/netbird_0.78.1_darwin_amd64.tar.gz",
         "https://github.com/EasyTier/EasyTier/releases/download/"
@@ -360,7 +350,6 @@ def test_windows_takes_the_executables_and_easytiers_tun_driver(tmp_path, fetche
     assert [path.name for path in written] == hub_assets.carried_names("windows")
     assert hub_assets.carried_names("windows") == [
         "xray.exe",
-        "cli-proxy-api.exe",
         "netbird.exe",
         "easytier-core.exe",
         "easytier-cli.exe",
@@ -371,6 +360,7 @@ def test_windows_takes_the_executables_and_easytiers_tun_driver(tmp_path, fetche
         "neutrino_transport.exe",
         "tailscaled.exe",
         "tailscale.exe",
+        "cli-proxy-api.exe",
         "neutrino-incremental.dll",
     ]
     assert (tmp_path / "wintun.dll").read_bytes() == b"tun"

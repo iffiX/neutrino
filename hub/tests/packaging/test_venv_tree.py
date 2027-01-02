@@ -436,6 +436,7 @@ def _expected_licenses(os_name, *, is_agent_carried):
 
     names = {
         "cliproxyapi.txt",
+        "cliproxyapi_notices.txt",
         "easytier.txt",
         "frp.txt",
         "cloudflared.txt",

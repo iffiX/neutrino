@@ -1,14 +1,14 @@
 """The programs and databases a hub package carries beside the hub.
 
-xray, cli-proxy-api, netbird, easytier-core, easytier-cli, frpc and
+xray, netbird, easytier-core, easytier-cli, frpc and
 cloudflared, and on macOS and Windows tun2socks, each taken out of its own
 upstream release, or for a release that publishes the program itself as its
 asset taken as it is, for one
 system and machine and checked against the hash the hub's module states in
 its ``<MODULE>_ASSETS`` table, and the v2fly geodata. The Linux packages put
 the programs under ``/opt/neutrino/hub/bin``, the macOS and Windows packages
-beside ``nhub``, and the AI gateway's plugins, which the release builds from
-this repository, in a ``plugins`` folder of that directory; on Windows
+beside ``nhub``. The AI gateway, cli-proxy-api, and its plugins are built by
+the release, the plugins into a ``plugins`` folder of that directory; on Windows
 ``wintun.dll`` comes out of EasyTier's archive with them, and tun2socks opens
 its device with that same driver. The
 client's Windows package takes its tun2socks from the same pin, which
@@ -40,11 +40,6 @@ HUB_ROOT = Path(__file__).resolve().parents[2] / "hub"
 # constants there, and the files taken out of its archive.
 HUB_ASSET_PROGRAMS = {
     "xray": ("neutrino_hub.modules.xray.constants", "XRAY", ("xray",)),
-    "cliproxyapi": (
-        "neutrino_hub.modules.cliproxyapi.constants",
-        "CLIPROXYAPI",
-        ("cli-proxy-api",),
-    ),
     "netbird": ("neutrino_hub.modules.netbird.constants", "NETBIRD", ("netbird",)),
     "easytier": (
         "neutrino_hub.modules.easytier.constants",
@@ -61,9 +56,15 @@ HUB_ASSET_PROGRAMS = {
 }
 # The Go programs every hub package carries, built by the release into
 # ``dist/go/<os>-<machine>/``: the transport, which holds the agent port,
-# from this repository (packaging/shared/go_build.py), and tailscaled and its
-# CLI from Tailscale's pinned source (packaging/build/build_tailscale.py).
-HUB_ASSET_GO_PROGRAMS = ("neutrino_transport", "tailscaled", "tailscale")
+# from this repository (packaging/shared/go_build.py), tailscaled and its
+# CLI from Tailscale's pinned source (packaging/build/build_tailscale.py), and
+# the AI gateway from CLIProxyAPI's (packaging/build/build_gateway.py).
+HUB_ASSET_GO_PROGRAMS = (
+    "neutrino_transport",
+    "tailscaled",
+    "tailscale",
+    "cli-proxy-api",
+)
 HUB_ASSET_GO_DIR = Path("dist") / "go"
 # The module whose table names the AI gateway's plugins. The release builds
 # each library into ``dist/go/<os>-<machine>/plugins/``
@@ -98,7 +99,6 @@ HUB_ASSET_GEODATA_MODULE = "neutrino_hub.modules.xray.constants"
 # beside them, and of the geodata.
 HUB_ASSET_LICENSES = {
     "xray": "xray_core.txt",
-    "cliproxyapi": "cliproxyapi.txt",
     "netbird": "netbird.txt",
     "easytier": "easytier.txt",
     "frp": "frp.txt",
@@ -106,9 +106,15 @@ HUB_ASSET_LICENSES = {
     "tun2socks": PACKAGING_TUN2SOCKS_LICENSE,
 }
 HUB_ASSET_WINDOWS_EXTRA_LICENSES = {"wintun.dll": "wintun.txt"}
-# The notice of the Go modules compiled into the transport, and Tailscale's
-# licence.
-HUB_ASSET_GO_LICENSES = ("go_notices.txt", "tailscale.txt")
+# The notice of the Go modules compiled into the transport and the AI gateway's
+# plugins, Tailscale's licence, and CLIProxyAPI's with the notice of its
+# modules.
+HUB_ASSET_GO_LICENSES = (
+    "go_notices.txt",
+    "tailscale.txt",
+    "cliproxyapi.txt",
+    "cliproxyapi_notices.txt",
+)
 HUB_ASSET_GEODATA_LICENSES = ("v2fly_geoip.txt", "v2fly_domain_list_community.txt")
 HUB_ASSET_FETCH_TIMEOUT_S = 300
 
@@ -342,8 +348,8 @@ def stage_go_programs(
         if not source.is_file():
             raise SystemExit(
                 f"{source} is not there; the release builds it with "
-                "packaging/build/build_transport.py and "
-                "packaging/build/build_tailscale.py before the hub's package"
+                "packaging/build/build_transport.py, build_tailscale.py and "
+                "build_gateway.py before the hub's package"
             )
         target = binaries / name
         target.write_bytes(source.read_bytes())
