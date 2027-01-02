@@ -827,13 +827,14 @@ class AiModelDefaultPriceView(BaseModel):
 
 
 class AiModelSourceView(BaseModel):
-    """An account or a stored provider that serves a name, and the price its records of the name are priced at."""
+    """An account or a stored provider that serves a name, the price its records of the name are priced at, and whether its model makes pictures or video, or no text."""
 
     origin: str
     id: str
     name: str
     account_label: str = ""
     price: AiModelDefaultPriceView | None = None
+    is_media_model: bool = False
 
 
 class AiCloudModelView(BaseModel):

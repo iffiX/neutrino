@@ -878,6 +878,8 @@ export interface AiModelSourceView {
   /** The price the source's records of the name are priced at; null while
    * it has none. */
   price: AiModelDefaultPrice | null;
+  /** Whether its model makes pictures or video, or no text. */
+  is_media_model: boolean;
 }
 
 /** A cloud name the gateway serves, with the context length the AI tools

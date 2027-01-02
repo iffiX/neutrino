@@ -8,9 +8,13 @@ import type {
 
 /** Where each served model can be tested, and what a source is called. */
 
-/** Every served name, by name. */
+/** Every served name a test can read the answer of, by name: one whose
+ * sources all serve a model of pictures or video is left out. */
 export function testModels(view: AiModelResponse): string[] {
-  const names = [...view.cloud, ...view.engine].map((row) => row.model);
+  const cloud = view.cloud.filter(
+    (row) => row.sources.length === 0 || row.sources.some(isTested),
+  );
+  const names = [...cloud, ...view.engine].map((row) => row.model);
   return [...new Set(names)].sort((a, b) => a.localeCompare(b));
 }
 
@@ -23,7 +27,7 @@ export function testSources(
   const stored =
     view.cloud.find((row) => row.model === model)?.sources ?? engine?.sources;
   return [
-    ...(stored ?? []).map(storedSource),
+    ...(stored ?? []).filter(isTested).map(storedSource),
     ...(engine?.machines ?? []).map((machine) => ({
       origin: "engine" as const,
       id: `${machine.module}:${machine.device_id}`,
@@ -32,6 +36,10 @@ export function testSources(
       module: machine.module,
     })),
   ];
+}
+
+function isTested(source: AiModelSourceView): boolean {
+  return !source.is_media_model;
 }
 
 function storedSource(source: AiModelSourceView): AiTestSource {
