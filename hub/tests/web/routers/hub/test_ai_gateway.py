@@ -298,6 +298,7 @@ def plugin_client(model_client, monkeypatch):
     monkeypatch.setattr(
         CliproxyApiAccountClient, "loaded_plugins", lambda self: model_client.loaded
     )
+    monkeypatch.setattr(CliproxyApiAccountClient, "list_accounts", lambda self: [])
     model_client.switched = []
     monkeypatch.setattr(
         CliproxyApiConfigApplier,
