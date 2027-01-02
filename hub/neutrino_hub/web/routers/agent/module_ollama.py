@@ -1,7 +1,7 @@
 """The Ollama block: where the module stands, its settings, its models and its pulls.
 
 The module's configuration is its settings, ``{keep_alive, context_length,
-gpus}``, which the hub keeps in ``config/devices/<id>/ollama.json`` beside
+answers, gpus}``, which the hub keeps in ``config/devices/<id>/ollama.json`` beside
 ``kept_models``, the models a person loaded (agent/modules/ollama.md, "The
 settings are the hub's"). The models are read and changed through Ollama's own API at the
 port its machine reports, which the hub reaches through a forward of its
@@ -176,6 +176,7 @@ def update_settings(
         **context.config,
         "keep_alive": update.keep_alive,
         "context_length": update.context_length,
+        "answers": update.answers,
     }
     if update.gpus is None:
         config.pop("gpus", None)

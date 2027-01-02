@@ -787,6 +787,7 @@
   "ui.ollama.keep_alive_4h": "4시간",
   "ui.ollama.keep_alive_never": "안 함",
   "ui.ollama.context_length": "컨텍스트 길이(토큰)",
+  "ui.ollama.answers": "동시에 답하는 수",
   "ui.ollama.gpus": "GPU",
   "ui.ollama.settings_apply": "설정 적용",
   "ui.ollama.settings_apply_hint": "이 설정으로 Ollama를 다시 시작합니다.",

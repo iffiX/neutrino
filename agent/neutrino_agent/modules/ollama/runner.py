@@ -232,7 +232,7 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
         """Take the settings the state names, whose context length the model list carries.
 
         Args:
-            config: ``{keep_alive, context_length, gpus}``.
+            config: ``{keep_alive, context_length, answers, gpus}``.
         """
         self._config = OllamaConfig.from_dict(config)
 
@@ -347,7 +347,7 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
         """Check the settings against their choices.
 
         Args:
-            config: The desired configuration, ``{keep_alive, context_length, gpus}``.
+            config: The desired configuration, ``{keep_alive, context_length, answers, gpus}``.
 
         Raises:
             ModuleApplyError: ``config_invalid {field}``.
@@ -358,7 +358,7 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
         """Write the service with the settings and run the server, at most 60 seconds until it answers.
 
         Args:
-            config: The desired configuration, ``{keep_alive, context_length, gpus}``.
+            config: The desired configuration, ``{keep_alive, context_length, answers, gpus}``.
 
         Raises:
             ModuleApplyError: ``apply_failed {detail}`` when the service
@@ -370,7 +370,7 @@ class OllamaModuleRunner(ServiceAccountData, ModuleRunner):
         """Write the service under ``stopped``, neither enabled nor started.
 
         Args:
-            config: The desired configuration, ``{keep_alive, context_length, gpus}``.
+            config: The desired configuration, ``{keep_alive, context_length, answers, gpus}``.
 
         Raises:
             ModuleApplyError: As :meth:`apply` does.

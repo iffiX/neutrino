@@ -938,6 +938,7 @@ other times.
 | `ui.ollama.keep_alive` | Idle unload time | 空闲多久后移出内存 |
 | `ui.ollama.keep_alive_5m`, `_30m`, `_1h`, `_4h`, `_never` | 5 minutes, 30 minutes, 1 hour, 4 hours, Never | 5 分钟、30 分钟、1 小时、4 小时、从不 |
 | `ui.ollama.context_length`, a number field, its unit in the label as **Memory (GiB)** has it | Context length (tokens) | 上下文长度（token） |
+| `ui.ollama.answers`, how many requests a model answers at once | Answers at once | 同时答几个 |
 | `ui.ollama.gpus` | GPUs | GPU |
 | `ui.ollama.settings_apply` | Apply settings | 应用设置 |
 | `ui.ollama.settings_apply_hint` | Restarts Ollama with these settings. | 用这些设置重启 Ollama。 |

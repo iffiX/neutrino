@@ -787,6 +787,7 @@
   "ui.ollama.keep_alive_4h": "4 часа",
   "ui.ollama.keep_alive_never": "Никогда",
   "ui.ollama.context_length": "Длина контекста (токены)",
+  "ui.ollama.answers": "Ответов одновременно",
   "ui.ollama.gpus": "GPU",
   "ui.ollama.settings_apply": "Применить настройки",
   "ui.ollama.settings_apply_hint": "Перезапускает Ollama с этими настройками.",

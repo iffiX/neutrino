@@ -205,6 +205,20 @@ def test_the_default_context_length_joins_the_job():
     )
     assert job["EnvironmentVariables"]["OLLAMA_CONTEXT_LENGTH"] == "65536"
     assert job["EnvironmentVariables"]["OLLAMA_KEEP_ALIVE"] == "30m"
+    assert "OLLAMA_NUM_PARALLEL" not in job["EnvironmentVariables"]
+
+
+def test_two_answers_at_once_reload_the_job_and_one_leaves_it(tmp_path):
+    applier = _applier(tmp_path, FakeLaunchd())
+    applier.apply(
+        port=11434, environment=OllamaConfig.from_dict({}).environment("darwin")
+    )
+    answers = [
+        OllamaConfig.from_dict({"answers": count}).environment("darwin")
+        for count in (1, 2)
+    ]
+    assert applier.apply(port=11434, environment=answers[0]) == "unchanged"
+    assert applier.apply(port=11434, environment=answers[1]) == "restarted"
 
 
 def test_the_settings_variables_join_the_job_and_reload_it(tmp_path):

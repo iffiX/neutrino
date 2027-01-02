@@ -5,6 +5,7 @@ import type {
   EngineExpertSetting,
   EngineExpertValue,
   EngineSettingsUpdate,
+  LocalEngineDeviceView,
   OllamaDeviceView,
   OllamaGpuSetting,
 } from "./api_types";
@@ -31,7 +32,7 @@ export interface EngineFieldsDraft {
  * a tick per GPU of the report, every card ticked while no list is stored,
  * otherwise the stored card at the same place and of the same vendor, a
  * card the list does not name unticked. */
-export function engineFieldsOf(view: OllamaDeviceView): EngineFieldsDraft {
+export function engineFieldsOf(view: LocalEngineDeviceView): EngineFieldsDraft {
   const stored = view.gpus;
   return {
     keep_alive: view.keep_alive,
@@ -48,7 +49,7 @@ export function engineFieldsOf(view: OllamaDeviceView): EngineFieldsDraft {
 
 /** The GPUs the form lists; none on macOS. */
 export function listedGpus(
-  view: OllamaDeviceView,
+  view: LocalEngineDeviceView,
   platformOs: string,
 ): DeviceGpuInfo[] {
   return platformOs === DARWIN ? [] : view.resources.gpus;
@@ -79,6 +80,16 @@ export function gpuSettings(
     vendor: gpu.vendor,
     is_used: ticks[place] ?? true,
   }));
+}
+
+/** The fields of Ollama. */
+export interface OllamaDraft extends EngineFieldsDraft {
+  answers: number;
+}
+
+/** What Ollama's form starts from. */
+export function ollamaDraftOf(view: OllamaDeviceView): OllamaDraft {
+  return { ...engineFieldsOf(view), answers: view.answers };
 }
 
 /** Each expert setting's field text; null on automatic. */

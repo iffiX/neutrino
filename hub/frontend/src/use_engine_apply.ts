@@ -5,12 +5,12 @@ import { isFailing, useSettledApply } from "./use_settled_apply";
 import type { ReportedModule } from "./use_settled_apply";
 import type {
   ApplyResult,
-  OllamaDeviceView,
-  OllamaSettingsUpdate,
+  LocalEngineDeviceView,
+  LocalEngineSettingsUpdate,
 } from "./api_types";
 
 /** A local engine's settings, without the machine they are for. */
-export type EngineSettings = Omit<OllamaSettingsUpdate, "device_id">;
+export type EngineSettings = Omit<LocalEngineSettingsUpdate, "device_id">;
 
 /** The apply of a local engine's settings. */
 export interface EngineApply {
@@ -40,7 +40,7 @@ export interface EngineApply {
  * Returns:
  *   The apply's state and its presses.
  */
-export function useEngineApply<V extends OllamaDeviceView>(
+export function useEngineApply<V extends LocalEngineDeviceView>(
   deviceId: string,
   basePath: string,
   saved: V,

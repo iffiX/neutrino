@@ -2,10 +2,12 @@
 
 What these pin: ``keep_alive`` is one of the five choices, ``30m`` while the
 configuration names none; ``context_length`` a whole number from 4096 to
-262144, 65536 while the configuration names none; ``gpus`` is absent or a
-list of ``{vendor, is_used}``; anything else is refused ``config_invalid
-{field}``. The variables: ``OLLAMA_KEEP_ALIVE`` and
-``OLLAMA_CONTEXT_LENGTH`` always, on every system; for each group of cards,
+262144, 65536 while the configuration names none; ``answers`` 1, 2 or 4, 1
+while the configuration names none; ``gpus`` is absent or a list of
+``{vendor, is_used}``; anything else is refused ``config_invalid {field}``.
+The variables: ``OLLAMA_KEEP_ALIVE`` and ``OLLAMA_CONTEXT_LENGTH`` always,
+on every system; ``OLLAMA_NUM_PARALLEL`` for 2 and 4 answers at once, on
+every system, and never for 1; for each group of cards,
 ``CUDA_VISIBLE_DEVICES`` for NVIDIA's with ``CUDA_DEVICE_ORDER``,
 ``ROCR_VISIBLE_DEVICES`` for AMD's and ``GGML_VK_VISIBLE_DEVICES`` for every
 card that is neither NVIDIA's nor Apple's, the places of the used cards
@@ -40,6 +42,27 @@ def test_a_context_length_within_the_bounds_is_taken_as_a_number(context_length)
     assert config.environment("linux")["OLLAMA_CONTEXT_LENGTH"] == str(context_length)
 
 
+@pytest.mark.parametrize("os_name", ["linux", "windows", "darwin"])
+def test_more_than_one_answer_at_once_sets_its_variable(os_name):
+    for answers in (2, 4):
+        config = OllamaConfig.from_dict({"answers": answers})
+        config.validate()
+        assert config.environment(os_name) == {
+            "OLLAMA_KEEP_ALIVE": "30m",
+            "OLLAMA_CONTEXT_LENGTH": "65536",
+            "OLLAMA_NUM_PARALLEL": str(answers),
+        }
+
+
+@pytest.mark.parametrize("os_name", ["linux", "windows", "darwin"])
+def test_one_answer_at_once_starts_the_server_as_no_setting_does(os_name):
+    config = OllamaConfig.from_dict({"answers": 1})
+    config.validate()
+    assert config.environment(os_name) == OllamaConfig.from_dict({}).environment(
+        os_name
+    )
+
+
 @pytest.mark.parametrize("keep_alive", ["5m", "30m", "1h", "4h", "-1"])
 def test_each_choice_is_taken_as_ollama_spells_it(keep_alive):
     config = OllamaConfig.from_dict({"keep_alive": keep_alive})
@@ -59,6 +82,13 @@ def test_each_choice_is_taken_as_ollama_spells_it(keep_alive):
         ({"context_length": 65536.0}, "context_length"),
         ({"context_length": True}, "context_length"),
         ({"context_length": None}, "context_length"),
+        ({"answers": 0}, "answers"),
+        ({"answers": 3}, "answers"),
+        ({"answers": 8}, "answers"),
+        ({"answers": "2"}, "answers"),
+        ({"answers": 2.0}, "answers"),
+        ({"answers": True}, "answers"),
+        ({"answers": None}, "answers"),
         ({"gpus": "all"}, "gpus"),
         ({"gpus": [{"vendor": "nvidia"}]}, "gpus"),
         ({"gpus": [{"vendor": "nvidia", "is_used": "yes"}]}, "gpus"),
@@ -113,7 +143,7 @@ def test_an_unnamed_vendor_counts_among_the_vulkan_cards():
     assert gpu_environment(gpus) == {"GGML_VK_VISIBLE_DEVICES": "0"}
 
 
-def test_macos_takes_the_idle_time_and_the_context_length_alone():
+def test_macos_takes_no_gpu_variable():
     config = OllamaConfig.from_dict(
         {"keep_alive": "1h", "context_length": 32768, "gpus": [_gpu("apple", False)]}
     )

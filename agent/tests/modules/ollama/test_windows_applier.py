@@ -402,6 +402,22 @@ def test_the_default_context_length_is_set_in_the_script():
     lines = script.split("\r\n")
     assert 'set "OLLAMA_CONTEXT_LENGTH=65536"' in lines
     assert lines.index('set "OLLAMA_CONTEXT_LENGTH=65536"') < len(lines) - 2
+    assert "OLLAMA_NUM_PARALLEL" not in script
+
+
+def test_two_answers_at_once_restart_the_server_and_one_leaves_the_script(tmp_path):
+    applier = _applier(tmp_path, FakeHost())
+    applier.apply(
+        port=11434, environment=OllamaConfig.from_dict({}).environment("windows")
+    )
+    answers = [
+        OllamaConfig.from_dict({"answers": count}).environment("windows")
+        for count in (1, 2)
+    ]
+    assert applier.apply(port=11434, environment=answers[0]) == "unchanged"
+    assert applier.apply(port=11434, environment=answers[1]) == "restarted"
+    with open(applier.script_path, encoding="utf-8") as stream:
+        assert 'set "OLLAMA_NUM_PARALLEL=2"' in stream.read()
 
 
 def test_no_profile_with_the_app_is_no_copy(tmp_path):
