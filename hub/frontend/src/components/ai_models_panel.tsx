@@ -20,7 +20,7 @@ import {
 import { sortedByUsage } from "../ai_usage_sort";
 import { apiPost, describeError } from "../api_client";
 import { formatCompact } from "../format_compact";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { moduleTitle } from "../module_title";
 import { useApiResource } from "../use_api_resource";
 import { HUB_EVENT_AI_USAGE, HUB_EVENT_CONFIG } from "../use_hub_events";
@@ -480,17 +480,13 @@ function ModelDialog({ row, onSaved, onCancel }: ModelDialogProps) {
 
   return (
     <DialogFrame
-      title={t("ui.ai.model_configure_title", { model: row.model })}
-      hasHeadClose={false}
+      title={titleText("ui.ai.model_configure_title", { model: row.model })}
+      icon="settings"
       onClose={onCancel}
       isDirty={isChanged}
       foot={
         <>
-          <button
-            type="button"
-            className="button button--ghost"
-            onClick={onCancel}
-          >
+          <button type="button" className="button" onClick={onCancel}>
             {t("ui.ai.cancel")}
           </button>
           <button
@@ -652,8 +648,14 @@ function ModelDetailsDialog({
 
   return (
     <DialogFrame
-      title={t("ui.ai.model_details_title", { model })}
+      title={titleText("ui.ai.model_details_title", { model })}
+      icon="dashboard"
       onClose={onClose}
+      foot={
+        <button type="button" className="button" onClick={onClose}>
+          {t("ui.dialog.close")}
+        </button>
+      }
     >
       <span className="ai_model_details_range faint">
         {t(RANGE_WORD_KEYS[range])}

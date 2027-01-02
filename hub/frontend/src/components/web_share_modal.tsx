@@ -104,23 +104,23 @@ export function WebShareModal({
 
   const foot =
     created === null ? (
-      <button
-        type="button"
-        className="button button--primary button--commit"
-        disabled={isBusy || !isReady}
-        onClick={() => void create()}
-      >
-        {isBusy ? <Spinner size={13} /> : <Icon name="check" size={14} />}
-        {t("ui.clients.generate_link")}
-      </button>
+      <>
+        <button type="button" className="button" onClick={onClose}>
+          {t("ui.confirm.cancel")}
+        </button>
+        <button
+          type="button"
+          className="button button--primary button--commit"
+          disabled={isBusy || !isReady}
+          onClick={() => void create()}
+        >
+          {isBusy ? <Spinner size={13} /> : <Icon name="check" size={14} />}
+          {t("ui.clients.generate_link")}
+        </button>
+      </>
     ) : (
-      <button
-        type="button"
-        className="button button--primary button--commit"
-        onClick={onClose}
-      >
-        <Icon name="check" size={14} />
-        {t("ui.clients.done")}
+      <button type="button" className="button" onClick={onClose}>
+        {t("ui.dialog.close")}
       </button>
     );
 

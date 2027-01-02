@@ -59,23 +59,23 @@ export function AgentLinkModal({ onClose }: AgentLinkModalProps) {
       onClose={onClose}
       foot={
         enrollment === null ? (
-          <button
-            type="button"
-            className="button button--primary button--commit"
-            disabled={isBusy}
-            onClick={() => void generate()}
-          >
-            {isBusy ? <Spinner size={13} /> : <Icon name="link" size={14} />}
-            {t("ui.devices.generate_link")}
-          </button>
+          <>
+            <button type="button" className="button" onClick={onClose}>
+              {t("ui.confirm.cancel")}
+            </button>
+            <button
+              type="button"
+              className="button button--primary button--commit"
+              disabled={isBusy}
+              onClick={() => void generate()}
+            >
+              {isBusy ? <Spinner size={13} /> : <Icon name="link" size={14} />}
+              {t("ui.devices.generate_link")}
+            </button>
+          </>
         ) : (
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={onClose}
-          >
-            <Icon name="check" size={14} />
-            {t("ui.clients.done")}
+          <button type="button" className="button" onClick={onClose}>
+            {t("ui.dialog.close")}
           </button>
         )
       }

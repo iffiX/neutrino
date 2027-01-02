@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { ApplyBar } from "./apply_bar";
 import { ContainersRunSettings } from "./containers_run_settings";
-import { DialogLayer } from "./dialog_layer";
+import { DialogFrame } from "./dialog_frame";
 import { DirectoryPickerModal } from "./directory_picker_modal";
 import { JournalPanel } from "./journal_panel";
 import { ErrorPanel } from "./error_panel";
@@ -21,7 +21,7 @@ import {
   describeCode,
   describeError,
 } from "../api_client";
-import { t, useLanguage } from "../i18n";
+import { asName, t, useLanguage } from "../i18n";
 import { moduleTitle } from "../module_title";
 import { MACHINE_RUN_OS } from "../podman_machine";
 import { useApiResource } from "../use_api_resource";
@@ -1102,48 +1102,39 @@ function ContainerShellModal({
   const [failedCode, setFailedCode] = useState<number | null>(null);
   // Escape belongs to the shell.
   return (
-    <DialogLayer label={name} onDismiss={null}>
-      <div className="container_shell">
-        <div className="container_shell_head">
-          <div className="container_shell_title">
-            <Icon name="terminal" size={15} />
-            <span className="container_shell_target">{name}</span>
-          </div>
-          <div className="container_shell_actions">
-            <button
-              type="button"
-              className="button button--small"
-              onClick={onClose}
-            >
-              <Icon name="close" size={13} />
-              {t("ui.containers.shell_close")}
-            </button>
-          </div>
-        </div>
-        <div className="container_shell_surface">
-          <ShellTerminal
-            socketPath={apiPath("/ws/agent/terminal", {
-              device_id: deviceId,
-              container: name,
-            })}
-            onExit={(code) => {
-              // A clean exit closes like every other terminal here; a
-              // failing shell stays, because its last words are the
-              // diagnosis.
-              if (code === 0) {
-                onClose();
-              } else {
-                setFailedCode(code ?? -1);
-              }
-            }}
-          />
-        </div>
-        {failedCode !== null && (
-          <div className="container_shell_status container_shell_status--warn">
-            {t("ui.containers.shell_failed", { code: failedCode })}
-          </div>
-        )}
-      </div>
-    </DialogLayer>
+    <DialogFrame
+      title={`${t("ui.module_title.terminal")} ${asName(name)}`}
+      icon="terminal"
+      className="container_shell"
+      onClose={null}
+      foot={
+        <>
+          {failedCode !== null && (
+            <span className="dialog_stage container_shell_failed">
+              {t("ui.containers.shell_failed", { code: failedCode })}
+            </span>
+          )}
+          <button type="button" className="button" onClick={onClose}>
+            {t("ui.containers.shell_close")}
+          </button>
+        </>
+      }
+    >
+      <ShellTerminal
+        socketPath={apiPath("/ws/agent/terminal", {
+          device_id: deviceId,
+          container: name,
+        })}
+        onExit={(code) => {
+          // A clean exit closes like every other terminal here; a failing
+          // shell stays, because its last words are the diagnosis.
+          if (code === 0) {
+            onClose();
+          } else {
+            setFailedCode(code ?? -1);
+          }
+        }}
+      />
+    </DialogFrame>
   );
 }

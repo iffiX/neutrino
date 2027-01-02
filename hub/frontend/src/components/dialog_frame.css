@@ -26,6 +26,10 @@
     0 30px 80px -30px var(--color-shadow);
 }
 
+.dialog--narrow {
+  width: min(460px, 100%);
+}
+
 .dialog--wide {
   width: min(1100px, 100%);
   height: min(760px, 100%);
@@ -50,14 +54,27 @@
   color: var(--color-text-muted);
 }
 
+.dialog_title svg {
+  flex: none;
+}
+
 /* Every dialog's title: the grey label of a section over the head's rule. */
 .dialog_title h2 {
+  min-width: 0;
   margin: 0;
   color: var(--color-text-muted);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.09em;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+/* A name inside a title keeps its case. */
+.dialog_title_name {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .dialog_body {
@@ -70,12 +87,28 @@
   overflow-y: auto;
 }
 
+/* A confirmation with a title alone. */
+.dialog_body:empty {
+  display: none;
+}
+
 .dialog_foot {
   display: flex;
   gap: var(--space-3);
   justify-content: flex-end;
   padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--color-border);
+}
+
+/* The running step at the foot's left. */
+.dialog_stage {
+  display: flex;
+  align-self: center;
+  margin-right: auto;
+}
+
+.dialog_stage .spinner_wrap {
+  font-size: 12px;
 }
 
 /* A task's output at the bottom of the dialog that started it. */

@@ -167,6 +167,6 @@ def test_the_form_is_a_dialog_in_the_shared_frame():
 
     assert "<DialogFrame title={" in source
     assert "inline_form" not in source
-    assert "hasHeadClose={false} isDirty={isChanged} onClose={onCancel}" in source
+    assert "isDirty={isChanged} onClose={onCancel}" in source
     assert 'label={t("ui.ai.field_vendor")} isFocused' in source
     assert "disabled={!isReady || !isChanged || isSaving}" in source

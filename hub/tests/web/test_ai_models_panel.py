@@ -194,7 +194,7 @@ def test_cancel_escape_and_the_backdrop_write_nothing():
     dialog = part("function ModelDialog(", "interface ModelDetailsDialogProps")
 
     assert "<DialogFrame" in dialog
-    assert "hasHeadClose={false} onClose={onCancel}" in dialog
+    assert "onClose={onCancel}" in dialog
     assert "onCancel={() => { setConfiguring(null); }}" in source
     assert 't("ui.ai.cancel")' in dialog
 
@@ -279,7 +279,10 @@ def test_the_details_dialog_reads_the_activity_range_and_edits_nothing():
     )
     assert "t(RANGE_WORD_KEYS[range])" in dialog
     assert "<DialogFrame" in dialog
-    assert "hasHeadClose" not in dialog
+    assert (
+        'foot={ <button type="button" className="button" onClick={onClose}> '
+        '{t("ui.dialog.close")} </button> }'
+    ) in dialog
     assert "apiPost" not in dialog
     assert "return `${machine.module}:${machine.device_id}`;" in panel_source()
     assert "counters={upstreams.get(engineId(machine))}" in dialog

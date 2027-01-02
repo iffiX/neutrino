@@ -67,7 +67,6 @@
   "ui.clients.delete_title": "删除 {name}",
   "ui.clients.disable": "停用",
   "ui.clients.disabled": "已停用",
-  "ui.clients.done": "完成",
   "ui.clients.empty": "还没有客户端",
   "ui.clients.empty_hint": "为某个人的客户端程序创建一个链接。",
   "ui.clients.enable": "启用",

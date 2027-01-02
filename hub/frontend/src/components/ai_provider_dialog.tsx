@@ -6,7 +6,7 @@ import { Picker } from "./picker";
 import { VaultPicker } from "./vault_picker";
 import { endpointName, vendorName } from "../ai_provider_labels";
 import { apiPost, describeError } from "../api_client";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import type {
   AiProviderKind,
   AiProviderModel,
@@ -177,11 +177,10 @@ export function AiProviderDialog({
     <DialogFrame
       title={
         isEditing
-          ? t("ui.ai.edit_provider", { name: initial.name })
+          ? titleText("ui.ai.edit_provider", { name: initial.name })
           : t("ui.ai.add_provider")
       }
       icon={isEditing ? "edit" : "plus"}
-      hasHeadClose={false}
       isDirty={isChanged}
       onClose={onCancel}
       foot={

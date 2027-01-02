@@ -7,7 +7,7 @@ import type { PickerOption } from "./picker";
 import { apiPost, describeError } from "../api_client";
 import { copyText } from "../copy_text";
 import { formatTimeAgo } from "../format_duration";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useConfirm } from "../use_confirm";
 import type {
   AiUsageKey,
@@ -164,7 +164,7 @@ export function AiAccessPanel({
 
   const askRevoke = (value: CliproxyApiKeyView, clientName: string | null) => {
     confirm.ask({
-      title: t("ui.ai.revoke_title", { name: value.name }),
+      title: titleText("ui.ai.revoke_title", { name: value.name }),
       body:
         clientName === null
           ? t("ui.ai.revoke_body")

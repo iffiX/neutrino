@@ -7,7 +7,7 @@ import { StatusDot } from "./status_dot";
 import { ToggleSwitch } from "./toggle_switch";
 import { endpointName } from "../ai_provider_labels";
 import { apiPost, describeError } from "../api_client";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useConfirm } from "../use_confirm";
 import type { AiProviderView } from "../api_types";
 
@@ -65,7 +65,7 @@ export function AiSourceProviderRow({
 
   const askDelete = () => {
     confirm.ask({
-      title: t("ui.ai.provider_delete_title", { name: value.name }),
+      title: titleText("ui.ai.provider_delete_title", { name: value.name }),
       body: t("ui.ai.provider_delete_body"),
       confirmLabel: t("ui.ai.delete"),
       onConfirm: () => void handleDelete(),

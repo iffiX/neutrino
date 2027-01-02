@@ -5,7 +5,7 @@ import { ErrorPanel } from "./error_panel";
 import { Icon } from "./icon";
 import { Spinner } from "./spinner";
 import { apiPath, apiPost, describeError } from "../api_client";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
 import { useConfirm } from "../use_confirm";
 import { HUB_EVENT_CONFIG, HUB_EVENT_DEVICE_REPORT } from "../use_hub_events";
@@ -93,7 +93,7 @@ export function FolderSharesPanel({
 
   const askRemove = (share: FolderShareView) => {
     confirm.ask({
-      title: t("ui.samba.folder_remove_title", { name: share.name }),
+      title: titleText("ui.samba.folder_remove_title", { name: share.name }),
       body: t("ui.samba.folder_remove_body", { path: share.path }),
       confirmLabel: t("ui.samba.folder_remove"),
       onConfirm: () => void remove(share),

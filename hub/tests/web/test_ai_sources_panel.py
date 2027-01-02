@@ -237,7 +237,6 @@ def test_the_sign_in_dialog_draws_the_shared_frame():
 
     assert "<DialogFrame title={" in source
     assert "confirm_" not in source
-    assert "hasHeadClose={false}" in source
     foot = source[source.index("foot={") : source.index("</DialogFrame>")]
     assert foot.index('className="button" onClick={dismiss}') < foot.index(
         "button button--primary button--commit"

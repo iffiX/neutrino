@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, FormEvent, ReactNode } from "react";
 
 import { ApplyBar } from "../components/apply_bar";
-import { DialogLayer } from "../components/dialog_layer";
+import { DialogFrame } from "../components/dialog_frame";
 import { ErrorPanel } from "../components/error_panel";
 import { HttpsPanel } from "../components/https_panel";
 import { Icon } from "../components/icon";
@@ -23,6 +23,7 @@ import {
   asLanguage,
   setLanguage,
   t,
+  titleText,
   useLanguage,
 } from "../i18n";
 import { THEMES, asTheme, getThemeChoice, setThemeChoice } from "../theme";
@@ -46,6 +47,7 @@ import type {
   RestoreResult,
 } from "../api_types";
 
+import "../components/confirm_modal.css";
 import "./settings_page.css";
 
 /**
@@ -834,7 +836,7 @@ function RestoreArchiveModal({
         : isReconnecting
           ? "restarting"
           : "applying";
-  const isDismissable = phase === "ask" && !isRestoring;
+  const isDismissable = (phase === "ask" && !isRestoring) || phase === "failed";
 
   useEffect(() => {
     const element = logRef.current;
@@ -868,94 +870,86 @@ function RestoreArchiveModal({
     };
   }, [task.isRunning, task.exitCode]);
 
+  const foot =
+    phase === "ask" ? (
+      <>
+        <button
+          type="button"
+          className="button"
+          onClick={onCancel}
+          disabled={isRestoring}
+        >
+          {t("ui.settings.cancel")}
+        </button>
+        <button
+          type="button"
+          className="button button--primary"
+          onClick={onRestore}
+          disabled={isRestoring || passphrase.length === 0}
+        >
+          {isRestoring ? t("ui.settings.restoring") : t("ui.settings.restore")}
+        </button>
+      </>
+    ) : phase === "failed" ? (
+      <button type="button" className="button" onClick={onCancel}>
+        {t("ui.settings.close")}
+      </button>
+    ) : (
+      <span className="dialog_stage">
+        <Spinner size={18} label={t(RESTORE_PHASE_HINT_KEYS[phase])} />
+      </span>
+    );
+
   return (
-    <DialogLayer
-      label={t("ui.settings.restore_title", { name: file.name })}
-      onDismiss={isDismissable ? onCancel : null}
+    <DialogFrame
+      title={titleText("ui.settings.restore_title", { name: file.name })}
+      icon="upload"
+      className="dialog--narrow"
+      onClose={isDismissable ? onCancel : null}
+      foot={foot}
     >
-      <div className="confirm_modal">
-        <div className="confirm_head">
-          <Icon name="upload" size={16} />
-          <h2>{t("ui.settings.restore_title", { name: file.name })}</h2>
-        </div>
-        <p className="confirm_body">{t("ui.settings.restore_body")}</p>
+      <p className="confirm_text">{t("ui.settings.restore_body")}</p>
 
-        {phase === "ask" && (
-          <>
-            <div className="settings_restore_fields">
-              <label className="field">
-                <span className="field_label">
-                  {t("ui.settings.vault_passphrase")}
-                </span>
-                <PasswordInput
-                  value={passphrase}
-                  onChange={onPassphrase}
-                  autoFocus
-                />
-                <span className="field_hint">
-                  {t("ui.settings.vault_passphrase_hint")}
-                </span>
-              </label>
-              {error !== null && (
-                <div className="notice notice--error">
-                  <Icon name="alert" size={15} />
-                  <div className="notice_body">{error}</div>
-                </div>
-              )}
+      {phase === "ask" && (
+        <>
+          <label className="field">
+            <span className="field_label">
+              {t("ui.settings.vault_passphrase")}
+            </span>
+            <PasswordInput
+              value={passphrase}
+              onChange={onPassphrase}
+              autoFocus
+            />
+            <span className="field_hint">
+              {t("ui.settings.vault_passphrase_hint")}
+            </span>
+          </label>
+          {error !== null && (
+            <div className="notice notice--error">
+              <Icon name="alert" size={15} />
+              <div className="notice_body">{error}</div>
             </div>
-            <div className="confirm_foot">
-              <button
-                type="button"
-                className="button"
-                onClick={onCancel}
-                disabled={isRestoring}
-              >
-                {t("ui.settings.cancel")}
-              </button>
-              <button
-                type="button"
-                className="button button--primary"
-                onClick={onRestore}
-                disabled={isRestoring || passphrase.length === 0}
-              >
-                {isRestoring
-                  ? t("ui.settings.restoring")
-                  : t("ui.settings.restore")}
-              </button>
-            </div>
-          </>
-        )}
+          )}
+        </>
+      )}
 
-        {phase !== "ask" && (
-          <div className="settings_restore_fields">
-            {task.lines.length > 0 && (
-              <pre className="log_output settings_restore_log" ref={logRef}>
-                {stripAnsi(task.lines.join("\n"))}
-              </pre>
-            )}
-            {phase === "failed" ? (
-              <>
-                <div className="notice notice--error">
-                  <Icon name="alert" size={15} />
-                  <div className="notice_body">
-                    {isApplyFailed
-                      ? t("ui.settings.restore_failed_apply")
-                      : t("ui.settings.restore_failed_lost")}
-                  </div>
-                </div>
-                <div className="confirm_foot">
-                  <button type="button" className="button" onClick={onCancel}>
-                    {t("ui.settings.close")}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <Spinner size={18} label={t(RESTORE_PHASE_HINT_KEYS[phase])} />
-            )}
+      {phase !== "ask" && task.lines.length > 0 && (
+        <pre className="log_output settings_restore_log" ref={logRef}>
+          {stripAnsi(task.lines.join("\n"))}
+        </pre>
+      )}
+      {phase === "failed" && (
+        <div className="notice notice--error">
+          <Icon name="alert" size={15} />
+          <div className="notice_body">
+            {isApplyFailed
+              ? t("ui.settings.restore_failed_apply")
+              : t("ui.settings.restore_failed_lost")}
           </div>
-        )}
-      </div>
-    </DialogLayer>
+        </div>
+      )}
+    </DialogFrame>
   );
 }
 

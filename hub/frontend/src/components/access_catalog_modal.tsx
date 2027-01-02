@@ -88,7 +88,6 @@ export function AccessCatalogModal({
       title={t("ui.overlay.add_access")}
       icon="plus"
       className="dialog--wide"
-      hasHeadClose={false}
       headAction={
         <input
           className="input module_catalog_search"

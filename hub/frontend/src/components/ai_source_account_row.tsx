@@ -11,7 +11,7 @@ import { providerLabel } from "../ai_provider_labels";
 import { monthLabel } from "../ai_usage";
 import { apiPost } from "../api_client";
 import { formatTimeAgo } from "../format_duration";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useConfirm } from "../use_confirm";
 import type { StatusTone } from "./status_dot";
 import type {
@@ -84,7 +84,9 @@ export function AiSourceAccountRow({
 
   const askDelete = () => {
     confirm.ask({
-      title: t("ui.ai.account_delete_title", { account: accountLabel(value) }),
+      title: titleText("ui.ai.account_delete_title", {
+        account: accountLabel(value),
+      }),
       body: t("ui.ai.account_delete_body"),
       confirmLabel: t("ui.ai.delete"),
       onConfirm: () => void write("/hub/ai/gateway/account/remove", "delete"),

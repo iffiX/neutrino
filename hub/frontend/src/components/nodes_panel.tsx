@@ -13,7 +13,7 @@ import {
 } from "../api_client";
 import { diffNodeDraft, isNodeChanged } from "../node_draft";
 import { formatBytes } from "../format_bytes";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useDraftSeeding } from "../use_draft_seeding";
 import { useApiResource } from "../use_api_resource";
 import { HUB_EVENT_CONFIG, HUB_EVENT_NODES } from "../use_hub_events";
@@ -250,7 +250,7 @@ export function NodesPanel({ onNodesChanged }: NodesPanelProps) {
 
   const handleRemoveNode = (node: NodeView) => {
     confirm.ask({
-      title: t(TEXT_KEYS.removeTitle, { name: node.name }),
+      title: titleText(TEXT_KEYS.removeTitle, { name: node.name }),
       body: t(TEXT_KEYS.removeBody),
       confirmLabel: t(TEXT_KEYS.removeConfirm),
       onConfirm: () => void removeNode(node),

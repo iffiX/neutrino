@@ -1,42 +1,16 @@
-/* The directory picker: the confirm modal's frame, wide and tall enough for
-   a listing, with the file browser filling it. */
+/* The directory picker: the dialog's frame, wide and tall enough for a
+   listing, with the file browser filling it. */
 
 .directory_picker_modal {
-  display: flex;
-  flex-direction: column;
   width: min(720px, 100%);
-  height: min(620px, calc(100vh - 2 * var(--space-5)));
-  height: min(620px, calc(100dvh - 2 * var(--space-5)));
-  margin: auto;
-  overflow: hidden;
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-accent) 18%, transparent),
-    0 30px 80px -30px var(--color-shadow);
+  height: min(620px, 100%);
 }
 
-.directory_picker_head {
-  display: flex;
-  flex-shrink: 0;
-  gap: var(--space-3);
-  align-items: center;
-  padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--color-border);
+.directory_picker_modal .dialog_body {
+  padding: 0;
 }
 
-/* The title, as every dialog's: the grey label of a section. */
-.directory_picker_head h2 {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-/* The browser's own frame would sit inside this one, so it gives it up. */
+/* The dialog's frame is the browser's frame. */
 .directory_picker_modal .file_browser {
   flex: 1;
   min-height: 0;
@@ -47,4 +21,17 @@
 .directory_picker_modal .file_browser_list {
   flex: 1;
   max-height: none;
+}
+
+/* The folder open, at the foot's left. */
+.directory_picker_path {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

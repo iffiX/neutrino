@@ -8,7 +8,7 @@ import { codeParams } from "../code_params";
 import { formatBytes } from "../format_bytes";
 import { formatTimeAgo } from "../format_duration";
 import { gpuName } from "../ollama_gpus";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useConfirm } from "../use_confirm";
 import { usePolledResource } from "../use_polled_resource";
 import type { MeterTone } from "./meter";
@@ -293,7 +293,9 @@ function OllamaModels({
                 }}
                 onRemove={() => {
                   confirm.ask({
-                    title: t("ui.ollama.remove_title", { name: model.name }),
+                    title: titleText("ui.ollama.remove_title", {
+                      name: model.name,
+                    }),
                     body: t("ui.ollama.remove_body", {
                       size: formatBytes(model.size_bytes),
                     }),

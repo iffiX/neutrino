@@ -1,31 +1,8 @@
-.update_modal_fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-height: 0;
-  padding: 0 var(--space-5) var(--space-4);
-  overflow-y: auto;
-  overflow-wrap: anywhere;
-}
-
 /* Eight lines, whatever it holds, so the dialog keeps its height. */
-.confirm_modal .update_dialog_log {
+.dialog .update_dialog_log {
   flex-shrink: 0;
   height: calc(8 * 1.6em + 2 * var(--space-3) + 2px);
   max-height: none;
-}
-
-.update_dialog_progress {
-  padding-top: var(--space-4);
-}
-
-.update_dialog_foot {
-  align-items: center;
-  justify-content: space-between;
-}
-
-.update_dialog_foot .spinner_wrap {
-  font-size: 12px;
 }
 
 .update_download {

@@ -185,73 +185,18 @@
 /* --- The shell window on one container --- */
 
 .container_shell {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
   width: min(980px, 100%);
   height: min(640px, 100%);
-  border: 1px solid var(--color-border-strong);
-  border-radius: var(--radius-lg);
-  background: var(--color-surface);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--color-accent) 18%, transparent),
-    0 30px 80px -30px var(--color-shadow);
 }
 
-.container_shell_head {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-elevated);
-}
-
-/* The title, as every dialog's: what the shell acts on, in mono, in the
-   grey of a section's label. */
-.container_shell_title {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-  min-width: 0;
-  color: var(--color-text-muted);
-  font-family: var(--font-mono);
-  font-size: 11px;
-}
-
-.container_shell_target {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.container_shell_actions {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-/* A flex column, so the terminal's height comes down from the window rather
-   than up from its own content — content-driven height makes the fit addon
-   read the terminal's own size back and grow it by a row forever. */
-.container_shell_surface {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
+.container_shell .dialog_body {
   padding: var(--space-3);
+  overflow: hidden;
   background: var(--color-bg);
 }
 
-.container_shell_status {
-  padding: var(--space-2) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  color: var(--color-text-muted);
+.container_shell_failed {
+  color: var(--color-warn);
   font-family: var(--font-mono);
   font-size: 11px;
-}
-
-.container_shell_status--warn {
-  color: var(--color-warn);
 }

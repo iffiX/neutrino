@@ -81,23 +81,23 @@ export function ClientLinkModal({
       onClose={onClose}
       foot={
         enrollment === null ? (
-          <button
-            type="button"
-            className="button button--primary button--commit"
-            disabled={isBusy || name.trim() === ""}
-            onClick={() => void generate()}
-          >
-            {isBusy ? <Spinner size={13} /> : <Icon name="link" size={14} />}
-            {t("ui.clients.generate_link")}
-          </button>
+          <>
+            <button type="button" className="button" onClick={onClose}>
+              {t("ui.confirm.cancel")}
+            </button>
+            <button
+              type="button"
+              className="button button--primary button--commit"
+              disabled={isBusy || name.trim() === ""}
+              onClick={() => void generate()}
+            >
+              {isBusy ? <Spinner size={13} /> : <Icon name="link" size={14} />}
+              {t("ui.clients.generate_link")}
+            </button>
+          </>
         ) : (
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={onClose}
-          >
-            <Icon name="check" size={14} />
-            {t("ui.clients.done")}
+          <button type="button" className="button" onClick={onClose}>
+            {t("ui.dialog.close")}
           </button>
         )
       }

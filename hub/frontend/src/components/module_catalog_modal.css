@@ -1,6 +1,10 @@
 .module_catalog_search {
   width: 260px;
   max-width: 45%;
+  /* As high as the head's line, so the head keeps the height of the others. */
+  margin-block: -6px;
+  padding-block: 3px;
+  font-size: 12px;
 }
 
 .module_catalog_filters {

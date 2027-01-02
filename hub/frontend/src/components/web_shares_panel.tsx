@@ -6,7 +6,7 @@ import { StatusDot } from "./status_dot";
 import type { StatusTone } from "./status_dot";
 import { apiGet, apiPost, describeCode, describeError } from "../api_client";
 import { codeParams } from "../code_params";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useConfirm } from "../use_confirm";
 import type {
   ClientListView,
@@ -106,7 +106,7 @@ export function WebSharesPanel({ listView, onChanged }: WebSharesPanelProps) {
 
   const askRevoke = (share: WebShareView) => {
     confirm.ask({
-      title: t("ui.web_shares.revoke_title", { name: share.name }),
+      title: titleText("ui.web_shares.revoke_title", { name: share.name }),
       body: revokeBody(share),
       confirmLabel: t("ui.web_shares.revoke"),
       onConfirm: () => void revoke(share),

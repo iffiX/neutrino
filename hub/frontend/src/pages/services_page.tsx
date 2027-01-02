@@ -10,7 +10,7 @@ import { StatusDot } from "../components/status_dot";
 import type { StatusTone } from "../components/status_dot";
 import { WebShareModal } from "../components/web_share_modal";
 import { apiPost, describeError } from "../api_client";
-import { getLanguage, t, useLanguage } from "../i18n";
+import { getLanguage, t, titleText, useLanguage } from "../i18n";
 import { moduleTitle } from "../module_title";
 import { hubHost, isOnHub, isThroughClient } from "../origins";
 import { useApiResource } from "../use_api_resource";
@@ -325,6 +325,17 @@ export function ServicesPage() {
             onClose={() => {
               setSharedEntryId(null);
             }}
+            foot={
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setSharedEntryId(null);
+                }}
+              >
+                {t("ui.dialog.close")}
+              </button>
+            }
           >
             <ErrorPanel
               message={clientsResource.error}
@@ -430,7 +441,7 @@ function AppRow({
 
   const askDelete = () => {
     confirm.ask({
-      title: t("ui.services.delete_title", { name: app.title }),
+      title: titleText("ui.services.delete_title", { name: app.title }),
       body: t("ui.services.delete_body"),
       confirmLabel: t("ui.services.delete"),
       onConfirm: () => void post("remove"),

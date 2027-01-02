@@ -75,7 +75,7 @@ def test_only_the_file_share_asks():
 def test_the_dialog_names_what_stops_and_says_what_its_button_does():
     ask = ask_stop()
 
-    assert 'title: t("ui.samba.stop_title", { device: deviceName }),' in ask
+    assert 'title: titleText("ui.samba.stop_title", { device: deviceName }),' in ask
     assert 'body: t("ui.samba.stop_body"),' in ask
     assert 'confirmLabel: t("ui.modules.stop"),' in ask
     assert 'onConfirm: () => void act("stop"),' in ask

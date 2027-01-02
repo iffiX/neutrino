@@ -8,7 +8,7 @@ import { StatusDot } from "./status_dot";
 import { VaultPicker } from "./vault_picker";
 import { ApiError, apiPost, describeError } from "../api_client";
 import { toDeviceLabel } from "../device_level";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { stripAnsi } from "../strip_ansi";
 import { useTaskStream } from "../use_task_stream";
 import type {
@@ -103,7 +103,8 @@ export function InstallAgentModal({
   // adds it again.
   const isFailed =
     !task.isRunning && task.exitCode !== null && task.exitCode !== 0;
-  const isAdded = device === null && taskId !== null && !isFailed;
+  const isStarted = taskId !== null && !isFailed;
+  const isAdded = device === null && isStarted;
   const isReady =
     host.trim().length > 0 &&
     username.trim().length > 0 &&
@@ -140,30 +141,35 @@ export function InstallAgentModal({
       title={
         device === null
           ? t("ui.install_agent.add_title")
-          : t("ui.install_agent.reinstall_title", {
+          : titleText("ui.install_agent.reinstall_title", {
               device: toDeviceLabel(device),
             })
       }
       icon="download"
       onClose={onClose}
       foot={
-        <button
-          type="button"
-          className="button button--primary button--commit"
-          disabled={!isReady}
-          onClick={() => void handleSubmit()}
-        >
-          {task.isRunning ? (
-            <Spinner size={13} />
-          ) : (
-            <Icon name="download" size={14} />
-          )}
-          {task.isRunning
-            ? t("ui.install_agent.running")
-            : device === null
-              ? t("ui.install_agent.submit")
-              : t("ui.install_agent.submit_reinstall")}
-        </button>
+        <>
+          <button type="button" className="button" onClick={onClose}>
+            {isStarted ? t("ui.dialog.close") : t("ui.confirm.cancel")}
+          </button>
+          <button
+            type="button"
+            className="button button--primary button--commit"
+            disabled={!isReady}
+            onClick={() => void handleSubmit()}
+          >
+            {task.isRunning ? (
+              <Spinner size={13} />
+            ) : (
+              <Icon name="download" size={14} />
+            )}
+            {task.isRunning
+              ? t("ui.install_agent.running")
+              : device === null
+                ? t("ui.install_agent.submit")
+                : t("ui.install_agent.submit_reinstall")}
+          </button>
+        </>
       }
     >
       {error !== null && (

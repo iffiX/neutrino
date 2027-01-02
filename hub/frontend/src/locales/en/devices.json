@@ -67,7 +67,6 @@
   "ui.clients.delete_title": "Delete {name}",
   "ui.clients.disable": "Disable",
   "ui.clients.disabled": "disabled",
-  "ui.clients.done": "Done",
   "ui.clients.empty": "No clients yet",
   "ui.clients.empty_hint": "Create a link for a person's client program.",
   "ui.clients.enable": "Enable",

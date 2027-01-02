@@ -67,7 +67,6 @@
   "ui.clients.delete_title": "Удалить {name}",
   "ui.clients.disable": "Отключить",
   "ui.clients.disabled": "отключён",
-  "ui.clients.done": "Готово",
   "ui.clients.empty": "Клиентов пока нет",
   "ui.clients.empty_hint": "Создайте ссылку для клиентской программы человека.",
   "ui.clients.enable": "Включить",

@@ -8,7 +8,7 @@ import { providerLabel } from "../ai_provider_labels";
 import { ApiError, apiGet, apiPost } from "../api_client";
 import { copyText } from "../copy_text";
 import { formatDuration } from "../format_duration";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import type {
   CliproxyApiLoginStartView,
   CliproxyApiLoginStateView,
@@ -186,10 +186,11 @@ export function AiAccountLoginDialog({
       title={
         login === null
           ? t("ui.ai.add_account")
-          : t("ui.ai.sign_in_with", { provider: providerLabel(login.kind) })
+          : titleText("ui.ai.sign_in_with", {
+              provider: providerLabel(login.kind),
+            })
       }
       icon="key"
-      hasHeadClose={false}
       onClose={dismiss}
       foot={
         <>

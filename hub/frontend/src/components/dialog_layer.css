@@ -12,3 +12,7 @@
   backdrop-filter: blur(4px);
   animation: fade_in_up 160ms ease both;
 }
+
+.dialog_layer:focus {
+  outline: none;
+}

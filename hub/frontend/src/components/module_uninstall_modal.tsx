@@ -1,7 +1,6 @@
 import { useState } from "react";
 
-import { DialogLayer } from "./dialog_layer";
-import { Icon } from "./icon";
+import { DialogFrame } from "./dialog_frame";
 import { formatBytes } from "../format_bytes";
 import { t, useLanguage } from "../i18n";
 import type { ModuleDataPath } from "../api_types";
@@ -68,54 +67,13 @@ export function ModuleUninstallModal({
           : t("ui.modules.uninstall_keep");
 
   return (
-    <DialogLayer label={title} onDismiss={onCancel}>
-      <div className="confirm_modal module_uninstall">
-        <div className="confirm_head">
-          <Icon name="alert" size={16} />
-          <h2>{title}</h2>
-        </div>
-        <div className="confirm_body">
-          <p>{t("ui.modules.uninstall_always")}</p>
-          {dataPaths.length === 0 ? (
-            <p>{t("ui.modules.uninstall_no_data")}</p>
-          ) : (
-            DATA_PATH_GROUPS.map((group) => {
-              const entries = dataPaths.filter(
-                (entry) => entry.kind === group.kind,
-              );
-              if (entries.length === 0) {
-                return null;
-              }
-              return (
-                <div key={group.kind} className="module_uninstall_group">
-                  <span className="section_label">{t(group.titleKey)}</span>
-                  {entries.map((entry) => (
-                    <label key={entry.id} className="module_uninstall_path">
-                      <input
-                        type="checkbox"
-                        checked={checked.includes(entry.id)}
-                        onChange={(event) => {
-                          toggle(entry.id, event.target.checked);
-                        }}
-                      />
-                      <span className="module_uninstall_text">
-                        <span className="module_uninstall_name mono">
-                          {group.kind === "service_account"
-                            ? entry.account
-                            : entry.path}
-                        </span>
-                        <span className="module_uninstall_note faint">
-                          {pathNote(entry, dataPaths)}
-                        </span>
-                      </span>
-                    </label>
-                  ))}
-                </div>
-              );
-            })
-          )}
-        </div>
-        <div className="confirm_foot">
+    <DialogFrame
+      title={title}
+      icon="alert"
+      className="module_uninstall"
+      onClose={onCancel}
+      foot={
+        <>
           <button type="button" className="button" onClick={onCancel}>
             {t("ui.confirm.cancel")}
           </button>
@@ -132,9 +90,51 @@ export function ModuleUninstallModal({
           >
             {confirmLabel}
           </button>
-        </div>
+        </>
+      }
+    >
+      <div className="confirm_text">
+        <p>{t("ui.modules.uninstall_always")}</p>
+        {dataPaths.length === 0 ? (
+          <p>{t("ui.modules.uninstall_no_data")}</p>
+        ) : (
+          DATA_PATH_GROUPS.map((group) => {
+            const entries = dataPaths.filter(
+              (entry) => entry.kind === group.kind,
+            );
+            if (entries.length === 0) {
+              return null;
+            }
+            return (
+              <div key={group.kind} className="module_uninstall_group">
+                <span className="section_label">{t(group.titleKey)}</span>
+                {entries.map((entry) => (
+                  <label key={entry.id} className="module_uninstall_path">
+                    <input
+                      type="checkbox"
+                      checked={checked.includes(entry.id)}
+                      onChange={(event) => {
+                        toggle(entry.id, event.target.checked);
+                      }}
+                    />
+                    <span className="module_uninstall_text">
+                      <span className="module_uninstall_name mono">
+                        {group.kind === "service_account"
+                          ? entry.account
+                          : entry.path}
+                      </span>
+                      <span className="module_uninstall_note faint">
+                        {pathNote(entry, dataPaths)}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+            );
+          })
+        )}
       </div>
-    </DialogLayer>
+    </DialogFrame>
   );
 }
 

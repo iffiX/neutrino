@@ -230,7 +230,7 @@ def test_the_first_account_s_save_asks_first():
     ask = ask[: ask.index("}); };")]
 
     assert 'if (!isNew || view.default_account !== "") { void save(); return; }' in ask
-    assert 'title: t("ui.accounts.default_title", { account: name }),' in ask
+    assert 'title: titleText("ui.accounts.default_title", { account: name }),' in ask
     assert 'body: t("ui.accounts.default_body", { account: name }),' in ask
     assert 'confirmLabel: t("ui.accounts.make_default"),' in ask
     assert "onConfirm: () => void save()," in ask

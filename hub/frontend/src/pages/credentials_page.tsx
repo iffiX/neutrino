@@ -6,7 +6,7 @@ import { Icon } from "../components/icon";
 import { PasswordInput } from "../components/password_input";
 import { apiPost, describeError } from "../api_client";
 import { formatTimeAgo } from "../format_duration";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { privateKeyPlaceholder } from "../private_key_placeholder";
 import { useApiResource } from "../use_api_resource";
 import { useConfirm } from "../use_confirm";
@@ -385,7 +385,7 @@ function KeyCard({ value, onDeleted }: KeyCardProps) {
 
   const handleDelete = () => {
     confirm.ask({
-      title: t("ui.credentials.delete_title", { name: value.name }),
+      title: titleText("ui.credentials.delete_title", { name: value.name }),
       body: value.is_relay_key
         ? `${keyDeleteBody(value.device_count)} ${t("ui.credentials.key_delete_relay")}`
         : keyDeleteBody(value.device_count),
@@ -572,7 +572,7 @@ function LoginCard({ value, onDeleted }: LoginCardProps) {
 
   const handleDelete = () => {
     confirm.ask({
-      title: t("ui.credentials.delete_title", { name: value.name }),
+      title: titleText("ui.credentials.delete_title", { name: value.name }),
       body: value.is_relay_login
         ? `${loginDeleteBody(value.device_count)} ${t("ui.credentials.login_delete_relay")}`
         : loginDeleteBody(value.device_count),
@@ -735,7 +735,7 @@ function TokenCard({ value, onDeleted }: TokenCardProps) {
 
   const handleDelete = () => {
     confirm.ask({
-      title: t("ui.credentials.delete_title", { name: value.name }),
+      title: titleText("ui.credentials.delete_title", { name: value.name }),
       body: tokenDeleteBody(value.provider_count, value.node_names),
       confirmLabel: t("ui.credentials.delete"),
       onConfirm: () => void deleteToken(),

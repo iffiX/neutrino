@@ -152,11 +152,7 @@ export function DeclareServiceModal({
       onClose={onClose}
       foot={
         <>
-          <button
-            type="button"
-            className="button button--ghost"
-            onClick={onClose}
-          >
+          <button type="button" className="button" onClick={onClose}>
             {t("ui.services.cancel")}
           </button>
           <button
