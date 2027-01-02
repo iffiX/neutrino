@@ -1176,7 +1176,9 @@ export class DemoHub {
         const update = body as Partial<CliproxyApiStatusView>;
         this.defaultModel = update.default_model ?? this.defaultModel;
         this.gatewayPort = update.listen_port ?? this.gatewayPort;
-        this.gatewayPlugins = update.plugins ?? this.gatewayPlugins;
+        this.gatewayPlugins = (update.plugins ?? this.gatewayPlugins).map(
+          (plugin) => ({ ...plugin, fault: null }),
+        );
         return this.aiStatus();
       },
       "/hub/overlay/set": (_query, body) => this.setOverlays(body),
@@ -1372,9 +1374,14 @@ export class DemoHub {
     };
   }
 
-  /** The accounts, with no count of incremental turns while the plugin is off. */
+  /** The accounts, with no count of incremental turns while the
+   * incremental plugin is off. */
   private shownAccounts(): CliproxyApiAccountsResponse {
-    if (this.gatewayPlugins.some((plugin) => plugin.is_enabled)) {
+    if (
+      this.gatewayPlugins.some(
+        (plugin) => plugin.key === "incremental" && plugin.is_enabled,
+      )
+    ) {
       return this.aiAccounts;
     }
     return {

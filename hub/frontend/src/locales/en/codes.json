@@ -177,6 +177,8 @@
   "code.permission_denied": "This client has no permission for {kind}.",
   "code.permission_kind_unknown": "There is no permission named {kind}.",
   "code.permission_device_unknown": "No device with id {device_id} is known to this hub.",
+  "code.plugin_not_loaded": "The gateway did not load this plugin. Its journal has the reason.",
+  "code.plugin_unknown": "Plugin {key} is not in this hub's gateway.",
   "code.policy_route_missing": "The proxy route could not be set.",
   "code.port_already_in_use": "Port {value} is already in use on this box.",
   "code.port_out_of_range": "A port is {minimum} to {maximum}; {value} is not.",

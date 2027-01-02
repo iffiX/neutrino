@@ -167,6 +167,8 @@
   "ui.ai.plugin_incremental": "Incremental",
   "ui.ai.plugin_incremental_about": "Each turn of a Claude Code conversation sends only its new content.",
   "ui.ai.plugins": "Plugins",
+  "ui.ai.plugins_apply_hint": "Takes effect at once, with no restart of the gateway.",
+  "ui.ai.plugins_apply_warning": "Turning a plugin off ends the answers it is sending now.",
   "ui.ai.port": "Port",
   "ui.ai.port_apply_hint": "Restarts the gateway on the new port.",
   "ui.ai.port_apply_warning": "A tool set up by hand with a generated key stops reaching the gateway until its endpoint is changed too.",

@@ -167,6 +167,8 @@
   "ui.ai.plugin_incremental": "Inkrementell",
   "ui.ai.plugin_incremental_about": "Jede Anfrage eines Claude-Code-Gesprächs sendet nur den neuen Inhalt.",
   "ui.ai.plugins": "Plugins",
+  "ui.ai.plugins_apply_hint": "Gilt sofort, ohne Neustart des Gateways.",
+  "ui.ai.plugins_apply_warning": "Das Ausschalten eines Plugins bricht die Antworten ab, die es gerade sendet.",
   "ui.ai.port": "Port",
   "ui.ai.port_apply_hint": "Startet das Gateway auf dem neuen Port neu.",
   "ui.ai.port_apply_warning": "Ein von Hand mit einem erzeugten Schlüssel eingerichtetes Tool erreicht das Gateway nicht mehr, bis auch sein Endpunkt geändert ist.",

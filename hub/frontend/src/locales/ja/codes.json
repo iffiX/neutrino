@@ -177,6 +177,8 @@
   "code.permission_denied": "このクライアントには{kind}の権限がありません。",
   "code.permission_kind_unknown": "{kind}という権限はありません。",
   "code.permission_device_unknown": "このハブにはIDが{device_id}のマシンはありません。",
+  "code.plugin_not_loaded": "ゲートウェイはこのプラグインを読み込めませんでした。理由はゲートウェイのログにあります。",
+  "code.plugin_unknown": "このハブのゲートウェイにプラグイン {key} はありません。",
   "code.policy_route_missing": "プロキシのルートを設定できませんでした。",
   "code.port_already_in_use": "このマシンではポート{value}はすでに使用中です。",
   "code.port_out_of_range": "ポート番号は{minimum}～{maximum}の範囲です。{value}は範囲外です。",

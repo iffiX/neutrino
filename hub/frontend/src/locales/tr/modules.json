@@ -167,6 +167,8 @@
   "ui.ai.plugin_incremental": "Artımlı",
   "ui.ai.plugin_incremental_about": "Claude Code konuşmasının her turu yalnızca yeni içeriği gönderir.",
   "ui.ai.plugins": "Eklentiler",
+  "ui.ai.plugins_apply_hint": "Hemen geçerli olur, ağ geçidi yeniden başlatılmaz.",
+  "ui.ai.plugins_apply_warning": "Bir eklentiyi kapatmak, o anda gönderdiği yanıtları keser.",
   "ui.ai.port": "Port",
   "ui.ai.port_apply_hint": "Ağ geçidini yeni portta yeniden başlatır.",
   "ui.ai.port_apply_warning": "Oluşturulan bir anahtarla elle ayarlanmış bir araç, uç noktası da değiştirilene kadar ağ geçidine ulaşamaz.",

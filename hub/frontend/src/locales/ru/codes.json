@@ -177,6 +177,8 @@
   "code.permission_denied": "У этого клиента нет разрешения «{kind}».",
   "code.permission_kind_unknown": "Разрешения {kind} не существует.",
   "code.permission_device_unknown": "Этот хаб не знает машину с id {device_id}.",
+  "code.plugin_not_loaded": "Шлюз не загрузил этот плагин. Причина записана в журнале шлюза.",
+  "code.plugin_unknown": "В шлюзе этого хаба нет плагина {key}.",
   "code.policy_route_missing": "Не удалось задать маршрут прокси.",
   "code.port_already_in_use": "Порт {value} на этой машине уже занят.",
   "code.port_out_of_range": "Номер порта: от {minimum} до {maximum}; {value} вне диапазона.",

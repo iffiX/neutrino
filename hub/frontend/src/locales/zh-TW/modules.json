@@ -167,6 +167,8 @@
   "ui.ai.plugin_incremental": "增量傳送",
   "ui.ai.plugin_incremental_about": "Claude Code 的對話每輪只傳新內容。",
   "ui.ai.plugins": "外掛程式",
+  "ui.ai.plugins_apply_hint": "立即生效，閘道不重新啟動。",
+  "ui.ai.plugins_apply_warning": "關閉外掛程式會中斷它正在傳送的回答。",
   "ui.ai.port": "連接埠",
   "ui.ai.port_apply_hint": "在新連接埠上重新啟動閘道。",
   "ui.ai.port_apply_warning": "手動設定了產生金鑰的工具，在位址改過來之前都連不上閘道。",

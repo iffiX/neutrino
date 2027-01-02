@@ -167,6 +167,8 @@
   "ui.ai.plugin_incremental": "증분 전송",
   "ui.ai.plugin_incremental_about": "Claude Code 대화는 매번 새 내용만 전송합니다.",
   "ui.ai.plugins": "플러그인",
+  "ui.ai.plugins_apply_hint": "바로 적용되며 게이트웨이를 다시 시작하지 않습니다.",
+  "ui.ai.plugins_apply_warning": "플러그인을 끄면 지금 보내고 있는 답변이 끊깁니다.",
   "ui.ai.port": "포트",
   "ui.ai.port_apply_hint": "새 포트에서 게이트웨이를 다시 시작합니다.",
   "ui.ai.port_apply_warning": "생성한 키로 직접 구성한 도구는 주소를 바꾸기 전까지 게이트웨이에 연결할 수 없습니다.",

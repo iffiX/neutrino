@@ -167,6 +167,8 @@
   "ui.ai.plugin_incremental": "增量发送",
   "ui.ai.plugin_incremental_about": "Claude Code 的对话每轮只发新内容。",
   "ui.ai.plugins": "插件",
+  "ui.ai.plugins_apply_hint": "立即生效，网关不重启。",
+  "ui.ai.plugins_apply_warning": "关闭插件会中断它正在传送的回答。",
   "ui.ai.port": "端口",
   "ui.ai.port_apply_hint": "在新端口上重启网关。",
   "ui.ai.port_apply_warning": "手动配置了生成密钥的工具，在地址改过来之前都连不上网关。",

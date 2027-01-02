@@ -177,6 +177,8 @@
   "code.permission_denied": "這個用戶端沒有 {kind} 的權限。",
   "code.permission_kind_unknown": "沒有名為 {kind} 的權限。",
   "code.permission_device_unknown": "這台中樞沒有 id 為 {device_id} 的系統。",
+  "code.plugin_not_loaded": "閘道沒有載入這個外掛程式，原因見閘道日誌。",
+  "code.plugin_unknown": "這台中樞的閘道沒有外掛程式 {key}。",
   "code.policy_route_missing": "代理的路由沒能設定。",
   "code.port_already_in_use": "連接埠 {value} 在這個系統上已被占用。",
   "code.port_out_of_range": "連接埠號碼在 {minimum} 到 {maximum} 之間，{value} 不在其中。",
