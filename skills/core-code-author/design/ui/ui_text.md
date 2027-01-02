@@ -375,6 +375,7 @@ gateway's plugin table has them in each language.
 | `ui.ai.view_models`, the view chip of the Models table | Models | 模型 |
 | `ui.usage.header_cost`, `ui.usage.header_equivalent_cost`, the tables' two cost columns, the **Models** panel's and the **Details** figures' ([hub_components/ai.md](../hub_components/ai.md), "Cost") | Actual cost, Equivalent cost | 实际费用、等效费用 |
 | `ui.usage.header_model`, the Models table's first column | Model | 模型 |
+| `ui.usage.hub_row`, the owner of the hub's own key in the Keys table | tests on this page | 本页的测试 |
 | `ui.usage.no_price`, a row with requests and no cost | no price | 无价格 |
 | `ui.usage.unpriced_requests`, the title of a cost with requests left unpriced | {count} requests with no price | {count} 个请求没有价格 |
 | `ui.usage.model_unknown`, the row of the days stored before the model field | model unknown | 模型未知 |

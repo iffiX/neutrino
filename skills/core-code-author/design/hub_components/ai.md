@@ -777,8 +777,81 @@ account's token and every conversation.
 | Providers | API-key provider records, their aliases, enable/disable, and the one serving order of the records and the machines' engines ("Every machine's engines"), staged behind the panel's apply, with the gateway-behind signal |
 | Accounts | Subscription sign-in (redirect flows finish by pasting the dead callback page's address; device flows show a pairing code; a timeout keeps the dialog open, [../ui/ui_behavior.md](../ui/ui_behavior.md), "Account sign-in on the AI page"), status, each window's quota and the time an account is limited until ("Quota on an account row"), **Refresh**, **Pause** and **Resume**, the order the accounts serve in, revocation; each immediate, never staged |
 | Models | The length every served name gives the AI tools ("Each model's context length") and the price each cloud name costs ("A price a person sets"): a cloud name's set length and its set input and output price, written by the **Save** of the dialog its row's **Configure** opens; an engine name's computed length, read-only, with each machine's setting and the model's trained length, and no price; each name's requests, tokens, actual cost and equivalent cost over the Activity panel's range; and each name's **Details**, its use over that range and each source's use and price, read-only |
-| Access | Keys for a tool on the hub's machine or one using an SSH tunnel to it, plus the endpoint line, which names the gateway on the hub's loopback, and the default model, staged behind the panel's apply while a key's generate and revoke write at once; a managed device is keyed when the first row of an AI tool turns on among its accounts, on the machine page, and its key reaches it over the agent channel. The hub holds a key of its own beside them, minted on the first apply and shown nowhere: it is what the hub probes `/v1/models` with, and it keeps the gateway's key list from ever being empty, since CLIProxyAPI with no key configured asks nobody for one |
+| Access | Keys for a tool on the hub's machine or one using an SSH tunnel to it, plus the endpoint line, which names the gateway on the hub's loopback, and the default model, staged behind the panel's apply while a key's generate and revoke write at once; a managed device is keyed when the first row of an AI tool turns on among its accounts, on the machine page, and its key reaches it over the agent channel. The hub holds a key of its own beside them, minted on the first apply and shown nowhere: it is what the hub probes `/v1/models` with and what the page's tests are counted under, and it keeps the gateway's key list from ever being empty, since CLIProxyAPI with no key configured asks nobody for one |
+| Test | One test of a model on a source that serves it, its progress, and the stored results ("Testing a source"); each press immediate, never staged |
 | Gateway settings | `listen_port` and the gateway's plugins, one switch each, staged behind one apply; the plugins are not drawn while the answer names none |
+
+## Testing a source
+
+A test measures one served model on one source of it: an account, a stored
+provider or a machine's engine. The **Test** panel of the AI page starts it
+([../ui/ui_behavior.md](../ui/ui_behavior.md), "The Test panel of the AI page"),
+and the hub runs it in the background, one at a time.
+
+### Reaching one source
+
+The test's requests go through the gateway, which shapes a request the way
+each account needs it. The gateway serves each model of a credential that has
+a `prefix` under one more name, `<prefix>/<model>`, and a request for that name
+reaches that credential alone. The hub gives the tested source the prefix
+`neutrino_test` at the start of a test and takes it away at the end.
+
+| Rule | Reason |
+| --- | --- |
+| An account gets the prefix through `PATCH /v8/management/credentials/fields`, and a provider or an engine as `prefix` of its rendered entry, written into the served file in place. | Neither restarts the gateway. In the lab the names were there when the route returned, after 46 milliseconds, and 0.2 seconds after the write of the file, and an answer in flight on the same source, and one on another source, went on to their ends, through the prefix's coming and its going. |
+| The source keeps its own names beside the prefixed ones, its place in the order and its cooldown. | The prefix adds names and takes none. In the lab ten of ten requests for a prefixed name reached the credential that had it, whatever its place, and the plain name went on to the first of the order. |
+| A prefixed request that fails goes to no other source. | No other credential serves the name, so a failure is the tested source's own. |
+| The prefix stands while its test runs, and at no other time. | It adds its names to the gateway's `/v1/models`, which a tool can read. |
+| The served list, an account's names and the usage leave the prefix out. | No reader of the served list follows a test, and a test's use counts under the served name. |
+| The source that has the prefix is recorded in `cliproxyapi/tested_source.json` under the state root, `{id, is_account}`, before the prefix is given, and every render reads it. The record goes once the prefix is taken away. | A render for another reason in the middle of a test, such as a machine that comes online, keeps the prefix. A panel that stopped in the middle of a test finds the record at its next start and takes the prefix away. |
+| A prefix that cannot be taken away is tried again every 5 seconds. | The gateway can be away, or the vault locked, at the end of a test. |
+
+### What is measured
+
+Every test starts with one short request. A request that fails, in this step
+or a later one, ends the test with its reason and no result.
+
+| Kind | What it sends | What the result shows |
+| --- | --- | --- |
+| Speed, `speed` | three requests one after another, each with a prompt of about 8000 tokens and an answer of at most 256 | the seconds to the first token, the tokens read per second and the tokens written per second, each the middle value of the three |
+| Tool calls, `tool_calls` | ten fixed questions of a coding agent's work, each with the same ten tools and an answer of at most 2048 tokens | how many were answered with the right call |
+| Parallel, `parallel` | three rounds of 1, 2 and 4 requests at once, each with a prompt of about 1000 tokens and an answer of at most 128 | the tokens all requests of a round wrote together per second; the panel shows the largest round, and every round in its title |
+
+| Number | Definition |
+| --- | --- |
+| seconds to the first token | from the sending of the request to the first part of the answer, a thought, a word or a tool call |
+| tokens read per second | the prompt's tokens less those a cache of the source answered, over the seconds to the first token |
+| tokens written per second | the answer's tokens less the first one, over the time from the first part to the last |
+| tokens written together | the same sum over every answer of the round, over the time from the first part of any to the last part of any |
+| a right tool call | one call and no other, of the tool the question needs, with every required argument, no unknown one, and values that do what was asked |
+
+| Rule | Reason |
+| --- | --- |
+| Every count is the source's own, from the `usage` of the answer. An answer with no `usage` gives the seconds to the first token alone. | A count of the hub's own would need each model's tokenizer. |
+| A prompt is made of plain sentences in an order of its own from the first word on. | A prompt the source has seen is read from its cache, in no time. |
+| The times start after the first short request. | That request opens the connections and loads an engine's model. |
+| An engine with a context length gets a prompt of at most three quarters of it, less the answer. | An engine cuts a longer prompt or refuses it, and its tokenizer can count more than the estimate. |
+| A thought counts as written. Thoughts the source counts in `reasoning_tokens` and does not send are left out of the rate. | A thought is written like a word, and the time a hidden one took lies before the first part. |
+| An account and a stored provider have no parallel test and no reading speed. | Their time to the first token is mostly the vendor's queue, and several requests at once spend a person's limit. |
+| A tool question is judged by code. An edit is applied to the file the question shows and the whole text compared, a command is split into its words, and every other argument is compared. | Two edits with different words around the change can both be right. |
+| No request names a temperature. | The coding tools leave it to the model. |
+| A request ends after 10 minutes at most. | A source that says nothing ends the test. |
+| The estimate of a test's tokens is made from these same numbers and texts, in `modules/ai_test/prompts.py`. | The panel shows it before the start. |
+
+In the lab the released gateway reached stand-ins that read and write at a
+known speed. The numbers of five of them, from 760 to 3600 tokens read and 38
+to 92 written per second, were at most 2.2 percent from the truth.
+
+### The run and its results
+
+| Rule | Reason |
+| --- | --- |
+| One test runs at a time, and another start is refused with `ai_test_running`. | Two tests would share one machine's speed, and the prefix has one source. |
+| **Cancel** ends the running requests and stores nothing. | In the lab the source's side of the request ended 0.07 seconds after the press. |
+| A panel that stops or restarts ends the test with no word of it. | The requests end with the process. |
+| The requests carry the hub's own key. Their tokens count in the usage and the cost like every other request's, and the Keys table names the row's owner as the page's tests. | A test spends the same quota and the same money as any other use. |
+| The last 50 results are in `cliproxyapi/ai_tests.json` under the state root, mode 600, newest first. A result has the model, the source, the numbers and the engine's settings. | A result holds no prompt, no answer, no key and no address. |
+| An engine's result holds every setting of the engine at the start of the test, `{name, parameter, value}` each, `parameter` the engine's own start parameter where the setting is one. `modules/devices/engine_settings.py` lists them for each engine. | The panel shows which setting differs from the earlier test of the same model and source. |
 
 ## How a client points its tools at the gateway
 
@@ -969,7 +1042,8 @@ are the vendor's own accounting: `input_tokens` includes what the cache
 served, so a cache share is `cache_read / input`.
 
 Usage is counted per key id, so a device key is a row of its own in the AI
-page's usage table, beside each client's.
+page's usage table, beside each client's. The hub's own key is a row once a
+test ran ("Testing a source").
 
 A cell's counters are `requests`, `failed`, `input_tokens`, `output_tokens`,
 `cache_read_tokens` and `cache_write_tokens`, and three more the fold

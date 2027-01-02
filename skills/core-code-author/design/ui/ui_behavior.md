@@ -1900,6 +1900,32 @@ nothing, as `node_card.tsx` does where a draft and a list that writes meet
 | While the gateway serves no name, the picker is disabled, with no line under it. | A pick needs a name the gateway serves, and the probe line of Activity, above it on the page, already says why there is none. |
 | The bar's warning, `ui.ai.access_apply_warning`, shows while the pick is unapplied and the gateway view's `has_ayakaleaf_on_default` is true, and the bar has no warning otherwise. | A new default model restarts an Ayakaleaf app whose tab names no model of its own, and no other reader of the default model restarts. |
 
+## The Test panel of the AI page
+
+The **Test** panel (`ui.ai_test.title`) of the AI page comes after **Access** and
+before **Gateway settings**. It starts a test of one served model on one source
+([hub_components/ai.md](../hub_components/ai.md), "Testing a source"), and lists
+the stored results. It reads `GET /api/hub/ai/test` every second while a test
+runs and every 5 seconds otherwise, and takes the models and their sources from
+`GET /api/hub/ai/model`.
+
+| Part | Idiom |
+| --- | --- |
+| **Model**, **Source** | two `Picker`s: every served name, and the accounts, the providers and the machines' engines that serve the picked one, each with its service, its name or its engine and, in the second line, the account or the machine. A name with one source has it picked. |
+| **Tests** | one check box per kind, each ticked at first; **Parallel** is left out for an account and a provider |
+| The foot | a line of words over a meter, and the button at its right. Before a start: `ui.ai_test.tokens` with the estimate of the ticked kinds, an empty meter and **Start**. During a test: the step with its parts, `ui.ai_test.tokens_used`, the meter at the view's `share` and **Cancel**. |
+| A failure | a red notice over the foot with the model, the source and the reason, until the next start |
+| The results | a table in pages of 10, 25 or 50 under a rule, newest first: the time, the model, the source, each number in a column of its own, and **Delete**, which asks for a second press; **Delete all** opens a confirmation |
+| The parallel number | the largest round's, with its number of requests under it; the cell's title lists every round |
+| An engine's row | opens to the settings the engine had, each with its start parameter in parentheses where it is one |
+
+| Rule | Reason |
+| --- | --- |
+| The pickers and the boxes are disabled while a test runs, and show what it runs on. | One test runs at a time. |
+| A setting that differs from the earlier result of the same model and source has the earlier value in front, with an arrow between. | The person compares two settings by two results. |
+| A number a test did not take is an empty cell. | A 0 reads as measured. |
+| The panel says nothing of other requests that ran during a test. | How a test is run is the person's choice. |
+
 ## The setup page
 
 The web setup page asks the questions of `nhub setup` and then lists its
