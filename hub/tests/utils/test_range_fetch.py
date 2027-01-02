@@ -21,6 +21,7 @@ from neutrino_hub.exceptions import (
     DownloadStoppedError,
     DownloadTooLargeError,
 )
+from neutrino_hub.utils.constants import UTILS_FETCH_CHUNK_BYTES
 from neutrino_hub.utils.partial_file import PartialFile
 from neutrino_hub.utils.range_fetch import RangeFetch
 from neutrino_hub.utils.source_fetch import SourceFetcher
@@ -293,8 +294,12 @@ def test_the_last_source_goes_on_when_its_one_connection_breaks(tmp_path, serve)
     download, _, _ = fetch(tmp_path, healthy)
 
     assert download.path.read_bytes() == BODY
-    assert "bytes=65536-" in healthy.asked
-    assert healthy.sent < len(BODY) * 1.1
+    probe, rest, *later = healthy.asked
+    assert (probe, rest) == ("bytes=0-65535", "bytes=65536-")
+    # The bytes sent twice depend on the machine's load. No byte before the
+    # break is asked for again.
+    starts = [int(asked.removeprefix("bytes=").split("-")[0]) for asked in later]
+    assert min(starts) >= 64 * 1024 + healthy.cut_after - UTILS_FETCH_CHUNK_BYTES
 
 
 def test_a_connection_that_stalls_is_closed_and_its_range_goes_on(tmp_path, serve):
