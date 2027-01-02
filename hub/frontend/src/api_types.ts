@@ -934,6 +934,110 @@ export interface AiModelUpdate {
   prices?: Record<string, AiModelPrice | null>;
 }
 
+/** What a test of the **Test** panel measures. */
+export type AiTestKind = "speed" | "tool_calls" | "parallel";
+
+/** Where a tested model is served: an account, a stored provider, or a
+ * machine's engine. */
+export interface AiTestSource {
+  origin: "account" | "provider" | "engine";
+  /** The account's token file, the provider's id, or the engine as
+   * `<module>:<device id>`. */
+  id: string;
+  /** The gateway's provider name of the account's login, the provider's
+   * name, or the machine's name. */
+  name: string;
+  /** The engine's module; empty for the other two. */
+  module: string;
+}
+
+/** One expert setting an engine ran with during a test. */
+export interface AiTestExpertSetting {
+  name: EngineExpertName;
+  /** The engine's own start parameter. */
+  parameter: string;
+  value: EngineExpertValue;
+}
+
+/** The settings an engine ran with during a test. */
+export interface AiTestEngineSettings {
+  version: string;
+  keep_alive: string;
+  context_length: number;
+  /** Null for an engine without the setting. */
+  agents: number | null;
+  /** The names of the GPUs in use. */
+  gpus: string[];
+  /** Every expert setting the engine has, an automatic one by the value
+   * the hub worked out. */
+  expert: AiTestExpertSetting[];
+  extra_parameters: string;
+}
+
+/** A finished test. A reading its test did not take is null. */
+export interface AiTestResult {
+  id: string;
+  /** When the test ended, ISO 8601. */
+  ended_at: string;
+  model: string;
+  source: AiTestSource;
+  first_token_s: number | null;
+  /** Tokens per second; null for an account or a provider. */
+  read_per_s: number | null;
+  write_per_s: number | null;
+  tool_calls: { right: number; total: number } | null;
+  /** The tokens per second all the agents wrote together. */
+  parallel: { agents: number; write_per_s: number } | null;
+  /** Whether other requests ran on the source during the test. */
+  has_other_requests: boolean;
+  /** Null for an account or a provider. */
+  settings: AiTestEngineSettings | null;
+}
+
+/** The test running now. */
+export interface AiTestRun {
+  model: string;
+  source: AiTestSource;
+  kinds: AiTestKind[];
+  /** The step running: the first short request, then each kind. */
+  step: "request" | AiTestKind;
+  /** The step's parts done and in all. */
+  done: number;
+  total: number;
+  /** How much of the whole test is done, from 0 to 1. */
+  share: number;
+}
+
+/** The last test, when its first request failed. */
+export interface AiTestFailure {
+  model: string;
+  source: AiTestSource;
+  code: string;
+  params: Record<string, unknown>;
+}
+
+/** `GET /api/hub/ai/test`: the running test, the last failure and the
+ * results, newest first. */
+export interface AiTestView {
+  run: AiTestRun | null;
+  failure: AiTestFailure | null;
+  results: AiTestResult[];
+  /** About how many tokens each kind takes. */
+  token_estimates: Record<AiTestKind, number>;
+}
+
+/** `POST /api/hub/ai/test/start`. */
+export interface AiTestStart {
+  model: string;
+  source_id: string;
+  kinds: AiTestKind[];
+}
+
+/** `POST /api/hub/ai/test/result/remove`. */
+export interface AiTestResultRemove {
+  result_ids: string[];
+}
+
 /** The serving order write: every provider id, in the order tried. */
 export interface AiProviderOrderUpdate {
   provider_ids: string[];
@@ -2365,6 +2469,89 @@ export interface OllamaDeviceView extends ModuleDeviceState {
 export interface OllamaModelRequest {
   device_id: string;
   name: string;
+}
+
+/** The expert settings of an engine, in the page's order. */
+export type EngineExpertName =
+  | "memory_reserve"
+  | "conversation_memory"
+  | "conversation_disk"
+  | "conversation_precision"
+  | "draft"
+  | "read_tokens"
+  | "answers"
+  | "cpu_threads";
+
+/** A value of an expert setting: a number, or a word of the engine's own
+ * such as `fp16`. */
+export type EngineExpertValue = number | string;
+
+/** One expert setting of an engine on one machine. The GPU memory is in
+ * MiB, the memory and the disk space in GiB. */
+export interface EngineExpertSetting {
+  name: EngineExpertName;
+  /** The engine's own start parameter, such as `--kv`. */
+  parameter: string;
+  /** The stored value, 0 for off; null while the hub works it out. */
+  value: EngineExpertValue | null;
+  /** The value the hub works out for the stored settings. */
+  automatic: EngineExpertValue;
+  /** The values to offer; for a number, its usual ones. */
+  choices: EngineExpertValue[];
+  /** The bounds of a number; null for a setting with its choices alone. */
+  minimum: number | null;
+  maximum: number | null;
+  /** Whether 0 turns it off. */
+  has_off: boolean;
+  /** Whether the installed version has the parameter; a stored value stays
+   * while it does not. */
+  is_available: boolean;
+}
+
+/** A start parameter the installed version of an engine has, read by the
+ * agent from the program's own help. */
+export interface EngineParameter {
+  /** Its spellings, such as `-ctk` and `--cache-type-k`. */
+  names: string[];
+  /** Whether a setting of the page sets it or the hub sets it itself. */
+  is_set_elsewhere: boolean;
+}
+
+/** A tested model the pull field offers. */
+export interface EngineModelSuggestion {
+  /** Its address on Hugging Face, its quantization after a colon. */
+  name: string;
+  size_bytes: number;
+  /** Whether it fits the machine's GPUs in use and its memory. */
+  is_fitting: boolean;
+}
+
+/** One machine's llama.cpp, Strata or Seppia: what Ollama's view holds, and
+ * the settings those three have beyond it. At most one model is in memory. */
+export interface EngineDeviceView extends OllamaDeviceView {
+  /** How many agents the engine serves at once. */
+  agents: number;
+  /** The expert settings the engine has, in the page's order. */
+  expert: EngineExpertSetting[];
+  /** Start parameters as the person wrote them; empty for none. */
+  extra_parameters: string;
+  /** The start parameters the installed version has. */
+  parameters: EngineParameter[];
+  /** Whether the engine runs on one GPU alone. */
+  is_one_gpu: boolean;
+  /** The engine's own error when the last applied settings did not start
+   * and the hub put the earlier ones back; null otherwise. */
+  start_error: string | null;
+  suggestions: EngineModelSuggestion[];
+}
+
+/** The settings of llama.cpp, Strata or Seppia on one device. */
+export interface EngineSettingsUpdate extends OllamaSettingsUpdate {
+  agents: number;
+  /** The expert settings with a value of the person's; one left out is
+   * automatic. */
+  expert: Partial<Record<EngineExpertName, EngineExpertValue>>;
+  extra_parameters: string;
 }
 
 /** What a machine has for ComfyUI, from its last report. */

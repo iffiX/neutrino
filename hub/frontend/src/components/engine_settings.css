@@ -1,0 +1,6 @@
+/* The engine's own error, as the engine printed it. */
+.engine_settings_error {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

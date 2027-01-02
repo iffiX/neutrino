@@ -4,6 +4,7 @@ import { AiAccessPanel } from "../components/ai_access_panel";
 import { AiJournalPanel } from "../components/ai_journal_panel";
 import { AiModelsPanel } from "../components/ai_models_panel";
 import { AiSourcesPanel } from "../components/ai_sources_panel";
+import { AiTestPanel } from "../components/ai_test_panel";
 import { AiUsageKeys } from "../components/ai_usage_keys";
 import { AiUsageModels } from "../components/ai_usage_models";
 import { AiUsageProviders } from "../components/ai_usage_providers";
@@ -421,6 +422,8 @@ export function AiPage() {
         hasAyakaleafOnDefault={view.has_ayakaleaf_on_default ?? false}
         onChanged={status.setData}
       />
+
+      <AiTestPanel />
 
       <section
         className={`settings_group ${isSettingsDirty ? "settings_group--dirty" : ""}`}

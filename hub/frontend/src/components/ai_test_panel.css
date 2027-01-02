@@ -1,0 +1,60 @@
+.ai_test_fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.ai_test_kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  min-height: 37px;
+  font-size: 13px;
+}
+
+.ai_test_kind {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.ai_test_failed {
+  font-weight: 600;
+}
+
+.ai_test_reason {
+  overflow-wrap: anywhere;
+}
+
+/* The tokens a test takes or its progress, and the one button. */
+.ai_test_foot {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}
+
+.ai_test_progress {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  align-items: center;
+  font-size: 13px;
+}
+
+.ai_test_step {
+  min-width: 12rem;
+}
+
+.ai_test_progress .meter {
+  --meter-track-width: 100%;
+
+  display: flex;
+  flex: 1;
+  min-width: 8rem;
+}

@@ -1,8 +1,8 @@
-.ollama_models_title {
+.engine_models_title {
   justify-content: space-between;
 }
 
-.ollama_models_summary {
+.engine_models_summary {
   font-size: 12px;
   font-weight: 400;
 }
@@ -10,11 +10,11 @@
 /* The machine's resources: a name, its bar and its numbers per line, the
    three in line from one line to the next; when narrow, the name above its
    bar and numbers. */
-.ollama_resources_frame {
-  container: ollama_resources / inline-size;
+.engine_resources_frame {
+  container: engine_resources / inline-size;
 }
 
-.ollama_resources {
+.engine_resources {
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(6rem, 1fr) max-content;
   gap: var(--space-2) var(--space-3);
@@ -22,62 +22,62 @@
   font-size: 13px;
 }
 
-.ollama_resource {
+.engine_resource {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
   align-items: center;
 }
 
-.ollama_resource .meter {
+.engine_resource .meter {
   --meter-track-width: 100%;
 
   display: flex;
 }
 
-.ollama_resource_name {
+.engine_resource_name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.ollama_resource_numbers {
+.engine_resource_numbers {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
-@container ollama_resources (max-width: 480px) {
-  .ollama_resources {
+@container engine_resources (max-width: 480px) {
+  .engine_resources {
     grid-template-columns: minmax(0, 1fr) max-content;
     row-gap: var(--space-1);
   }
 
-  .ollama_resource_name {
+  .engine_resource_name {
     grid-column: 1 / -1;
   }
 }
 
-.ollama_pull_form {
+.engine_pull_form {
   display: flex;
   gap: var(--space-2);
 }
 
-.ollama_pull_form .input {
+.engine_pull_form .input {
   flex: 1;
   min-width: 0;
 }
 
 /* The list's width decides between the table and the cards. */
-.ollama_list_frame {
-  container: ollama_list / inline-size;
+.engine_list_frame {
+  container: engine_list / inline-size;
 }
 
 /* One grid for the head and every row: name, the four facts, memory and
    the buttons, each row a subgrid of it. The name takes what the set
    widths leave, so no column's width depends on what the rows hold or how
    many there are. */
-.ollama_list {
+.engine_list {
   display: grid;
   grid-template-columns:
     minmax(0, 1fr) 4rem 4.75rem 3.5rem 5rem 7.5rem
@@ -89,7 +89,7 @@
   font-size: 13px;
 }
 
-.ollama_row {
+.engine_row {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: subgrid;
@@ -98,16 +98,16 @@
   padding: var(--space-2) var(--space-3);
 }
 
-.ollama_row + .ollama_row {
+.engine_row + .engine_row {
   border-top: 1px solid var(--color-border);
 }
 
-.ollama_row--head {
+.engine_row--head {
   min-height: 34px;
   font-size: 12px;
 }
 
-.ollama_row--empty > span {
+.engine_row--empty > span {
   grid-column: 1 / -1;
   padding: var(--space-4) 0;
   text-align: center;
@@ -115,20 +115,20 @@
 
 /* The facts sit in their own columns of the table, and on one line in a
    card. */
-.ollama_facts {
+.engine_facts {
   display: contents;
   color: var(--color-text-muted);
 }
 
-.ollama_row--head .ollama_facts {
+.engine_row--head .engine_facts {
   color: inherit;
 }
 
-.ollama_facts > span {
+.engine_facts > span {
   min-width: 0;
 }
 
-.ollama_row_name {
+.engine_row_name {
   display: flex;
   flex-direction: column;
   gap: 1px;
@@ -136,16 +136,16 @@
   font-family: var(--font-mono);
 }
 
-.ollama_row_source {
+.engine_row_source {
   color: var(--color-text-faint);
   font-size: 11px;
 }
 
-.ollama_row_model {
+.engine_row_model {
   font-weight: 600;
 }
 
-.ollama_row_progress {
+.engine_row_progress {
   display: flex;
   grid-column: 2 / 7;
   flex-wrap: wrap;
@@ -154,7 +154,7 @@
   min-width: 0;
 }
 
-.ollama_memory {
+.engine_memory {
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -162,7 +162,7 @@
 }
 
 /* A model's memory: its GPU part, then its system part. */
-.ollama_memory_bar {
+.engine_memory_bar {
   display: flex;
   overflow: hidden;
   width: 100%;
@@ -171,15 +171,15 @@
   background: var(--color-border);
 }
 
-.ollama_memory_gpu {
+.engine_memory_gpu {
   background: var(--color-accent);
 }
 
-.ollama_memory_cpu {
+.engine_memory_cpu {
   background: var(--color-accent-secondary);
 }
 
-.ollama_memory_numbers {
+.engine_memory_numbers {
   display: flex;
   flex-wrap: wrap;
   gap: 0 var(--space-2);
@@ -187,58 +187,68 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ollama_memory_context {
+.engine_memory_context {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
-.ollama_row_actions {
+.engine_row_actions {
   display: flex;
   justify-content: flex-end;
   gap: var(--space-2);
 }
 
 /* Load and Unload take one width, so Remove keeps its place. */
-.ollama_row_toggle {
+.engine_row_toggle {
   min-width: 5.5rem;
 }
 
-@container ollama_list (max-width: 780px) {
-  .ollama_list {
+@container engine_list (max-width: 780px) {
+  .engine_list {
     display: flex;
     flex-direction: column;
   }
 
-  .ollama_row {
+  .engine_row {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-2);
     padding: var(--space-3);
   }
 
-  .ollama_row--head {
+  .engine_row--head {
     display: none;
   }
 
-  .ollama_facts {
+  .engine_facts {
     display: flex;
     flex-wrap: wrap;
     gap: 0 var(--space-3);
     font-size: 12px;
   }
 
-  .ollama_facts > span:empty {
+  .engine_facts > span:empty {
     display: none;
   }
 
-  .ollama_memory:empty {
+  .engine_memory:empty {
     display: none;
   }
 
-  .ollama_row_progress {
+  .engine_row_progress {
     grid-column: auto;
   }
 
-  .ollama_row_actions {
+  .engine_row_actions {
     justify-content: flex-start;
   }
+}
+
+/* A field of addresses takes a line of its own when narrow. */
+.engine_pull_form--addresses {
+  flex-wrap: wrap;
+}
+
+.engine_pull_field {
+  flex: 1 1 18rem;
+  min-width: 0;
 }
