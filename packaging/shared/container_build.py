@@ -29,7 +29,7 @@ INSTALL_LOG = "/tmp/neutrino_install.log"
 
 # The container platform for each architecture the packages are published
 # for. Building for anything but the host's own needs QEMU registered with
-# binfmt_misc, which is what the tag workflow does before it calls a build.
+# binfmt_misc; the tag workflow builds each on a machine of its own.
 # 32-bit ARM is not on the list: nothing carried is published for it.
 BUILD_PLATFORMS = {"amd64": "linux/amd64", "arm64": "linux/arm64"}
 

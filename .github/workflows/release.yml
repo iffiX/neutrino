@@ -92,8 +92,8 @@ jobs:
 
   # The Go programs of every target, built once: neutrino_transport from
   # transport/ and neutrino_ssh_server from agent/sshserver/, static, with
-  # the version stamped, and tailscaled and tailscale from Tailscale's pinned
-  # source. Every package job of a target downloads its
+  # the version stamped, and tailscaled from Tailscale's pinned source.
+  # Every package job of a target downloads its
   # go_<target> artifact into dist/go/<target>/ and carries the same files.
   go_programs:
     name: Go programs (${{ matrix.target }})
@@ -257,11 +257,15 @@ jobs:
     name: hub .deb, .rpm and Arch (${{ matrix.architecture }})
     if: inputs.editions != 'cn'
     needs: [go_programs, cc_switch_headless, agent, agent_windows, agent_macos]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        architecture: [amd64, arm64]
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
 
@@ -296,11 +300,6 @@ jobs:
       - run: npm run build
         working-directory: hub/frontend
 
-      # The hub is built inside its family's container, which for arm64
-      # means running that container under emulation on an x86-64 runner.
-      - uses: docker/setup-qemu-action@v4
-        if: matrix.architecture != 'amd64'
-
       - run: >
           python3 packaging/build/build_hub.py
           --architecture ${{ matrix.architecture }}
@@ -327,11 +326,15 @@ jobs:
     name: agent .deb, .rpm and Arch (${{ matrix.architecture }})
     if: inputs.editions != 'cn'
     needs: [go_programs]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        architecture: [amd64, arm64]
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v7
 
@@ -339,11 +342,6 @@ jobs:
         with:
           name: go_linux-${{ matrix.architecture }}
           path: dist/go/linux-${{ matrix.architecture }}
-
-      # Each package is built in a container of its family, and for arm64
-      # that container runs under emulation on an x86-64 runner.
-      - uses: docker/setup-qemu-action@v4
-        if: matrix.architecture != 'amd64'
 
       - run: >
           python3 packaging/build/build_agent.py
@@ -1136,11 +1134,15 @@ jobs:
   agent_cn:
     name: cn agent .deb, .rpm and Arch (${{ matrix.architecture }})
     needs: [go_programs, sources_cn]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        architecture: [amd64, arm64]
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -1154,9 +1156,6 @@ jobs:
         with:
           name: go_linux-${{ matrix.architecture }}
           path: cn/dist/go/linux-${{ matrix.architecture }}
-
-      - uses: docker/setup-qemu-action@v4
-        if: matrix.architecture != 'amd64'
 
       - run: >
           python3 packaging/build/build_agent.py
@@ -1271,11 +1270,15 @@ jobs:
   hub_cn:
     name: cn hub .deb, .rpm and Arch (${{ matrix.architecture }})
     needs: [go_programs, cc_switch_headless, agent_cn, agent_windows_cn, agent_macos_cn]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        architecture: [amd64, arm64]
+        include:
+          - architecture: amd64
+            runner: ubuntu-24.04
+          - architecture: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -1313,9 +1316,6 @@ jobs:
 
       - run: npm run build
         working-directory: cn/hub/frontend
-
-      - uses: docker/setup-qemu-action@v4
-        if: matrix.architecture != 'amd64'
 
       - run: >
           python3 packaging/build/build_hub.py
