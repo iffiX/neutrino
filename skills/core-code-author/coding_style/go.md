@@ -80,8 +80,10 @@ func (r *RelaySession) OpenEntry(ctx context.Context, entry EntryID) (net.Conn, 
   ([../design/transport.md](../design/transport.md), "The performance test,
   in the transport"),
   `github.com/pkg/sftp` for the SSH server's sftp subsystem,
-  `github.com/router-for-me/CLIProxyAPI/v8` for the plugin interface the AI
-  gateway's plugins are built on
+  `github.com/router-for-me/CLIProxyAPI/v8` for the AI gateway, which the
+  hub's own program starts, and for the plugin interface its plugins are
+  built on, `github.com/sirupsen/logrus` for the log that gateway writes, and
+  `github.com/tiktoken-go/tokenizer` for the one token table it counts with
   ([../design/third_party/cliproxyapi.md](../design/third_party/cliproxyapi.md)),
   `golang.org/x/mobile` for the Android and iOS bindings, and for the
   guest path's gate four of pion's packages: `github.com/pion/stun/v3` for
@@ -93,7 +95,8 @@ func (r *RelaySession) OpenEntry(ctx context.Context, entry EntryID) (net.Conn, 
   `pion/ice` and `pion/webrtc` stay out of the module. Adding one is a decision for the user
   ([../design/general/min_support.md](../design/general/min_support.md)).
 - `CGO_ENABLED=0` for every binary, so one static file per platform. The AI
-  gateway's plugins alone are built with cgo, as a shared library must be;
+  gateway and its plugins alone are built with cgo, as a shared library and
+  the program that loads it must be;
   `packaging/build` cross-compiles them and stamps the version with
   `-ldflags "-X"`. Nothing in the module reads its version from a file.
 

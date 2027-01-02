@@ -7,8 +7,8 @@ from neutrino_hub.utils.constants import (
 )
 
 # What the hub's package carries, what the panel reports and what the
-# provisioner would fetch on a machine running from a checkout. The
-# packaging reads CLIPROXYAPI_ASSETS below.
+# provisioner would fetch on a machine running from a checkout. The package's
+# own build of the release is packaging/build/build_gateway.py.
 CLIPROXYAPI_VERSION = "8.1.43"
 # Carried by the hub's package, under the hub's own prefix rather than
 # /usr/local, which belongs to whoever administers the machine.
@@ -225,12 +225,8 @@ CLIPROXYAPI_DOWNLOAD_URL = (
     "https://github.com/router-for-me/CLIProxyAPI/releases/download/"
     "v{version}/CLIProxyAPI_{version}_linux_{asset_arch}.tar.gz"
 )
-# The asset each system and machine takes from that release, and its hash,
-# for every system a hub package is built for.
-CLIPROXYAPI_RELEASE_URL = (
-    "https://github.com/router-for-me/CLIProxyAPI/releases/download/"
-    "v{version}/{asset}"
-)
+# The asset a checkout takes from that release on each system and machine, and
+# its hash.
 CLIPROXYAPI_ASSETS = {
     ("linux", "amd64"): (
         "CLIProxyAPI_8.1.43_linux_amd64.tar.gz",
@@ -239,17 +235,5 @@ CLIPROXYAPI_ASSETS = {
     ("linux", "arm64"): (
         "CLIProxyAPI_8.1.43_linux_aarch64.tar.gz",
         "390dee855771640fc4f9e54e80d25d197b8e5a3b3563c4e9294e3f49597a7408",  # scan: allow
-    ),
-    ("darwin", "amd64"): (
-        "CLIProxyAPI_8.1.43_darwin_amd64.tar.gz",
-        "9fbfe1ea60a7486a1ea0d6dbb580e6457de02d4031ee81b5555e15669aaec78f",  # scan: allow
-    ),
-    ("darwin", "arm64"): (
-        "CLIProxyAPI_8.1.43_darwin_aarch64.tar.gz",
-        "80a650fde854bfc77697a1d97c0cb4341f2f5eb694b2c54b726929f903557e97",  # scan: allow
-    ),
-    ("windows", "amd64"): (
-        "CLIProxyAPI_8.1.43_windows_amd64.zip",
-        "eb11a4fe5e6a969ba1ba62172f479fbb18eb77ecdbc5d05b9c1508f9abf03484",  # scan: allow
     ),
 }

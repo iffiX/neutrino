@@ -1,23 +1,24 @@
-"""Load the AI gateway's plugins into the released gateway and check them.
+"""Load the AI gateway's plugins into the gateway and check them.
 
     python3 packaging/ci/check_gateway_plugins.py installed --program <cli-proxy-api> \
         --plugin-dir <folder> --version <version> --id neutrino-incremental
-    python3 packaging/ci/check_gateway_plugins.py together --plugin-dir <folder>
+    python3 packaging/ci/check_gateway_plugins.py together --program <cli-proxy-api> \
+        --plugin-dir <folder>
 
 ``installed`` starts the gateway a package carries with every plugin of the
 package on, and reads from its plugin list that each runs at the package's
 version. It needs the standard library alone, so a package's own interpreter
 runs it in a container.
 
-``together`` starts the pinned gateway with two plugins of this tree, the
-incremental one and the JSON schema guard, both built before by
+``together`` starts a gateway ``build_gateway.py`` built with two plugins of
+this tree, the incremental one and the JSON schema guard, both built before by
 ``build_gateway_plugin.py``, against a stand-in for the vendor. Both work
 together in either order of priority, one switched off leaves the other
 working, a switch needs no restart, and a broken library leaves the gateway and
 the other plugin working with the reason in the gateway's log. Every connection
 the gateway opens ends at the stand-in. Linux, with ``openssl``.
 
-Not pure: runs the gateway, and ``together`` downloads it.
+Not pure: runs the gateway.
 """
 
 import argparse
@@ -336,9 +337,7 @@ def main() -> int:
     parser.add_argument("check", choices=("installed", "together"))
     parser.add_argument("--plugin-dir", type=Path, required=True)
     parser.add_argument(
-        "--program",
-        type=Path,
-        help="the gateway to run; the pinned one without it for together",
+        "--program", type=Path, required=True, help="the gateway to run"
     )
     parser.add_argument("--version", default="", help="the package's version")
     parser.add_argument("--id", action="append", default=[], help="a plugin's id")
@@ -354,7 +353,9 @@ def main() -> int:
             )
         else:
             check_together(
-                arguments.plugin_dir.resolve(), Path(folder), arguments.program
+                arguments.program.resolve(),
+                arguments.plugin_dir.resolve(),
+                Path(folder),
             )
     return 0
 
@@ -418,26 +419,17 @@ def plugin_lines(log: str) -> list:
     return [line for line in log.splitlines() if "pluginhost:" in line]
 
 
-def check_together(
-    plugin_dir: Path, folder: Path, program: "Path | None" = None
-) -> None:
+def check_together(program: Path, plugin_dir: Path, folder: Path) -> None:
     """Two plugins work in one gateway, and each without the other.
 
     Args:
+        program: The gateway.
         plugin_dir: The folder both libraries were built into.
         folder: A folder for the runs.
-        program: The gateway; the pinned release, downloaded, without one.
 
     Raises:
         SystemExit: When one of them does not work as it should.
     """
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from shared import hub_assets
-
-    if program is None:
-        (program,) = hub_assets.stage_program(
-            folder / "gateway", "cliproxyapi", "linux", go_machine()
-        )
     authority, certificate = make_certificates(folder)
     vendor = StandInVendor(certificate)
     account = {
@@ -573,15 +565,6 @@ def memory_mb(gateway: CheckedGateway) -> int:
     """
     status = Path(f"/proc/{gateway._process.pid}/status").read_text()
     return int(re.search(r"VmRSS:\s+(\d+)", status).group(1)) // 1024
-
-
-def go_machine() -> str:
-    """This machine's name in the release's assets.
-
-    Returns:
-        ``amd64`` or ``arm64``.
-    """
-    return "arm64" if os.uname().machine == "aarch64" else "amd64"
 
 
 def make_certificates(folder: Path) -> tuple:

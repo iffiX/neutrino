@@ -470,6 +470,7 @@ jobs:
             transport/go.sum
             agent/sshserver/go.sum
             third_party/cliproxyapi/go.sum
+            third_party/cliproxyapi/gateway/go.sum
             third_party/tailscale/android/go.sum
 
       - name: gofmt
@@ -508,6 +509,23 @@ jobs:
           go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
           go test -race ./...
 
+      # CLIProxyAPI's own modules are its release's; the scan names what it
+      # calls of them and stops nothing.
+      - name: AI gateway
+        working-directory: third_party/cliproxyapi/gateway
+        run: |
+          for module in . dns redis tokenizer zeroconf; do
+            (
+              cd "$module"
+              go mod tidy -diff
+              go vet ./...
+              go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 ./...
+              go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet -severity high -confidence medium ./...
+              go test -race ./...
+            )
+          done
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./... || true
+
       - name: android engine control channel
         working-directory: client/android/engine
         run: |
@@ -544,16 +562,18 @@ jobs:
           done
 
       # Every plugin this tree holds, with one no package carries, loads into
-      # the pinned gateway beside the others
+      # the gateway beside the others
       # (design/third_party/cliproxyapi.md, "The checks").
-      - name: the AI gateway's plugins build and work together
+      - name: the AI gateway and its plugins build and work together
         run: |
           for target in linux-amd64 linux-arm64 windows-amd64; do
+            python3 packaging/build/build_gateway.py --target "$target" --output-dir dist
             python3 packaging/build/build_gateway_plugin.py --target "$target" --output-dir dist
           done
           python3 packaging/build/build_gateway_plugin.py --target linux-amd64 \
             --command neutrino_schema_guard --output-dir dist
           python3 packaging/ci/check_gateway_plugins.py together \
+            --program dist/go/linux-amd64/cli-proxy-api \
             --plugin-dir dist/go/linux-amd64/plugins
 
       # A push that changes a parser, a fuzz target or its seeds runs every
