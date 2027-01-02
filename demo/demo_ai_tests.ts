@@ -356,7 +356,6 @@ function sampleResults(names: DemoTestNames): AiTestResult[] {
       parallel: [number, number] | null,
     ],
     settings: AiTestEngineSettings | null,
-    hasOtherRequests?: boolean,
   ][] = [
     [
       0.6,
@@ -393,7 +392,6 @@ function sampleResults(names: DemoTestNames): AiTestResult[] {
       strata,
       [1.4, 1260, 41.3, 9, [4, 96.4]],
       strataSettings("0.1.99", 4, 4096, "fp16"),
-      true,
     ],
     [22, "gemma-4-e4b-it", llama, [3.3, 545, 33.1, 8, null], llamaSettings],
     [25, "deepseek-v4-pro", deepseek, [1.1, null, 58.2, 9, null], null],
@@ -414,24 +412,22 @@ function sampleResults(names: DemoTestNames): AiTestResult[] {
       { ...seppiaSettings(2, "bf16", 32768), version: "0.8.6" },
     ],
   ];
-  return rows.map(
-    ([hours, model, source, readings, settings, hasOtherRequests], place) => {
-      const [first, read, write, right, parallel] = readings;
-      return {
-        id: `result_${place}`,
-        ended_at: secondsAgo(hours * 3600),
-        model,
-        source,
-        first_token_s: first,
-        read_per_s: read,
-        write_per_s: write,
-        tool_calls: right === null ? null : { right, total: TOOL_CALLS },
-        parallel:
-          parallel === null
-            ? null
-            : { agents: parallel[0], write_per_s: parallel[1] },
-        settings,
-      };
-    },
-  );
+  return rows.map(([hours, model, source, readings, settings], place) => {
+    const [first, read, write, right, parallel] = readings;
+    return {
+      id: `result_${place}`,
+      ended_at: secondsAgo(hours * 3600),
+      model,
+      source,
+      first_token_s: first,
+      read_per_s: read,
+      write_per_s: write,
+      tool_calls: right === null ? null : { right, total: TOOL_CALLS },
+      parallel:
+        parallel === null
+          ? null
+          : { agents: parallel[0], write_per_s: parallel[1] },
+      settings,
+    };
+  });
 }
