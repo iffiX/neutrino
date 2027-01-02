@@ -57,6 +57,7 @@ from neutrino_hub.modules.ai.exchange_rate import (
 from neutrino_hub.modules.ai.model_prices import (
     AiPriceTable,
     default_price,
+    is_media_model,
     prices_in_force,
     read_set_prices,
     refresh_model_prices,
@@ -1341,12 +1342,16 @@ class PanelRuntime:
             cloud name with ``price``, the one a person set, and
             ``default_price``, the models.dev price of its first source in
             serving order that has one; each source of a name with
-            ``price``, the price its records of the name are priced at.
+            ``price``, the price its records of the name are priced at, and
+            ``is_media_model``, whether the model it serves makes pictures or
+            video, or no text.
         """
         resolver = self._context_resolver()
         view = resolver.view(gateway_models(self.served_models))
         set_prices = read_set_prices()
-        table = AiPriceTable(prices_in_force()["providers"])
+        listed = prices_in_force()
+        table = AiPriceTable(listed["providers"])
+        media = set(listed["media_models"])
         endpoints = vendor_endpoints(load_vendors())
         records = {record.id: record for record in resolver.providers()}
         for entry in view["cloud"] + view["engine"]:
@@ -1371,8 +1376,13 @@ class PanelRuntime:
                 )
                 for source, provider in priced
             }
+            upstreams = {
+                (source.origin, source.id): source.upstream for source, _ in priced
+            }
             for shown in entry["sources"]:
-                shown["price"] = prices.get((shown["origin"], shown["id"]))
+                key = (shown["origin"], shown["id"])
+                shown["price"] = prices.get(key)
+                shown["is_media_model"] = is_media_model(upstreams.get(key, ""), media)
             if is_cloud:
                 entry["price"] = held
                 entry["default_price"] = default_price(

@@ -691,11 +691,17 @@ export const DEMO_AI_LOGIN_MODELS: Record<string, string> = {
 
 /** The names each sample account serves, by its token file. */
 export const DEMO_AI_ACCOUNT_MODELS: Record<string, string[]> = {
-  "codex-8d2f5a13-xiaoming@example.com-plus.json": ["gpt-6.2-astra"],
+  "codex-8d2f5a13-xiaoming@example.com-plus.json": [
+    "gpt-6.2-astra",
+    "gpt-image-2",
+  ],
   "claude-3fa91c07-xiaoming@example.com.json": ["claude-fable-5-2"],
   "claude-b46e20d8-studio@example.com.json": ["claude-fable-5-2"],
   "kimi-1798012800000.json": ["kimi-k3.1-pro"],
 };
+
+/** The sample names whose model makes pictures. */
+export const DEMO_MEDIA_MODELS = ["gpt-image-2"];
 
 /** Each sample cloud name's default context length, as the hub's table and
  * the gateway's catalog give it, and the length of a name neither names. */

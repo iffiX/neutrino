@@ -285,7 +285,7 @@ class AiTestRunner:
             self._enter(test, AI_TEST_KIND_SPEED)
             answers = []
             for _ in range(AI_TEST_SPEED_ROUNDS):
-                body = speed_body(name, test.context_length)
+                body = speed_body(name, test.context_length, is_engine=test.is_engine)
                 answers += await self._send(test, sender, [body])
             result.update(speed_reading(answers, is_engine=test.is_engine))
         if AI_TEST_KIND_TOOL_CALLS in test.kinds:

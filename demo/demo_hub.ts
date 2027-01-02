@@ -10,6 +10,7 @@ import { demoWord } from "./demo_words";
 import type { DemoWordKey } from "./demo_words";
 import {
   DEMO_AI_ACCOUNT_MODELS,
+  DEMO_MEDIA_MODELS,
   DEMO_AI_ACCOUNTS,
   DEMO_AI_DEVICE_LOGINS,
   DEMO_AI_JOURNAL_LINES,
@@ -1653,6 +1654,7 @@ export class DemoHub {
         name: account.provider,
         account_label: account.label || account.email || account.name,
         price: this.sourcePrice(account.name, model),
+        is_media_model: DEMO_MEDIA_MODELS.includes(model),
       }));
     const providers = this.aiProviders.providers
       .filter((provider) =>
@@ -1664,6 +1666,7 @@ export class DemoHub {
         name: provider.name,
         account_label: "",
         price: this.sourcePrice(provider.id, model),
+        is_media_model: DEMO_MEDIA_MODELS.includes(model),
       }));
     return [...accounts, ...providers];
   }

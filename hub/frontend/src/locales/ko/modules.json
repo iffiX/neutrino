@@ -835,7 +835,7 @@
   "ui.ai_test.choose_source": "출처 선택",
   "ui.ai_test.kinds": "테스트 항목",
   "ui.ai_test.kind_speed": "속도",
-  "ui.ai_test.kind_tool_calls": "도구 호출",
+  "ui.ai_test.kind_tool_calls": "도구 호출 정확도",
   "ui.ai_test.kind_parallel": "병렬",
   "ui.ai_test.tokens": "약 {count}토큰",
   "ui.ai_test.tokens_used": "{used} / 약 {count}토큰",
