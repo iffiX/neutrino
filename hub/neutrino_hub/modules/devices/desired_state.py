@@ -123,6 +123,9 @@ from neutrino_hub.modules.devices.constants import (
     DEVICE_MODULE_KIND_COMMAND_LINE_PROGRAM,
     DEVICE_MODULES_FILE,
     DEVICE_ENGINE_KEY_KEY,
+    DEVICE_OLLAMA_ANSWERS_CHOICES,
+    DEVICE_OLLAMA_ANSWERS_DEFAULT,
+    DEVICE_OLLAMA_ANSWERS_KEY,
     DEVICE_OLLAMA_CONTEXT_LENGTH_DEFAULT,
     DEVICE_OLLAMA_CONTEXT_LENGTH_KEY,
     DEVICE_OLLAMA_CONTEXT_LENGTH_MAX,
@@ -571,14 +574,16 @@ def ollama_settings(stored: dict) -> dict:
         stored: ``ollama.json``: the settings and ``kept_models``.
 
     Returns:
-        ``{keep_alive, context_length, gpus}``: ``keep_alive`` one of the
-        five choices, ``30m`` for none or another value; ``context_length``
-        a whole number within its bounds, 65536 for none or another value;
-        ``gpus`` the stored list of ``{vendor, is_used}``, None for every
-        GPU and for a list of another shape.
+        ``{keep_alive, context_length, answers, gpus}``: ``keep_alive`` one
+        of the five choices, ``30m`` for none or another value;
+        ``context_length`` a whole number within its bounds, 65536 for none
+        or another value; ``answers`` 1, 2 or 4, 1 for none or another
+        value; ``gpus`` the stored list of ``{vendor, is_used}``, None for
+        every GPU and for a list of another shape.
     """
     keep_alive = stored.get(DEVICE_OLLAMA_KEEP_ALIVE_KEY)
     context_length = stored.get(DEVICE_OLLAMA_CONTEXT_LENGTH_KEY)
+    answers = stored.get(DEVICE_OLLAMA_ANSWERS_KEY)
     gpus = stored.get(DEVICE_OLLAMA_GPUS_KEY)
     is_list = isinstance(gpus, list) and all(
         isinstance(gpu, dict)
@@ -597,6 +602,11 @@ def ollama_settings(stored: dict) -> dict:
             if is_context_length(context_length)
             else DEVICE_OLLAMA_CONTEXT_LENGTH_DEFAULT
         ),
+        DEVICE_OLLAMA_ANSWERS_KEY: (
+            answers
+            if type(answers) is int and answers in DEVICE_OLLAMA_ANSWERS_CHOICES
+            else DEVICE_OLLAMA_ANSWERS_DEFAULT
+        ),
         DEVICE_OLLAMA_GPUS_KEY: (
             [{"vendor": gpu["vendor"], "is_used": gpu["is_used"]} for gpu in gpus]
             if is_list
@@ -613,8 +623,8 @@ def ollama_agent_config(stored: dict) -> dict:
             engine's sealed key.
 
     Returns:
-        ``{keep_alive, context_length}``, with ``gpus`` beside them while a
-        list is stored; ``kept_models`` stays on the hub.
+        ``{keep_alive, context_length, answers}``, with ``gpus`` beside them
+        while a list is stored; ``kept_models`` stays on the hub.
     """
     settings = ollama_settings(stored)
     if settings[DEVICE_OLLAMA_GPUS_KEY] is None:

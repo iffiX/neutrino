@@ -2540,6 +2540,9 @@ export class DemoHub {
     if (typeof body.context_length === "number") {
       ollama.contextLength = body.context_length;
     }
+    if (typeof body.answers === "number") {
+      ollama.answers = body.answers;
+    }
     ollama.gpus = Array.isArray(body.gpus)
       ? (structuredClone(body.gpus) as OllamaGpuSetting[])
       : null;

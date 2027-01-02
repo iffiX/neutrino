@@ -221,6 +221,26 @@ def test_the_default_context_length_reaches_the_unit():
     assert "Environment=OLLAMA_HOST=127.0.0.1:11436\n" in text
     assert "Environment=OLLAMA_CONTEXT_LENGTH=65536\n" in text
     assert "Environment=OLLAMA_KEEP_ALIVE=30m\n" in text
+    assert "OLLAMA_NUM_PARALLEL" not in text
+
+
+def test_two_answers_at_once_restart_the_server_and_one_leaves_the_unit(
+    tmp_path, monkeypatch
+):
+    system = FakeSystem()
+    applier = _applier(tmp_path, system, monkeypatch)
+    applier.apply(
+        port=11434, environment=OllamaConfig.from_dict({}).environment("linux")
+    )
+    system.units["neutrino_ollama.service"] = "active"
+    answers = [
+        OllamaConfig.from_dict({"answers": count}).environment("linux")
+        for count in (1, 2)
+    ]
+    assert applier.apply(port=11434, environment=answers[0]) == "unchanged"
+    assert applier.apply(port=11434, environment=answers[1]) == "restarted"
+    unit = (tmp_path / "systemd" / "neutrino_ollama.service").read_text()
+    assert "Environment=OLLAMA_NUM_PARALLEL=2\n" in unit
 
 
 def _place(path, text="x"):

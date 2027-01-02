@@ -951,8 +951,8 @@ to pick one.
 | `POST /api/agent/module/gitea/set` | `{device_id, ...}` | |
 | `POST /api/agent/module/gitea/admin/add` | `{device_id, ...}` | |
 | `POST /api/agent/module/gitea/admin/password/set` | `{device_id, username, password}` | |
-| `GET /api/agent/module/ollama` | `?device_id=` | `OllamaDeviceView`: the fields of every module view, `version` and `details` as last reported; `is_running`, whether the details name an `engine`; `keep_alive`, `context_length` and `gpus`, the stored settings, `keep_alive` `30m`, `context_length` 65536 and `gpus` null while none are stored; `resources`, the machine's last report, `{gpus, memory_used_mb, memory_total_mb}`, `gpus` its `machine.metrics.gpus` and the memory null while the report lacks it; and while the server runs, `models`, the ones in memory first, then by name, each `{name, parameter_size, quantization, size_bytes, modified_at, is_loaded, is_loading, memory_bytes, vram_bytes, context_length}` from Ollama's `/api/tags` and `/api/ps` through the hub's forward, `is_loading` while the hub's load of a kept model runs, `context_length` the tokens a model in memory holds as `/api/ps` names it and 0 for one not in memory, `total_bytes` their sum, and `code` and `params` `ollama_unreachable {detail}` when that call fails; on every row `pulls`, the machine's pulls in order, each `{name, state, completed_bytes, total_bytes, speed_bytes, code, params}`, `state` `running`, `queued` or `failed` ([agent/modules/ollama.md](agent/modules/ollama.md), "The model list is the hub's, through a forward of its own") |
-| `POST /api/agent/module/ollama/set` | `{device_id, keep_alive, context_length, gpus}`, `keep_alive` one of `5m`, `30m`, `1h`, `4h` and `-1`, `context_length` a whole number of tokens, `gpus` null for every GPU or each GPU of the machine's report in its order as `{vendor, is_used}` | stores the settings in `config/devices/<id>/ollama.json`, keeping its `kept_models`, after the agent checks them, and pushes the state; the configure restarts the server ([agent/modules/ollama.md](agent/modules/ollama.md), "The settings are the hub's"); `OllamaDeviceView`; 400 `body_invalid` for a value outside those, `ollama_context_length_invalid {context_length, min, max}` for a length outside 4096 to 262144, and the agent's own code; 409 `agent_offline` |
+| `GET /api/agent/module/ollama` | `?device_id=` | `OllamaDeviceView`: the fields of every module view, `version` and `details` as last reported; `is_running`, whether the details name an `engine`; `keep_alive`, `context_length`, `answers` and `gpus`, the stored settings, `keep_alive` `30m`, `context_length` 65536, `answers` 1 and `gpus` null while none are stored; `resources`, the machine's last report, `{gpus, memory_used_mb, memory_total_mb}`, `gpus` its `machine.metrics.gpus` and the memory null while the report lacks it; and while the server runs, `models`, the ones in memory first, then by name, each `{name, parameter_size, quantization, size_bytes, modified_at, is_loaded, is_loading, memory_bytes, vram_bytes, context_length}` from Ollama's `/api/tags` and `/api/ps` through the hub's forward, `is_loading` while the hub's load of a kept model runs, `context_length` the tokens a model in memory holds as `/api/ps` names it and 0 for one not in memory, `total_bytes` their sum, and `code` and `params` `ollama_unreachable {detail}` when that call fails; on every row `pulls`, the machine's pulls in order, each `{name, state, completed_bytes, total_bytes, speed_bytes, code, params}`, `state` `running`, `queued` or `failed` ([agent/modules/ollama.md](agent/modules/ollama.md), "The model list is the hub's, through a forward of its own") |
+| `POST /api/agent/module/ollama/set` | `{device_id, keep_alive, context_length, answers, gpus}`, `keep_alive` one of `5m`, `30m`, `1h`, `4h` and `-1`, `context_length` a whole number of tokens, `answers` 1, 2 or 4, `gpus` null for every GPU or each GPU of the machine's report in its order as `{vendor, is_used}` | stores the settings in `config/devices/<id>/ollama.json`, keeping its `kept_models`, after the agent checks them, and pushes the state; the configure restarts the server ([agent/modules/ollama.md](agent/modules/ollama.md), "The settings are the hub's"); `OllamaDeviceView`; 400 `body_invalid` for a value outside those, `ollama_context_length_invalid {context_length, min, max}` for a length outside 4096 to 262144, and the agent's own code; 409 `agent_offline` |
 | `POST /api/agent/module/ollama/model/add` | `{device_id, name}` | puts a pull of `name` at the end of the machine's queue, a hub task that outlives the page; `OllamaDeviceView`; 400 `ollama_model_name_invalid {name}`; 409 `agent_offline`, and `ollama_not_running` while the details say the server does not run |
 | `POST /api/agent/module/ollama/pull/remove` | `{device_id, name}` | ends the running pull of `name` by closing its connection, or takes a waiting or failed one off the queue; `OllamaDeviceView`; 404 `ollama_pull_unknown {name}` |
 | `POST /api/agent/module/ollama/model/remove` | `{device_id, name}` | `DELETE /api/delete` for `name`, and takes `name` off `kept_models`; `OllamaDeviceView`; 404 `ollama_model_unknown {name}`; 409 `agent_offline` and `ollama_not_running`; 502 `ollama_unreachable {detail}` |
@@ -1934,29 +1934,32 @@ detail}` when the system will not make the server's account.
 
 The `ollama` module runs Ollama on Linux, macOS and Windows
 ([agent/modules/ollama.md](agent/modules/ollama.md)). Its configuration is
-`{keep_alive, context_length, gpus, engine_key}`: `keep_alive` one of `5m`, `30m`,
-`1h`, `4h` and `-1`, `30m` while `config/devices/<id>/ollama.json` names
-none; `context_length` a whole number from 4096 to 262144, 65536 while the
-file names none; `gpus` null for every GPU or the machine's GPUs in the
-order of its report, each `{vendor, is_used}`; and `engine_key` the key the
-hub made for the engine, empty where it has none ([agent/module_template.md](agent/module_template.md),
-"An engine of the AI gateway"). The file's `kept_models`
-stays on the hub. The agent refuses `config_invalid {field}` for a value
-outside these, and the service starts with their variables, on a person's
-Linux unit through a drop-in. The three fields, and `memory_total_mb`, the
-machine's memory in `machine.metrics`, are added and keep `PROTOCOL`; an
-agent older than `context_length` leaves it unread, and its server keeps
-Ollama's own length. Its recipe names one
-artifact, `ollama`, the release archive of the version the machine runs, of
-kind `tar_zst` on Linux, which its runner unpacks with the system's `zstd`
-that `packages` names, `zip` on Windows and `tar_gz` on macOS, whose entry
-names `min_version` 14; the agent opens `package {module: ollama, artifact,
-digest}` for it. `details` is `{version, engine}`, `engine` the fields every
-engine reports, `{port, models: [{name, setting_context_length,
+`{keep_alive, context_length, answers, gpus, engine_key}`: `keep_alive` one of
+`5m`, `30m`, `1h`, `4h` and `-1`, `30m` while
+`config/devices/<id>/ollama.json` names none; `context_length` a whole number
+from 4096 to 262144, 65536 while the file names none; `answers`, the requests
+a loaded model answers at once, 1, 2 or 4, 1 while the file names none; `gpus`
+null for every GPU or the machine's GPUs in the order of its report, each
+`{vendor, is_used}`; and `engine_key` the key the hub made for the engine,
+empty where it has none ([agent/module_template.md](agent/module_template.md),
+"An engine of the AI gateway"). The file's `kept_models` stays on the hub. The
+agent refuses `config_invalid {field}` for a value outside these, and the
+service starts with their variables, on a person's Linux unit through a
+drop-in. The four fields, and `memory_total_mb`, the machine's memory in
+`machine.metrics`, are added and keep `PROTOCOL`; an agent older than
+`context_length` leaves it unread, and its server keeps Ollama's own length;
+one older than `answers` leaves that unread, and its server answers one
+request at a time until the agent updates. Its recipe names one artifact,
+`ollama`, the release archive of the version the machine runs, of kind
+`tar_zst` on Linux, which its runner unpacks with the system's `zstd` that
+`packages` names, `zip` on Windows and `tar_gz` on macOS, whose entry names
+`min_version` 14; the agent opens `package {module: ollama, artifact, digest}`
+for it. `details` is `{version, engine}`, `engine` the fields every engine
+reports, `{port, models: [{name, setting_context_length,
 trained_context_length}]}`, there while the server answers; a person's own
-Ollama is a `conflict` on the row ([agent.md](agent.md), "A conflicting
-copy") and has none. The server listens on `127.0.0.1` alone and publishes no
-entry: the hub reaches it through the agent's `connect` stream ("The connect
+Ollama is a `conflict` on the row ([agent.md](agent.md), "A conflicting copy")
+and has none. The server listens on `127.0.0.1` alone and publishes no entry:
+the hub reaches it through the agent's `connect` stream ("The connect
 stream"), and changes its models through Ollama's own API. `engine` and
 `engine_key` are added and keep `PROTOCOL`; the models of an agent older than
 them are out of the gateway until it updates.

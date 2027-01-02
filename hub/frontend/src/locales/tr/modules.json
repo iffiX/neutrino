@@ -787,6 +787,7 @@
   "ui.ollama.keep_alive_4h": "4 saat",
   "ui.ollama.keep_alive_never": "Hiçbir zaman",
   "ui.ollama.context_length": "Bağlam uzunluğu (token)",
+  "ui.ollama.answers": "Aynı anda verilen yanıt",
   "ui.ollama.gpus": "GPU'lar",
   "ui.ollama.settings_apply": "Ayarları uygula",
   "ui.ollama.settings_apply_hint": "Ollama'yı bu ayarlarla yeniden başlatır.",

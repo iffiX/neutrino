@@ -2,20 +2,20 @@ import { ApplyBar } from "./apply_bar";
 import { EngineFields } from "./engine_fields";
 import {
   contextLengthOf,
-  engineFieldsOf,
   gpuSettings,
   listedGpus,
+  ollamaDraftOf,
 } from "../engine_settings_draft";
 import { t, useLanguage } from "../i18n";
 import { useDraft } from "../use_draft";
 import { useEngineApply } from "../use_engine_apply";
-import type { OllamaDeviceView } from "../api_types";
+import type { OllamaDeviceView, OllamaSettingsUpdate } from "../api_types";
 
 /**
  * **Settings** of the Ollama module on one machine: how long a model a
- * request loaded stays in memory, the most tokens a loaded model holds,
- * and which of the machine's GPUs the server uses, one checkbox per GPU of
- * its last report. Applying stores them and restarts the server, and holds
+ * request loaded stays in memory, the most tokens each request holds, how
+ * many requests are answered at once, and which of the machine's GPUs the
+ * server uses, one checkbox per GPU of its last report. Applying stores them and restarts the server, and holds
  * until the machine reports the module where the hub asks it.
  */
 
@@ -27,6 +27,9 @@ const STATE_RUNNING = "running";
 
 /** The `want` of a module a person pressed Start on. */
 const WANT_RUNNING = "running";
+
+/** How many requests a loaded model answers at once. */
+const ANSWER_CHOICES = [1, 2, 4];
 
 interface OllamaSettingsProps {
   /** The machine Ollama runs on. */
@@ -56,7 +59,7 @@ export function OllamaSettings({
 }: OllamaSettingsProps) {
   // Redrawn when the panel's language changes.
   useLanguage();
-  const { draft, setDraft, isDirty, reset } = useDraft(saved, engineFieldsOf);
+  const { draft, setDraft, isDirty, reset } = useDraft(saved, ollamaDraftOf);
   const apply = useEngineApply(deviceId, basePath, saved, want, onSaved);
 
   if (draft === null) {
@@ -70,11 +73,13 @@ export function OllamaSettings({
     if (contextLength === null) {
       return;
     }
-    await apply.apply({
+    const settings: Omit<OllamaSettingsUpdate, "device_id"> = {
       keep_alive: draft.keep_alive,
       context_length: contextLength,
+      answers: draft.answers,
       gpus: gpuSettings(saved.resources.gpus, draft.ticks),
-    });
+    };
+    await apply.apply(settings);
   };
 
   return (
@@ -87,6 +92,14 @@ export function OllamaSettings({
       <EngineFields
         draft={draft}
         gpus={listedGpus(saved, platformOs)}
+        atOnce={{
+          label: t("ui.ollama.answers"),
+          choices: ANSWER_CHOICES,
+          value: draft.answers,
+          onChange: (answers) => {
+            setDraft({ ...draft, answers });
+          },
+        }}
         isDisabled={blockedHint !== null || isUnsupported}
         onChange={(change) => {
           setDraft({ ...draft, ...change });
