@@ -28,14 +28,15 @@
   overflow-wrap: anywhere;
 }
 
-/* The tokens a test takes or its progress, and the one button. */
+/* The tokens a test takes or its progress, and the one button. The line under
+   it parts the test from the results. */
 .ai_test_foot {
   display: flex;
   gap: var(--space-4);
   align-items: center;
   justify-content: space-between;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--color-border);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--color-border);
 }
 
 .ai_test_progress {
