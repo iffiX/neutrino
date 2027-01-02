@@ -98,8 +98,8 @@ import type {
   AiProvidersResponse,
   AiEngineModelView,
   AiEngineProvidersResponse,
-  AiTestEngineSettings,
   AiTestKind,
+  AiTestSetting,
   AiTestView,
   AiUsageRange,
   AppEntryView,
@@ -2668,7 +2668,7 @@ export class DemoHub {
         name: source.name,
         module: "",
       },
-      settings: null,
+      settings: [],
       refusal:
         account !== undefined && account.status !== "active"
           ? `429 rate_limit_error: ${account.status_message || account.status}`
@@ -2680,14 +2680,12 @@ export class DemoHub {
     device: DemoDevice,
     module: string,
     engine: DemoOllama,
-  ): AiTestEngineSettings {
+  ): AiTestSetting[] {
     const held = device.modules[module];
     const spec = demoModule(module);
     const version =
       held === undefined || spec === null ? "" : installedVersion(held, spec);
-    return engine instanceof DemoEngine
-      ? engine.testSettings(version)
-      : engine.ollamaTestSettings(version);
+    return engine.testSettings(version);
   }
 
   private sambaStatus(deviceId: string): SambaStatus {

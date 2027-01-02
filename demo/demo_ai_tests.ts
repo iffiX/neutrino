@@ -1,11 +1,11 @@
 import { secondsAgo } from "./demo_fixtures";
 import type {
-  AiTestEngineSettings,
-  AiTestExpertSetting,
   AiTestFailure,
   AiTestKind,
+  AiTestParallel,
   AiTestResult,
   AiTestRun,
+  AiTestSetting,
   AiTestSource,
   AiTestView,
   EngineExpertName,
@@ -25,12 +25,12 @@ const STEPS: Record<AiTestRun["step"], { ticks: number; parts: number }> = {
   request: { ticks: 3, parts: 1 },
   speed: { ticks: 9, parts: 3 },
   tool_calls: { ticks: 12, parts: TOOL_CALLS },
-  parallel: { ticks: 10, parts: 1 },
+  parallel: { ticks: 9, parts: 3 },
 };
 const TOKEN_ESTIMATES: Record<AiTestKind, number> = {
-  speed: 26000,
-  tool_calls: 18000,
-  parallel: 42000,
+  speed: 24800,
+  tool_calls: 20700,
+  parallel: 7900,
 };
 /** A cloud source's sample numbers. */
 const CLOUD_FIRST_TOKEN_S = 1.4;
@@ -47,8 +47,8 @@ const ENGINE_RATES: Record<string, { read: number; write: number }> = {
 /** What a test needs to know of the source it runs on. */
 export interface DemoTestTarget {
   source: AiTestSource;
-  /** The settings the engine has; null for an account or a provider. */
-  settings: AiTestEngineSettings | null;
+  /** The settings the engine has; empty for an account or a provider. */
+  settings: AiTestSetting[];
   /** Why the source refuses a request; null while it serves. */
   refusal: string | null;
 }
@@ -194,13 +194,10 @@ function readingOf(
   const spread = 0.97 + 0.06 * Math.random();
   const rates = ENGINE_RATES[source.module];
   const has = (kind: AiTestKind) => test.kinds.includes(kind);
-  const valueOf = (name: EngineExpertName) =>
-    settings?.expert.find((entry) => entry.name === name)?.value;
-  const guessed = valueOf("draft");
+  const guessed = settings.find((entry) => entry.name === "draft")?.value;
   const write =
     (rates?.write ?? CLOUD_WRITE_PER_S) * spread * (guessed === 0 ? 0.68 : 1);
   const read = (rates?.read ?? 0) * spread;
-  const agents = settings?.agents ?? 4;
   return {
     id,
     ended_at: endedAt,
@@ -214,17 +211,25 @@ function readingOf(
     read_per_s: has("speed") && rates !== undefined ? read : null,
     write_per_s: has("speed") ? write : null,
     tool_calls: has("tool_calls") ? { right: 9, total: TOOL_CALLS } : null,
-    parallel: has("parallel")
-      ? { agents, write_per_s: write * (1 + 0.45 * (agents - 1)) }
-      : null,
+    parallel: has("parallel") ? rounds(write, write * 2.35) : [],
     settings,
   };
+}
+
+/** The rounds of a parallel test, from the rates of one request and of
+ * four at once. */
+function rounds(one: number, four: number): AiTestParallel[] {
+  return [
+    { agents: 1, write_per_s: one },
+    { agents: 2, write_per_s: one + (four - one) / 3 },
+    { agents: 4, write_per_s: four },
+  ];
 }
 
 /** An engine's expert settings in a sample result. */
 function expert(
   entries: [EngineExpertName, string, EngineExpertValue][],
-): AiTestExpertSetting[] {
+): AiTestSetting[] {
   return entries.map(([name, parameter, value]) => ({
     name,
     parameter,
@@ -232,11 +237,60 @@ function expert(
   }));
 }
 
+/** Ollama's settings as a test's result stores them. */
+export function ollamaTestSettings({
+  version,
+  keepAlive,
+  contextLength,
+  gpus,
+}: {
+  version: string;
+  keepAlive: string;
+  contextLength: number;
+  gpus: string[];
+}): AiTestSetting[] {
+  return [
+    { name: "version", parameter: "", value: version },
+    { name: "keep_alive", parameter: "", value: keepAlive },
+    { name: "context_length", parameter: "", value: contextLength },
+    { name: "gpus", parameter: "", value: gpus.join(", ") },
+  ];
+}
+
+/** The settings of the other engines as a test's result stores them. */
+export function engineTestSettings({
+  version,
+  keepAlive = "30m",
+  contextLength,
+  agents,
+  gpus,
+  expert: expertSettings,
+  extraParameters = "",
+}: {
+  version: string;
+  keepAlive?: string;
+  contextLength: number;
+  agents: number;
+  gpus: string[];
+  expert: AiTestSetting[];
+  extraParameters?: string;
+}): AiTestSetting[] {
+  return [
+    { name: "version", parameter: "", value: version },
+    { name: "keep_alive", parameter: "", value: keepAlive },
+    { name: "context_length", parameter: "", value: contextLength },
+    { name: "agents", parameter: "", value: agents },
+    { name: "gpus", parameter: "", value: gpus.join(", ") },
+    ...expertSettings,
+    { name: "extra_parameters", parameter: "", value: extraParameters },
+  ];
+}
+
 function strataExpert(
   guessed: number,
   read: number,
   precision: string,
-): AiTestExpertSetting[] {
+): AiTestSetting[] {
   return expert([
     ["memory_reserve", "--vram-reserve-mib", 700],
     ["conversation_memory", "--conversation-cache-mib", 8],
@@ -249,10 +303,7 @@ function strataExpert(
   ]);
 }
 
-function seppiaExpert(
-  precision: string,
-  answers: number,
-): AiTestExpertSetting[] {
+function seppiaExpert(precision: string, answers: number): AiTestSetting[] {
   return expert([
     ["memory_reserve", "--vram-reserve", 1024],
     ["conversation_memory", "--kv-host-budget", 8],
@@ -304,46 +355,41 @@ function sampleResults(names: DemoTestNames): AiTestResult[] {
     guessed: number,
     read: number,
     precision: string,
-  ): AiTestEngineSettings => ({
-    version,
-    keep_alive: "30m",
-    context_length: 131072,
-    agents: 4,
-    gpus: ["GeForce RTX 4080", "GeForce RTX 4080"],
-    expert: strataExpert(guessed, read, precision),
-    extra_parameters: "",
-  });
+  ): AiTestSetting[] =>
+    engineTestSettings({
+      version,
+      contextLength: 131072,
+      agents: 4,
+      gpus: ["GeForce RTX 4080", "GeForce RTX 4080"],
+      expert: strataExpert(guessed, read, precision),
+    });
   const seppiaSettings = (
     agents: number,
     precision: string,
     contextLength: number,
-  ): AiTestEngineSettings => ({
-    version: "0.8.7",
-    keep_alive: "30m",
-    context_length: contextLength,
-    agents,
-    gpus: ["GeForce RTX 4090"],
-    expert: seppiaExpert(precision, Math.min(agents, 4)),
-    extra_parameters: "",
-  });
-  const llamaSettings: AiTestEngineSettings = {
+    version = "0.8.7",
+  ): AiTestSetting[] =>
+    engineTestSettings({
+      version,
+      contextLength,
+      agents,
+      gpus: ["GeForce RTX 4090"],
+      expert: seppiaExpert(precision, Math.min(agents, 4)),
+    });
+  const llamaSettings = engineTestSettings({
     version: "b12604",
-    keep_alive: "30m",
-    context_length: 32768,
+    contextLength: 32768,
     agents: 1,
     gpus: ["Radeon RX 7700S"],
     expert: LLAMA_CPP_EXPERT,
-    extra_parameters: "--split-mode none",
-  };
-  const ollamaSettings: AiTestEngineSettings = {
+    extraParameters: "--split-mode none",
+  });
+  const ollamaSettings = ollamaTestSettings({
     version: "0.40.16",
-    keep_alive: "30m",
-    context_length: 65536,
-    agents: null,
+    keepAlive: "30m",
+    contextLength: 65536,
     gpus: ["GeForce RTX 4070", "GeForce RTX 3060"],
-    expert: [],
-    extra_parameters: "",
-  };
+  });
   const rows: [
     hoursAgo: number,
     model: string,
@@ -353,49 +399,49 @@ function sampleResults(names: DemoTestNames): AiTestResult[] {
       read: number | null,
       write: number | null,
       right: number | null,
-      parallel: [number, number] | null,
+      atOnce: number | null,
     ],
-    settings: AiTestEngineSettings | null,
+    settings: AiTestSetting[],
   ][] = [
     [
       0.6,
       "qwen4-35b-a3b",
       strata,
-      [1.2, 1490, 74.6, 9, [4, 171]],
+      [1.2, 1490, 74.6, 9, 171],
       strataSettings("0.1.99", 4, 4096, "fp16"),
     ],
     [
       0.9,
       "qwen4-35b-a3b",
       strata,
-      [3.1, 580, 49.8, 9, [4, 118]],
+      [3.1, 580, 49.8, 9, 118],
       strataSettings("0.1.99", 0, 512, "fp16"),
     ],
     [
       3,
       "qwen3.8-27b",
       seppia,
-      [0.5, 3640, 91.2, 10, [4, 236]],
+      [0.5, 3640, 91.2, 10, 236],
       seppiaSettings(4, "int8", 65536),
     ],
     [
       3.4,
       "qwen3.8-27b",
       seppia,
-      [0.5, 3590, 93, 10, [2, 142]],
+      [0.5, 3590, 93, 10, 142],
       seppiaSettings(2, "bf16", 32768),
     ],
-    [5, "claude-fable-5-2", claude, [1.6, null, 71.4, 10, null], null],
+    [5, "claude-fable-5-2", claude, [1.6, null, 71.4, 10, null], []],
     [
       8,
       "qwen3.8-27b",
       strata,
-      [1.4, 1260, 41.3, 9, [4, 96.4]],
+      [1.4, 1260, 41.3, 9, 96.4],
       strataSettings("0.1.99", 4, 4096, "fp16"),
     ],
     [22, "gemma-4-e4b-it", llama, [3.3, 545, 33.1, 8, null], llamaSettings],
-    [25, "deepseek-v4-pro", deepseek, [1.1, null, 58.2, 9, null], null],
-    [27, "qwen3.8:27b", ollama, [2.4, 752, 37.9, 9, [4, 41.2]], ollamaSettings],
+    [25, "deepseek-v4-pro", deepseek, [1.1, null, 58.2, 9, null], []],
+    [27, "qwen3.8:27b", ollama, [2.4, 752, 37.9, 9, 41.2], ollamaSettings],
     [
       49,
       "qwen4-35b-a3b",
@@ -403,17 +449,17 @@ function sampleResults(names: DemoTestNames): AiTestResult[] {
       [3.4, 530, 47.1, 9, null],
       strataSettings("0.1.97", 0, 512, "int8"),
     ],
-    [73, "deepseek-flash", deepseek, [0.7, null, 112, 8, null], null],
+    [73, "deepseek-flash", deepseek, [0.7, null, 112, 8, null], []],
     [
       98,
       "qwen3.8-27b",
       seppia,
       [0.6, 3020, 84.4, null, null],
-      { ...seppiaSettings(2, "bf16", 32768), version: "0.8.6" },
+      seppiaSettings(2, "bf16", 32768, "0.8.6"),
     ],
   ];
   return rows.map(([hours, model, source, readings, settings], place) => {
-    const [first, read, write, right, parallel] = readings;
+    const [first, read, write, right, atOnce] = readings;
     return {
       id: `result_${place}`,
       ended_at: secondsAgo(hours * 3600),
@@ -423,10 +469,7 @@ function sampleResults(names: DemoTestNames): AiTestResult[] {
       read_per_s: read,
       write_per_s: write,
       tool_calls: right === null ? null : { right, total: TOOL_CALLS },
-      parallel:
-        parallel === null
-          ? null
-          : { agents: parallel[0], write_per_s: parallel[1] },
+      parallel: atOnce === null ? [] : rounds(write ?? 0, atOnce),
       settings,
     };
   });

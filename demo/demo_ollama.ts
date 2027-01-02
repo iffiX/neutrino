@@ -1,7 +1,8 @@
+import { ollamaTestSettings } from "./demo_ai_tests";
 import { secondsAgo } from "./demo_fixtures";
 import { DemoRefusal } from "./demo_proxy";
 import type {
-  AiTestEngineSettings,
+  AiTestSetting,
   DeviceGpuInfo,
   DeviceMetricsView,
   ModuleDeviceState,
@@ -295,18 +296,15 @@ export class DemoOllama {
   }
 
   /** The settings the server runs with, as a test's result stores them. */
-  ollamaTestSettings(version: string): AiTestEngineSettings {
-    return {
+  testSettings(version: string): AiTestSetting[] {
+    return ollamaTestSettings({
       version,
-      keep_alive: this.keepAlive,
-      context_length: this.contextLength,
-      agents: null,
+      keepAlive: this.keepAlive,
+      contextLength: this.contextLength,
       gpus: this.machineGpus
         .filter((gpu, place) => this.isGpuUsed(gpu, place))
         .map((gpu) => gpu.name),
-      expert: [],
-      extra_parameters: "",
-    };
+    });
   }
 
   protected model(name: string): DemoOllamaModel {

@@ -486,6 +486,13 @@ function slicedCounters(
   };
 }
 
+/** Each key's share of the usage, by key id. */
+const KEY_SHARES: Record<string, number> = {
+  key_desktop: 0.61,
+  key_phone: 0.38,
+  key_hub: 0.01,
+};
+
 /** The AI gateway's usage over a range, for one key or for every key. */
 export function demoAiUsage(
   range: AiUsageRange,
@@ -498,9 +505,7 @@ export function demoAiUsage(
     counters: slicedCounters(tokenTotals, entry),
   }));
   const totals = sumCounters(slices.map((item) => item.counters));
-  const phoneShare = 0.38;
-  const desktopShare = 0.62;
-  const share = keyId === "key_phone" ? phoneShare : keyId === "" ? 1 : 0.62;
+  const share = KEY_SHARES[keyId] ?? 1;
   const shownSeries = series.map((bucket) => ({
     bucket: bucket.bucket,
     ...scaledCounters(
@@ -529,7 +534,8 @@ export function demoAiUsage(
         device_name: sample("我的台式机", "My desktop"),
         first_seen_at: secondsAgo(86400 * 30),
         last_seen_at: secondsAgo(300),
-        ...scaledCounters(totals, desktopShare),
+        is_hub: false,
+        ...scaledCounters(totals, KEY_SHARES.key_desktop ?? 0),
       },
       {
         key_id: "key_phone",
@@ -538,7 +544,18 @@ export function demoAiUsage(
         device_name: null,
         first_seen_at: secondsAgo(86400 * 12),
         last_seen_at: secondsAgo(1200),
-        ...scaledCounters(totals, phoneShare),
+        is_hub: false,
+        ...scaledCounters(totals, KEY_SHARES.key_phone ?? 0),
+      },
+      {
+        key_id: "key_hub",
+        name: "hub",
+        client_name: null,
+        device_name: null,
+        is_hub: true,
+        first_seen_at: secondsAgo(86400 * 5),
+        last_seen_at: secondsAgo(2160),
+        ...scaledCounters(totals, KEY_SHARES.key_hub ?? 0),
       },
     ],
     providers: DEMO_USAGE_UPSTREAMS.map((row, index) => ({

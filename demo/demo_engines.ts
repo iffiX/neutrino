@@ -1,3 +1,4 @@
+import { engineTestSettings } from "./demo_ai_tests";
 import { DEMO_ENGINES } from "./demo_engine_specs";
 import { DemoOllama, GIB, MIB, sampleModel } from "./demo_ollama";
 import { DemoRefusal } from "./demo_proxy";
@@ -8,7 +9,7 @@ import type {
   DemoOllamaRow,
 } from "./demo_ollama";
 import type {
-  AiTestEngineSettings,
+  AiTestSetting,
   EngineDeviceView,
   EngineExpertSetting,
   EngineExpertValue,
@@ -182,11 +183,11 @@ export class DemoEngine extends DemoOllama {
   }
 
   /** The settings the engine runs with, as a test's result stores them. */
-  testSettings(version: string): AiTestEngineSettings {
-    return {
+  override testSettings(version: string): AiTestSetting[] {
+    return engineTestSettings({
       version,
-      keep_alive: this.keepAlive,
-      context_length: this.contextLength,
+      keepAlive: this.keepAlive,
+      contextLength: this.contextLength,
       agents: this.agents,
       gpus: this.machineGpus
         .filter((gpu, place) => this.isGpuUsed(gpu, place))
@@ -198,8 +199,8 @@ export class DemoEngine extends DemoOllama {
           parameter: entry.parameter,
           value: this.valueOf(entry.name),
         })),
-      extra_parameters: this.extraParameters,
-    };
+      extraParameters: this.extraParameters,
+    });
   }
 
   protected override modelMemory(model: DemoOllamaModel): number {
