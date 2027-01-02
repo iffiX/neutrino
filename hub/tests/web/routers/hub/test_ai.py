@@ -384,6 +384,7 @@ def test_the_model_view_names_each_cloud_name_s_sources_and_each_engine_name_s_m
             "name": "relay",
             "account_label": "",
             "price": None,
+            "is_media_model": False,
         }
     ]
     assert view["engine"][0]["machines"][0]["name"] == "argon"
@@ -665,6 +666,7 @@ def priced_client(monkeypatch, tmp_path):
                 "deepseek": {"deepseek-v4-pro": {"input": 0.28, "output": 1.1}},
                 "moonshotai": {"kimi-k3": {"input": 0.6, "output": 2.5}},
             },
+            "media_models": ["deepseek-v4-pro"],
         },
     )
     monkeypatch.setattr(
@@ -683,6 +685,21 @@ def priced_client(monkeypatch, tmp_path):
     app.dependency_overrides[get_runtime] = lambda: panel
     with TestClient(app) as test_client:
         yield test_client
+
+
+def test_a_source_says_whether_its_own_model_makes_pictures(priced_client):
+    """By the name its vendor serves, so an alias of two models has both."""
+    cloud = priced_client.get("/api/hub/ai/model").json()["cloud"]
+    told = {
+        (row["model"], source["name"]): source["is_media_model"]
+        for row in cloud
+        for source in row["sources"]
+    }
+
+    assert [key for key, is_media in told.items() if is_media] == [
+        ("shared", "Another DeepSeek")
+    ]
+    assert ("kimi-k3", "kimi") in told
 
 
 def test_a_default_price_is_the_first_source_in_serving_order_that_has_one(

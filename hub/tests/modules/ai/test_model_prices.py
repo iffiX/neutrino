@@ -20,8 +20,10 @@ from neutrino_hub.modules.ai.model_prices import (
     AiPriceTable,
     AiRecordPricer,
     checked_prices,
+    is_media_model,
     kept_prices,
     kept_providers,
+    media_models,
     next_read_wait_s,
     priced_count,
     prices_in_force,
@@ -123,6 +125,61 @@ def test_a_recorded_list_is_kept_down_to_the_priced_providers_and_four_prices():
         },
     }
     assert priced_count(kept) == 2
+
+
+@pytest.mark.parametrize(
+    ("output", "is_media"),
+    [
+        (["image"], True),
+        (["text", "image"], True),
+        (["video"], True),
+        (["text", "video"], True),
+        (["audio"], True),
+        (["text"], False),
+        (["text", "audio"], False),
+        (None, False),
+    ],
+)
+def test_a_model_of_pictures_or_video_or_no_text_is_a_media_model(output, is_media):
+    """One with no price among them, whatever case and provider a name has."""
+    modalities = {} if output is None else {"modalities": {"output": output}}
+    media = media_models({"google": {"models": {"Vendor/Model-X": modalities}}})
+
+    assert media == (["model-x"] if is_media else [])
+    for name in ("model-x", "MODEL-X", "other/Model-X"):
+        assert is_media_model(name, set(media)) is is_media
+    assert not is_media_model("never-listed", set(media))
+
+
+def test_a_name_two_providers_disagree_on_is_no_media_model():
+    picture = {"modalities": {"output": ["image"]}}
+    text = {"modalities": {"output": ["text"]}}
+    document = {
+        "a": {"models": {"auto": picture, "x/pen": picture}},
+        "b": {"models": {"auto": text, "pen": {}}},
+        "c": "no object",
+        "d": {"models": None},
+        "e": {"models": {"odd": "no object", "odder": {"modalities": []}}},
+    }
+    assert media_models(document) == ["pen"]
+
+
+def test_a_stored_list_that_names_no_media_models_is_as_if_absent(state, monkeypatch):
+    """The snapshot is in force until the next read, which is due by its age."""
+    snapshot = {
+        "fetched_at": "2026-12-30T00:00:00Z",
+        "providers": {},
+        "media_models": ["gpt-image-2"],
+    }
+    monkeypatch.setattr(model_prices, "read_snapshot", lambda: snapshot)
+    stored = state / "cliproxyapi/model_prices.json"
+    stored.parent.mkdir(parents=True)
+    stored.write_text(
+        json.dumps({"fetched_at": "2027-01-01T00:00:00Z", "providers": {"a": {}}})
+    )
+
+    assert read_stored_prices() is None
+    assert prices_in_force() == snapshot
 
 
 def test_the_kept_providers_are_each_endpoints_and_each_logins():
@@ -247,14 +304,11 @@ def test_the_copy_in_force_is_the_later_of_the_stored_copy_and_the_snapshot(
     stored = state / "cliproxyapi/model_prices.json"
     stored.parent.mkdir(parents=True)
 
-    stored.write_text(
-        json.dumps({"fetched_at": "2026-11-25T00:00:00Z", "providers": {}})
-    )
+    held = {"providers": {}, "media_models": []}
+    stored.write_text(json.dumps({"fetched_at": "2026-11-25T00:00:00Z", **held}))
     assert prices_in_force() == snapshot
 
-    stored.write_text(
-        json.dumps({"fetched_at": "2026-11-27T00:00:00Z", "providers": {}})
-    )
+    stored.write_text(json.dumps({"fetched_at": "2026-11-27T00:00:00Z", **held}))
     assert prices_in_force()["fetched_at"] == "2026-11-27T00:00:00Z"
 
 
@@ -294,7 +348,9 @@ def test_the_shipped_snapshot_passes_the_same_checks():
         fetched_at=snapshot["fetched_at"],
     )
     assert reason == ""
-    assert count == count_of_snapshot() == 828
+    assert count == count_of_snapshot() == 921
+    for name in ("gemini-nano-banana-3", "gemini-3.1-flash-image", "gpt-image-2"):
+        assert name in snapshot["media_models"]
 
 
 def count_of_snapshot() -> int:

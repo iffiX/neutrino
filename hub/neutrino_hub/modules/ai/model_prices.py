@@ -2,13 +2,15 @@
 
 A price is what a vendor charges for a million tokens of one model, as four
 numbers: input, output, cache read and cache write, in USD. The hub keeps
-the models of the providers its vendors and logins are priced at, reads the
-list once a day, refuses a download that is cut, emptied or reshaped, and
-keeps the last good copy under the state root beside the snapshot the
+the models of the providers its vendors and logins are priced at, and the
+names of the models that make pictures or video, or no text. It reads the list
+once a day, refuses a download that is cut, emptied or reshaped, and keeps the
+last good copy under the state root beside the snapshot the
 package carries; the copy in force is the later of the two. A person sets a
 served name's input and output price, in USD or CNY. A record's cost is
 computed as it is folded in, from its token breakdown and the price in
-force (hub_components/ai.md, "Prices", "A price a person sets", "Cost").
+force (hub_components/ai.md, "Prices", "A price a person sets", "Cost",
+"Which models the page tests").
 
 The checks, the lookup and the cost are pure. The reads and writes of the
 files are the functions here, and the download is :func:`download_prices`.
@@ -63,6 +65,8 @@ PRICES_WRITTEN = "written"
 PRICES_REFUSED = "refused"
 PRICES_FAILED = "failed"
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+# What models.dev calls a picture and a video in a model's output.
+MEDIA_OUTPUTS = frozenset({"image", "video"})
 # The unit a record's amount is rounded to: one millionth of its currency.
 WHOLE = Decimal(1)
 
@@ -125,6 +129,45 @@ def kept_prices(document: dict, providers) -> dict:
     return kept
 
 
+def media_models(document: dict) -> list:
+    """The names of the models that make pictures or video, or no text.
+
+    Args:
+        document: The models.dev list, ``{<provider>: {models: {<model id>:
+            {modalities: {output}}}}}``.
+
+    Returns:
+        The names with no provider in front, in lower case: each whose output
+        holds a picture or a video, or no text, at every provider that says
+        what it answers with.
+    """
+    found: dict = {}
+    for entry in document.values():
+        models = entry.get("models") if isinstance(entry, dict) else None
+        for model_id, model in (models if isinstance(models, dict) else {}).items():
+            modalities = model.get("modalities") if isinstance(model, dict) else None
+            output = modalities.get("output") if isinstance(modalities, dict) else None
+            if not isinstance(output, list):
+                continue
+            is_media = "text" not in output or not MEDIA_OUTPUTS.isdisjoint(output)
+            name = _bare_name(str(model_id))
+            found[name] = found.get(name, True) and is_media
+    return sorted(name for name, is_media in found.items() if is_media)
+
+
+def is_media_model(upstream: str, media: set) -> bool:
+    """Whether a model makes pictures or video, or no text.
+
+    Args:
+        upstream: The name its vendor serves it as.
+        media: The names :func:`media_models` gave.
+
+    Returns:
+        False for a model models.dev does not list.
+    """
+    return _bare_name(upstream) in media
+
+
 def priced_count(providers: dict) -> int:
     """How many priced models a kept list holds.
 
@@ -167,7 +210,12 @@ def checked_prices(
         return None, f"fewer than {AI_PRICES_MIN_MODELS} priced models", count
     if count < snapshot_count * AI_PRICES_MIN_SNAPSHOT_RATIO:
         return None, "fewer than half the snapshot's priced models", count
-    return {"fetched_at": fetched_at, "providers": kept}, "", count
+    document = {
+        "fetched_at": fetched_at,
+        "providers": kept,
+        "media_models": media_models(held),
+    }
+    return document, "", count
 
 
 def read_price_list(path) -> "dict | None":
@@ -177,8 +225,8 @@ def read_price_list(path) -> "dict | None":
         path: The file.
 
     Returns:
-        ``{fetched_at, providers}``; None while it is absent or does not
-        read as one.
+        ``{fetched_at, providers, media_models}``; None while it is absent or
+        lacks one of the two lists.
     """
     try:
         with open(path, encoding="utf-8") as stream:
@@ -186,6 +234,8 @@ def read_price_list(path) -> "dict | None":
     except (OSError, ValueError):
         return None
     if not isinstance(held, dict) or not isinstance(held.get("providers"), dict):
+        return None
+    if not isinstance(held.get("media_models"), list):
         return None
     return {
         "fetched_at": str(held.get("fetched_at", "") or ""),
@@ -198,6 +248,7 @@ def read_price_list(path) -> "dict | None":
             for provider, models in held["providers"].items()
             if isinstance(models, dict)
         },
+        "media_models": [str(name) for name in held["media_models"]],
     }
 
 
@@ -205,7 +256,7 @@ def read_snapshot() -> "dict | None":
     """The price list the package carries.
 
     Returns:
-        ``{fetched_at, providers}``; None while it does not read.
+        ``{fetched_at, providers, media_models}``; None while it does not read.
     """
     return read_price_list(AI_PRICES_SNAPSHOT_PATH)
 
@@ -214,7 +265,7 @@ def read_stored_prices() -> "dict | None":
     """The last download that passed the checks.
 
     Returns:
-        ``{fetched_at, providers}``; None while none is stored.
+        ``{fetched_at, providers, media_models}``; None while none is stored.
     """
     return read_price_list(_stored_path())
 
@@ -223,11 +274,11 @@ def prices_in_force() -> dict:
     """The copy in force: the later of the stored download and the snapshot.
 
     Returns:
-        ``{fetched_at, providers}``, empty while neither reads.
+        ``{fetched_at, providers, media_models}``, empty while neither reads.
     """
     found = [held for held in (read_stored_prices(), read_snapshot()) if held]
     if not found:
-        return {"fetched_at": "", "providers": {}}
+        return {"fetched_at": "", "providers": {}, "media_models": []}
     return max(found, key=operator.itemgetter("fetched_at"))
 
 
@@ -648,6 +699,11 @@ def _breakdown_counts(breakdown) -> "dict | None":
         "cache_write": _count(input_block.get("cache_write_tokens")),
         "output": _count(output_block.get("total_tokens")),
     }
+
+
+def _bare_name(model: str) -> str:
+    """A model's name with no provider in front, in lower case."""
+    return model.rsplit("/", 1)[-1].lower()
 
 
 def _model_price(cost) -> "dict | None":
