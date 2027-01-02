@@ -1651,6 +1651,7 @@ export class DemoHub {
         origin: "account" as const,
         id: account.name,
         name: account.provider,
+        account_label: account.label || account.email || account.name,
         price: this.sourcePrice(account.name, model),
       }));
     const providers = this.aiProviders.providers
@@ -1661,6 +1662,7 @@ export class DemoHub {
         origin: "provider" as const,
         id: provider.id,
         name: provider.name,
+        account_label: "",
         price: this.sourcePrice(provider.id, model),
       }));
     return [...accounts, ...providers];
@@ -1793,7 +1795,8 @@ export class DemoHub {
     this.aiAddCount += 1;
     const provider = DEMO_AI_LOGIN_PROVIDERS[login.kind] ?? login.kind;
     const email = `demo${this.aiAddCount}@example.com`;
-    const name = `${provider}-${email}.json`;
+    const identity = (0xc2d70000 + this.aiAddCount).toString(16);
+    const name = `${provider}-${identity}-${email}.json`;
     const now = secondsAgo(0);
     const hasQuotaRead = AI_QUOTA_PROVIDERS.includes(provider);
     this.aiAccounts.levels.push([name]);
@@ -2659,7 +2662,13 @@ export class DemoHub {
     if (local !== undefined) {
       const { module, device, engine } = local;
       return {
-        source: { origin: "engine", id: sourceId, name: device.name, module },
+        source: {
+          origin: "engine",
+          id: sourceId,
+          name: device.name,
+          account_label: "",
+          module,
+        },
         settings: this.engineTestSettings(device, module, engine),
         refusal: this.isEngineRunning(device, module)
           ? null
@@ -2680,6 +2689,7 @@ export class DemoHub {
         origin: source.origin,
         id: source.id,
         name: source.name,
+        account_label: source.account_label,
         module: "",
       },
       settings: [],

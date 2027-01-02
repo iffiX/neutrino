@@ -378,7 +378,7 @@ const DEMO_USAGE_SLICES: DemoUsageSlice[] = [
   slice("ollama:dev_desktop", "qwen3.8:27b", 0.03, "none", 0, 0),
   slice("ollama:dev_laptop", "qwen3.8:27b", 0.02, "none", 0, 0),
   slice(
-    "codex-xiaoming@example.com.json",
+    "codex-8d2f5a13-xiaoming@example.com-plus.json",
     "gpt-6.2-astra",
     0.18,
     "api_value",
@@ -386,14 +386,22 @@ const DEMO_USAGE_SLICES: DemoUsageSlice[] = [
     10,
   ),
   slice(
-    "claude-xiaoming@example.com.json",
+    "claude-3fa91c07-xiaoming@example.com.json",
     "claude-fable-5-2",
     0.1,
     "api_value",
     5,
     25,
   ),
-  slice("kimi-xiaoming.json", "kimi-k3.1-pro", 0.04, "api_value", 4, 16, "CNY"),
+  slice(
+    "kimi-1798012800000.json",
+    "kimi-k3.1-pro",
+    0.04,
+    "api_value",
+    4,
+    16,
+    "CNY",
+  ),
 ];
 
 /** The sample upstreams, in the order the table lists them before its sort. */
@@ -417,7 +425,7 @@ const DEMO_USAGE_UPSTREAMS = [
     1500,
   ),
   upstream(
-    "codex-xiaoming@example.com.json",
+    "codex-8d2f5a13-xiaoming@example.com-plus.json",
     "xiaoming@example.com",
     "codex",
     true,
@@ -425,14 +433,14 @@ const DEMO_USAGE_UPSTREAMS = [
     1800,
   ),
   upstream(
-    "claude-xiaoming@example.com.json",
+    "claude-3fa91c07-xiaoming@example.com.json",
     "xiaoming@example.com",
     "claude",
     true,
     18,
     600,
   ),
-  upstream("kimi-xiaoming.json", "xiaoming", "kimi", true, 27, 3 * 3600),
+  upstream("kimi-1798012800000.json", "xiaoming", "kimi", true, 27, 3 * 3600),
 ];
 
 function slice(

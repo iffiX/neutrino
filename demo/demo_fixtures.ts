@@ -554,7 +554,7 @@ export const DEMO_AI_PROVIDERS: AiProvidersResponse = {
 export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
   accounts: [
     {
-      name: "claude-xiaoming@example.com.json",
+      name: "claude-3fa91c07-xiaoming@example.com.json",
       provider: "claude",
       label: "",
       email: "xiaoming@example.com",
@@ -579,7 +579,7 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
       updated_at: secondsAgo(600),
     },
     {
-      name: "claude-studio@example.com.json",
+      name: "claude-b46e20d8-studio@example.com.json",
       provider: "claude",
       label: "",
       email: "studio@example.com",
@@ -603,7 +603,7 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
       updated_at: secondsAgo(120),
     },
     {
-      name: "codex-xiaoming@example.com.json",
+      name: "codex-8d2f5a13-xiaoming@example.com-plus.json",
       provider: "codex",
       label: "",
       email: "xiaoming@example.com",
@@ -627,7 +627,7 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
       updated_at: secondsAgo(1800),
     },
     {
-      name: "kimi-xiaoming.json",
+      name: "kimi-1798012800000.json",
       provider: "kimi",
       label: "xiaoming",
       email: "",
@@ -654,9 +654,12 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
   ],
   // The two Claude accounts share one level.
   levels: [
-    ["claude-xiaoming@example.com.json", "claude-studio@example.com.json"],
-    ["codex-xiaoming@example.com.json"],
-    ["kimi-xiaoming.json"],
+    [
+      "claude-3fa91c07-xiaoming@example.com.json",
+      "claude-b46e20d8-studio@example.com.json",
+    ],
+    ["codex-8d2f5a13-xiaoming@example.com-plus.json"],
+    ["kimi-1798012800000.json"],
   ],
   login_kinds: [
     "anthropic",
@@ -688,10 +691,10 @@ export const DEMO_AI_LOGIN_MODELS: Record<string, string> = {
 
 /** The names each sample account serves, by its token file. */
 export const DEMO_AI_ACCOUNT_MODELS: Record<string, string[]> = {
-  "codex-xiaoming@example.com.json": ["gpt-6.2-astra"],
-  "claude-xiaoming@example.com.json": ["claude-fable-5-2"],
-  "claude-studio@example.com.json": ["claude-fable-5-2"],
-  "kimi-xiaoming.json": ["kimi-k3.1-pro"],
+  "codex-8d2f5a13-xiaoming@example.com-plus.json": ["gpt-6.2-astra"],
+  "claude-3fa91c07-xiaoming@example.com.json": ["claude-fable-5-2"],
+  "claude-b46e20d8-studio@example.com.json": ["claude-fable-5-2"],
+  "kimi-1798012800000.json": ["kimi-k3.1-pro"],
 };
 
 /** Each sample cloud name's default context length, as the hub's table and
@@ -753,7 +756,7 @@ export const DEMO_MODEL_PRICES: Record<string, AiModelDefaultPrice> = {
 /** The models.dev price of each sample source's records of a name, by
  * `<source id>|<name>`; a source left out has none. */
 export const DEMO_SOURCE_PRICES: Record<string, AiModelDefaultPrice> = {
-  "claude-xiaoming@example.com.json|claude-fable-5-2": {
+  "claude-3fa91c07-xiaoming@example.com.json|claude-fable-5-2": {
     input: 5,
     output: 25,
     cache_read: 0.5,
@@ -778,7 +781,7 @@ export const DEMO_SOURCE_PRICES: Record<string, AiModelDefaultPrice> = {
     cache_read: 0.11,
     currency: "USD",
   },
-  "codex-xiaoming@example.com.json|gpt-6.2-astra": {
+  "codex-8d2f5a13-xiaoming@example.com-plus.json|gpt-6.2-astra": {
     input: 1.25,
     output: 10,
     cache_read: 0.125,
@@ -796,7 +799,7 @@ export const DEMO_SOURCE_PRICES: Record<string, AiModelDefaultPrice> = {
     cache_read: 0.1,
     currency: "USD",
   },
-  "kimi-xiaoming.json|kimi-k3.1-pro": {
+  "kimi-1798012800000.json|kimi-k3.1-pro": {
     input: 0.6,
     output: 2.5,
     cache_read: 0.15,
@@ -814,7 +817,7 @@ export const DEMO_AI_JOURNAL_LINES = [
   "loaded 4 providers and 3 accounts",
   "served deepseek-flash for key_phone in 812 ms",
   "served kimi-k3.1-pro for key_desktop in 1204 ms",
-  "claude-xiaoming@example.com.json cooling after 429",
+  "claude-3fa91c07-xiaoming@example.com.json cooling after 429",
 ];
 
 function overlayKind(

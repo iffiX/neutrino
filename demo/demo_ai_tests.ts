@@ -335,6 +335,7 @@ function sampleResults(names: DemoTestNames): AiTestResult[] {
     origin: "engine" as const,
     id: `${module}:${device}`,
     name,
+    account_label: "",
     module,
   });
   const strata = engine("strata", "dev_workstation", names.workstation);
@@ -343,14 +344,16 @@ function sampleResults(names: DemoTestNames): AiTestResult[] {
   const ollama = engine("ollama", "dev_desktop", names.desktop);
   const claude: AiTestSource = {
     origin: "account",
-    id: "claude-studio@example.com.json",
+    id: "claude-b46e20d8-studio@example.com.json",
     name: "claude",
+    account_label: "studio@example.com",
     module: "",
   };
   const deepseek: AiTestSource = {
     origin: "provider",
     id: "provider_deepseek",
     name: "DeepSeek",
+    account_label: "",
     module: "",
   };
   const strataSettings = (
