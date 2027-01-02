@@ -664,6 +664,94 @@ The lab, with two accounts:
 | requests over HTTP, one account answering 503 | each answered by the other within 0.1 seconds |
 | requests over HTTP, both answering 503 | each answered 503 within 0.1 seconds, and the first one after they are well again answered |
 
+## The gateway's plugins
+
+A plugin is a shared library CLIProxyAPI loads at its start. Every change
+Neutrino makes to how the gateway works is a plugin of its own, beside the
+others, and the gateway's source stays as its release holds it. What each plugin
+does inside is in
+[third_party/cliproxyapi.md](../third_party/cliproxyapi.md).
+
+### The declaration
+
+One table declares every plugin: `CLIPROXYAPI_PLUGINS` in
+`modules/cliproxyapi/plugins.py`, a tuple of `CliproxyApiPlugin` in the order
+the panel draws. The build, the packages, the renderer, the status answer, the
+settings route and the release's checks read this table, and none of them names a
+plugin. Every plugin of the table is in the hub's packages and has one switch in
+the panel. A plugin nothing uses yet has no row: its code is built and tested, and
+no package holds it.
+
+| Field | Type | What it says |
+| --- | --- | --- |
+| `key` | `str` | The plugin's name in `under_score`, such as `incremental`. It is in `config/`, in the API and in the panel's texts, and never changes after a release. |
+| `priority` | `int` | The plugin's place among the others, and no two rows have the same one. The gateway asks the higher number first. |
+| `is_enabled_by_default` | `bool` | The switch where `cliproxyapi.json` names none. |
+| `configure` | function | Takes the renderer's state and returns the plugin's own settings as a `dict`, empty for a plugin that has none. It is pure, as the renderer is. |
+
+Every other name comes from `key` and is written nowhere else:
+
+| Name | Form | For `incremental` |
+| --- | --- | --- |
+| The plugin's id in the gateway | `neutrino-<key>`, with `-` for `_` | `neutrino-incremental` |
+| The library | the id, with `.so`, `.dll` or `.dylib` | `neutrino-incremental.so` |
+| The command that builds it | `third_party/cliproxyapi/cmd/neutrino_<key>/` | `cmd/neutrino_incremental/` |
+| The panel's texts | `ui.ai.plugin_<key>` and `ui.ai.plugin_<key>_about` | `ui.ai.plugin_incremental` |
+| A management route of its own | `/v0/management/plugins/<id>/<name>` | `/v0/management/plugins/neutrino-incremental/continued-requests` |
+
+### The three forms of a plugin's state
+
+`config/cliproxyapi/cliproxyapi.json` holds the switches a person moved. A key
+that is absent takes `is_enabled_by_default`, and a key no row has is dropped at
+the next write:
+
+```json
+"plugins": {"incremental": {"is_enabled": false}}
+```
+
+`cliproxyapi.yaml` gets the block below, with one entry per row that is on. With no such row the whole block is left out. `enabled` and `priority` are
+the gateway's own names. Every other name in an entry is one `configure`
+returned, in `under_score`:
+
+```yaml
+plugins:
+  enabled: true
+  dir: <the packages' plugin folder>
+  configs:
+    neutrino-incremental:
+      enabled: true
+      priority: 100
+```
+
+The gateway's status answers one entry per row, in the table's order, and `POST /api/hub/ai/gateway/set` takes the same list without
+`fault`. A key the table does not have is refused with `plugin_unknown {key}`:
+
+```json
+"plugins": [{"key": "incremental", "is_enabled": true, "fault": null}]
+```
+
+`fault` is `{code, params}` while the switch is on and the gateway did not load
+the library.
+
+### How plugins meet on one request
+
+| Rule | Reason |
+| --- | --- |
+| Any number of plugins may check, refuse or change a request. They run one after another, the highest `priority` first, and each gets what the one before it left. | The gateway runs every plugin's interceptor. |
+| One plugin sends a request. Of the plugins that route, the first that takes the request has it. A plugin takes only the requests it sends differently and leaves every other one. | The gateway stops at the first router that handles a request. |
+| A plugin that sends does so through the gateway's own execution, `host.model.execute_stream`. | The gateway then runs every other plugin's interceptors on that request too, and keeps its accounts, retries and usage records. |
+| A plugin works with every other plugin on, off or missing, and reads no other plugin's settings or state. | Each has its own switch. |
+| A library that does not load stops neither the gateway nor another plugin. | The gateway serves as it does without it. |
+
+### A new plugin
+
+A new plugin is a command folder with its packages in
+`third_party/cliproxyapi/`, one row in the table, its two texts in the panel's
+eight languages, and its part of
+[third_party/cliproxyapi.md](../third_party/cliproxyapi.md). A plugin from
+another project is never added: a plugin runs inside the gateway and reads every
+account's token and every conversation.
+
 ## What each panel surface owns
 
 | Surface | Owns |
