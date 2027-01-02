@@ -834,6 +834,7 @@
   "ui.ai_test.kind_tool_calls": "도구 호출",
   "ui.ai_test.kind_parallel": "병렬",
   "ui.ai_test.tokens": "약 {count}토큰",
+  "ui.ai_test.tokens_used": "{used} / 약 {count}토큰",
   "ui.ai_test.start": "시작",
   "ui.ai_test.cancel": "취소",
   "ui.ai_test.step_request": "첫 요청",

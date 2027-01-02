@@ -834,6 +834,7 @@
   "ui.ai_test.kind_tool_calls": "工具呼叫",
   "ui.ai_test.kind_parallel": "並行",
   "ui.ai_test.tokens": "約 {count} 個 token",
+  "ui.ai_test.tokens_used": "{used} / 約 {count} 個 token",
   "ui.ai_test.start": "開始",
   "ui.ai_test.cancel": "取消",
   "ui.ai_test.step_request": "第一個請求",

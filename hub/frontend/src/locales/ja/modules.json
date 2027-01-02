@@ -834,6 +834,7 @@
   "ui.ai_test.kind_tool_calls": "ツール呼び出し",
   "ui.ai_test.kind_parallel": "並列",
   "ui.ai_test.tokens": "約{count}トークン",
+  "ui.ai_test.tokens_used": "{used} / 約{count}トークン",
   "ui.ai_test.start": "開始",
   "ui.ai_test.cancel": "キャンセル",
   "ui.ai_test.step_request": "最初のリクエスト",

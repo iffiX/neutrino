@@ -834,6 +834,7 @@
   "ui.ai_test.kind_tool_calls": "Tool-Aufrufe",
   "ui.ai_test.kind_parallel": "Parallel",
   "ui.ai_test.tokens": "etwa {count} Tokens",
+  "ui.ai_test.tokens_used": "{used} von etwa {count} Tokens",
   "ui.ai_test.start": "Starten",
   "ui.ai_test.cancel": "Abbrechen",
   "ui.ai_test.step_request": "Erste Anfrage",

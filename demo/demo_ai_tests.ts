@@ -137,6 +137,17 @@ export class DemoAiTests {
       done: Math.floor((parts * test.ticks) / ticks),
       total: parts,
       share: (past + test.ticks) / whole,
+      used_tokens: test.steps
+        .slice(0, test.stepIndex + 1)
+        .reduce(
+          (sum, entry) =>
+            sum +
+            (entry === "request"
+              ? 0
+              : TOKEN_ESTIMATES[entry] *
+                (entry === step ? test.ticks / ticks : 1)),
+          0,
+        ),
     };
   }
 

@@ -1006,6 +1006,8 @@ export interface AiTestRun {
   total: number;
   /** How much of the whole test is done, from 0 to 1. */
   share: number;
+  /** The tokens the test took so far. */
+  used_tokens: number;
 }
 
 /** The last test, when its first request failed. */

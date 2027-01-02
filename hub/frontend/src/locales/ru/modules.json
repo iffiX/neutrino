@@ -834,6 +834,7 @@
   "ui.ai_test.kind_tool_calls": "Вызовы инструментов",
   "ui.ai_test.kind_parallel": "Параллельно",
   "ui.ai_test.tokens": "около {count} токенов",
+  "ui.ai_test.tokens_used": "{used} из примерно {count} токенов",
   "ui.ai_test.start": "Начать",
   "ui.ai_test.cancel": "Отмена",
   "ui.ai_test.step_request": "Первый запрос",

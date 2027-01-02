@@ -834,6 +834,7 @@
   "ui.ai_test.kind_tool_calls": "Araç çağrıları",
   "ui.ai_test.kind_parallel": "Paralel",
   "ui.ai_test.tokens": "yaklaşık {count} token",
+  "ui.ai_test.tokens_used": "{used} / yaklaşık {count} token",
   "ui.ai_test.start": "Başlat",
   "ui.ai_test.cancel": "İptal",
   "ui.ai_test.step_request": "İlk istek",

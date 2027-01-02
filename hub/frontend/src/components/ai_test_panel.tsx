@@ -230,35 +230,13 @@ export function AiTestPanel() {
       )}
 
       <div className="ai_test_foot">
-        {run === null ? (
-          <>
-            <span className="field_hint">
-              {model !== null && source !== null && kinds.length > 0
-                ? t("ui.ai_test.tokens", { count: formatCompact(tokens) })
-                : ""}
-            </span>
-            <button
-              type="button"
-              className="button button--primary"
-              disabled={
-                isBusy ||
-                model === null ||
-                source === null ||
-                kinds.length === 0
-              }
-              onClick={() => {
-                if (model !== null && source !== null) {
-                  void press("start", { model, source_id: source.id, kinds });
-                }
-              }}
-            >
-              {t("ui.ai_test.start")}
-            </button>
-          </>
-        ) : (
-          <>
-            <div className="ai_test_progress" role="status">
-              <span className="ai_test_step">
+        <div
+          className="ai_test_progress"
+          role={run === null ? undefined : "status"}
+        >
+          <span className="ai_test_progress_words">
+            {run !== null && (
+              <span>
                 {run.total > 1
                   ? t("ui.ai_test.step_progress", {
                       step: t(STEP_KEYS[run.step]),
@@ -267,17 +245,42 @@ export function AiTestPanel() {
                     })
                   : t(STEP_KEYS[run.step])}
               </span>
-              <Meter percent={100 * run.share} tone="accent" />
-            </div>
-            <button
-              type="button"
-              className="button"
-              disabled={isBusy}
-              onClick={() => void press("stop")}
-            >
-              {t("ui.ai_test.cancel")}
-            </button>
-          </>
+            )}
+            <span className="faint">
+              {run === null
+                ? t("ui.ai_test.tokens", { count: formatCompact(tokens) })
+                : t("ui.ai_test.tokens_used", {
+                    used: formatCompact(run.used_tokens),
+                    count: formatCompact(tokens),
+                  })}
+            </span>
+          </span>
+          <Meter percent={run === null ? 0 : 100 * run.share} tone="accent" />
+        </div>
+        {run === null ? (
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={
+              isBusy || model === null || source === null || kinds.length === 0
+            }
+            onClick={() => {
+              if (model !== null && source !== null) {
+                void press("start", { model, source_id: source.id, kinds });
+              }
+            }}
+          >
+            {t("ui.ai_test.start")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="button"
+            disabled={isBusy}
+            onClick={() => void press("stop")}
+          >
+            {t("ui.ai_test.cancel")}
+          </button>
         )}
       </div>
 

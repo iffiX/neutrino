@@ -10,6 +10,7 @@
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   align-items: center;
+  justify-content: space-between;
   min-height: 37px;
   font-size: 13px;
 }
@@ -28,8 +29,8 @@
   overflow-wrap: anywhere;
 }
 
-/* The tokens a test takes or its progress, and the one button. The line under
-   it parts the test from the results. */
+/* The test's progress over the tokens it takes, and the one button. The line
+   under it parts the test from the results. */
 .ai_test_foot {
   display: flex;
   gap: var(--space-4);
@@ -40,22 +41,22 @@
 }
 
 .ai_test_progress {
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-4);
-  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
   font-size: 13px;
 }
 
-.ai_test_step {
-  min-width: 12rem;
+.ai_test_progress_words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  justify-content: space-between;
 }
 
 .ai_test_progress .meter {
   --meter-track-width: 100%;
 
-  display: flex;
-  flex: 1;
-  min-width: 8rem;
+  display: block;
 }
