@@ -24,8 +24,10 @@ Spending the glow on every accent-coloured control leaves nothing for the
 committing action, and the page stops having an obvious next step.
 
 In practice: `.button--primary` carries the accent; the glow comes from
-sitting in `.page_actions` or `.apply_bar`, or from `.button--commit` where a
-footer's save button needs it by name.
+sitting in `.page_actions` or `.apply_bar`, or from `.button--commit` on the
+action of a dialog that is a form. A confirmation's button has no glow
+([ui_behavior.md](ui_behavior.md), "Modals, and where a record's detail
+lives").
 
 ## A face is its own frame
 
@@ -105,10 +107,11 @@ lockout counting down. Nothing decorative moves.
 - `button--primary` — the action a section exists for. This is the tier the
   glow above belongs to.
 - `button` (bordered) — standalone secondary actions: Re-enroll, Join, Add
-  container, Activate.
+  container, Activate; and the Cancel or Close in a dialog's foot.
 - `button--ghost` (borderless) — repeated row-level actions where borders
   would be noise: a per-row Remove, a Journal toggle, the Close on a task
-  log, and the Reset or Cancel sitting beside a primary in the same row.
+  log, and the Reset or Cancel beside a primary in an apply bar or an inline
+  form.
 
 Never a borderless button for a standalone action: it reads as text until
 hovered. A borderless control reads as one that cannot be pressed, so a

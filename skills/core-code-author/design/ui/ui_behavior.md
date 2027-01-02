@@ -256,9 +256,10 @@ composes these from the reference counts and the node names the API returns.
 
 The confirming button is `button--primary` and wears the action's verb; the red
 is spent on the button that opened the dialog, not on the one that closes it.
-A module's **Uninstall** whose data goes with it, and the **Cancel** of such a
-module's first install, are the one exception: the line is red and the
-confirming button is `button--danger` ("The machine page").
+Three acts that delete data are the exceptions, and their confirming button is
+`button--danger` ("The machine page"): a module's **Uninstall**, the
+**Cancel** of a first install whose data goes with it, with its line in red,
+and **Remove** on an Ollama model.
 
 Settings are not confirmed here. A group of them ends in an apply bar, and the
 bar's `warning` is where its cost is stated. Deleting data that cannot be
@@ -293,8 +294,8 @@ portrait layout it sits at the bottom of the dialog,
 centred, on the desktop and on the phone alike. Every modal closes on Escape, closing only
 itself — the layer underneath stays — and one that tells the reader so must
 mean it. The exception is a modal that captures the keyboard: a terminal's
-Escape belongs to the shell, the way every established terminal works, and its
-hint names the close button instead.
+Escape belongs to the shell, the way every established terminal works, and
+**Close** in its foot closes it.
 
 **Every dialog is the top layer, with no exception**, because a dialog
 interrupts the person until they choose.
@@ -304,12 +305,19 @@ interrupts the person until they choose.
 | Every dialog is drawn through `components/dialog_layer.tsx`, a child of the body at the one z-index `--layer-top`, covering the whole window. | A dialog inside the page body sits under the sidebar and the top bar, and a press on them navigates away. |
 | The sidebar, the top bar, the page and every dialog under the top one are blurred and `inert`. | A blurred thing that takes a press or the keyboard does not interrupt anybody. |
 | A dialog opened from a dialog lies above its parent, and Escape and the backdrop act on the top dialog alone. | The parent is still waiting on the person. |
-| Every dialog's title, a confirmation's included, is the grey label of a section (`.section_label`'s size, weight, spacing and capitals, in the muted colour) over the rule of the dialog's head; what the dialog acts on stands beside it in mono, in the same grey. A card's title keeps the card-title style. The dialog's buttons sit at its bottom right, **Cancel** before the action. | One dialog idiom in the panel and in the clients ([client.md](../client.md), "The layout"), and a title that reads as a label leaves the eye on the form. |
+| Every dialog, a confirmation included, is drawn in `components/dialog_frame.tsx`: a head, a body that scrolls and a foot, and the head and the foot stay in view. | One dialog idiom in the panel, and buttons below the fold are not found. |
+| The head holds an icon of 15 px and the title, and no button: 42 px high with a title of one line, its padding 12 px and 16 px, on `--color-elevated`, over a rule. A catalog's search box sits at its right, within that height. | Every dialog opens with the same line, whatever it holds. |
+| The title is the grey label of a section: `.section_label`'s size, weight, spacing and capitals, in the muted colour. A card's title keeps the card-title style. | The clients' dialogs have the same title ([client.md](../client.md), "The layout"), and a title that reads as a label leaves the eye on the form. |
+| A name inside a title, a machine, an account, a model, a file or a version, is in mono and keeps its case, in the same grey, at its place in the sentence. The caller words the title with `titleText` (`i18n.ts`), which marks each value. | `my-server` in capitals is another name, and each language puts the name at another place of the sentence. |
+| The way out is the first button of the foot, at the bottom right, with the action after it: **Cancel** while the dialog has something to submit, and **Close** where it has nothing to submit or its work is done. It is the bordered `button`. | One place to leave every dialog, and **Cancel** on finished work reads as undoing it. |
+| The action glows (`button--commit`) in a dialog that is a form. In a confirmation, the update's and the restore's included, and in the path window it does not. | The glow marks the end of filling in ([visual.md](visual.md), "The glow is for the committing action"). |
+| A dialog is 460 px wide for a confirmation, the update and the restore, 560 px for **Uninstall**, 640 px for a form, a link, a list of versions or a model's details, 720 px for the path window, 980 px for a container's terminal and 1100 px for a catalog, and narrower in a narrower window. | A new dialog takes the width of its kind. |
+| An opened dialog takes the focus: its first field, else its way out, and the dialog itself where it has neither. Tab stays inside it. Once it closes, the focus returns to the control that opened it. A terminal keeps its own Tab. | The keyboard follows the eye, and Enter on a dialog just opened never deletes. |
 | A dialog with **Save** lights its frame amber (`dialog--dirty`, the frame a settings group wears while unapplied) once anything in it differs from what it opened on, and goes dark again when it no longer does. | The clients' dialogs do the same, and a lit frame tells the person that **Cancel** would drop something. |
 | A picker's list, a row menu and the device icon grid are dropdowns and no dialog. Each shares `--layer-top`, and the later child of the body lies above. | A dropdown opened from a dialog stays above that dialog, and one left open under a new dialog stays under it. |
 
-The desktop client's window follows the same rule ([client.md](../client.md),
-"The layout").
+The desktop client's window lays its dialogs over the page the same way
+([client.md](../client.md), "The layout").
 
 A field that takes a directory on a machine has **Browse…** beside it, which
 opens the file browser in a modal at the field's path, files greyed, and
@@ -866,11 +874,13 @@ bordered button in the Clients panel's header, opens the default's dialog.
 **New client link** (新建客户端链接), in the page's header, opens a dialog in
 the install dialog's style that adds one device. It asks **Name** and the
 permission, the permission form below with **Follow the default** on, and
-its foot is **Generate link** (生成链接), disabled while the name is empty.
+its foot holds **Cancel** and **Generate link** (生成链接), the latter disabled
+while the name is empty.
 The press creates the client's row and its link ([protocol.md](../protocol.md),
 `/api/hub/client`), and the same dialog then shows the link in mono with a
 copy button, its QR under it, and `ui.clients.enrollment_hint`, which says
-the link works for 30 minutes; the form goes, and the foot becomes **Done**.
+the link works for 30 minutes; the form goes, and the foot holds **Close**
+alone.
 
 A row whose device has not joined waits: its name carries
 `ui.clients.waiting {minutes}` as a badge, the minutes `link_expires_in_s`
@@ -904,12 +914,13 @@ shares"); no other app shows a line there.
 | --- | --- |
 | The warning stays under **App** while that app is chosen, and **Generate link** stays live. | A visitor of such an app is signed in as the account the app runs as, and the owner reads that before the link exists; the choice is the owner's. |
 
-Its foot is **Generate link**, disabled while the name or the app is empty.
+Its foot holds **Cancel** and **Generate link**, the latter disabled while the
+name or the app is empty.
 The press makes the share, and the same dialog then shows the link in mono
 with a copy button, its QR under it, and `ui.web_shares.link_once`; for an
 app whose `guest_login` is `guest_account`, the guest account's e-mail in
 mono with a copy button and `ui.web_shares.guest_hint`. The form goes, and
-the foot becomes **Done**.
+the foot holds **Close** alone.
 
 The App shares panel lists the shares, newest first, one row each: the
 name; the app's title and its machine; when it expires,
@@ -1387,8 +1398,8 @@ account and its machine").
 at once.
 
 **Uninstall** opens one dialog for every module
-(`components/module_uninstall_modal.tsx`), the confirmation's frame with the
-module's data paths in it, the row's `data_paths`
+(`components/module_uninstall_modal.tsx`), with the module's data paths in it,
+the row's `data_paths`
 ([protocol.md](../protocol.md), "`/api/agent/module`"):
 
 | Part | Idiom |
@@ -1451,7 +1462,7 @@ shows:
 | --- | --- |
 | The version line | `ui.modules.version_installed` with the version the machine reports, then `ui.modules.version_newest` with the newest listed version when the two differ; while a version switch runs, a spinner and `ui.modules.version_updating` with the version the state names, the chosen one or the tested one while the machine chose none, in place of the newest |
 | **Update** (`ui.modules.update`) | a bordered `button` beside the line, live while the newest version differs from the one installed and the module is installed and not in transit; it sends `POST /api/agent/module/version/set` with the newest version |
-| **Install another version…** (`ui.modules.install_version`) | a bordered `button` beside it, live under the same conditions; it opens a dialog listing the versions newest first, the tested one marked `ui.modules.version_tested` and each newer one `ui.modules.version_untested`, with **Follow the tested version** (`ui.modules.version_follow_tested`) at the top; a press on a row sends `version/set` with that version, or empty for the top row, and closes the dialog |
+| **Install another version…** (`ui.modules.install_version`) | a bordered `button` beside it, live under the same conditions; it opens a dialog listing the versions newest first, the tested one marked `ui.modules.version_tested` and each newer one `ui.modules.version_untested`, with **Follow the tested version** (`ui.modules.version_follow_tested`) at the top; a press on a row sends `version/set` with that version, or empty for the top row, and closes the dialog; its foot holds **Close** alone |
 | **Automatic update** (`ui.modules.auto_update`) | a bordered `button` after **Install another version…** and live while it is, holding a small check box: filled with the accent and holding a tick while the module's automatic update is on, empty while it is off; a press sends `POST /api/agent/module/version/auto_update/set` with the other value ([agent/module_install.md](../agent/module_install.md), "Module versions") |
 | A component | on a row with two or more `components`, one button of **Automatic update**'s shape per component after it, in the row's order: the component's `title` in the panel's language, else in English, its box ticked while `is_chosen`; a press sends `POST /api/agent/module/component/set` with the ids ticked after it, and the steps of the task show under the state line ([agent/module_install.md](../agent/module_install.md), "Components"). A component not `is_supported`, the one ticked box left, and every box of an obsolete module are disabled. A row of one component shows none. While no ticked component gives `network_app`, the tab's **Enabled accounts** rows are greyed and their checkboxes disabled |
 | A version older than the newest run | on a module whose manifest says `is_data_forward_only`, each row the view marks `is_older_than_run` is shown greyed out, in the faint text colour, and cannot be pressed, and so is **Follow the tested version** while the tested row is marked; a press on any other row asks nothing ([agent/module_install.md](../agent/module_install.md), "Module versions") |
@@ -1836,12 +1847,13 @@ draw.
 
 | Part | Idiom |
 | --- | --- |
-| The title | `ui.ai.model_details_title {model}`, with Close at the head's right |
+| The title | `ui.ai.model_details_title {model}` |
 | The range | `ui.ai.details_range_day`, `ui.ai.details_range_week`, `ui.ai.details_range_month` or `ui.ai.details_range_year`, faint, under the head |
 | The figures | in large type, the name's `ui.usage.header_requests`, `ui.usage.header_tokens`, `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, and on a cloud name `ui.ai.details_price` with the price in force, its input and output joined by ` / `, and `ui.ai.price_unit`; each amount as the **Activity** tables' cells write one, `—` for none |
 | A source's box | one box per source, the accounts, then the stored providers, then each machine of an engine name's pool by its name: the source's name and its kind as a chip, `ui.ai.source_account`, `ui.ai.source_provider` or `ui.module_title.<module>`; then its requests, its tokens, its actual cost and its equivalent cost from its row of `upstreams`, 0 and `—` without one |
 | A cloud source's prices | `ui.ai.price_input` and `ui.ai.price_output` with the source's `price` from `GET /api/hub/ai/model`, each with its currency's sign, and `ui.ai.no_price` while the source has none |
 | A machine's lengths | in place of the prices: the machine's name as a link to `/agents/<device id>?module=<module>&configure=1`, the machine page on the engine's tab with its panels open, `ui.ai.context_setting {length}` with the length the engine loads the model at, and `ui.ai.context_trained {length}`, each bright while it equals the name's length and faint otherwise; `ui.ai.context_trained` is left out while the view's `trained_context_length` is 0 |
+| The foot | **Close** alone |
 
 The dialog a cloud row's **Configure** opens:
 
