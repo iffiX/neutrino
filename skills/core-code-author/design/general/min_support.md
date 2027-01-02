@@ -88,6 +88,7 @@ and its EasyTier program with `cargo ndk`
 | Linux, amd64, arm64 and armhf | `CGO_ENABLED=0`: the binaries are static and name no glibc; Go's own floor is a 3.2 kernel | below every package's |
 | Windows, amd64 | Go 1.27's own floor | Windows 10, below the packages' 1809 |
 | macOS, arm64 and amd64 | Go 1.27's linker writes macOS 13 as the binary's least system (`macOS = 13.0` in `cmd/link`), the oldest macOS Go 1.27 supports | macOS 13, which raises the hub's, the agent's and the client's `.pkg` from 12.3 |
+| The AI gateway's plugins | Linux: the pinned Zig, which links them against glibc 2.17, the gateway's own; Windows: the Universal C Runtime; macOS: the build's `-mmacosx-version-min=13.0` (`packaging/build/build_gateway_plugin.py`) | below every package's on Linux and Windows, macOS 13 |
 | Android | gomobile's `-androidapi` for the transport, and the NDK's API level for the NetBird, Tailscale and EasyTier programs; the builds set each to 26, the app's `minSdk` | Android 8.0, the app's own |
 | iOS | gomobile's `-iosversion`, which the build sets to 16.0, the app's deployment target | iOS 16, the app's own |
 

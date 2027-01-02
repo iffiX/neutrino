@@ -1,23 +1,80 @@
-# The AI gateway's plugin
+# The AI gateway's plugins
 
-`neutrino-gateway` is a shared library CLIProxyAPI loads into the hub's AI
-gateway. It sends Claude the new messages of a Claude Code conversation in place
-of the whole one, through the Messages API's message threads. It rejects a
-request whose JSON schema would crash a local engine. No package carries it, and
-the hub writes no configuration for it.
+`third_party/cliproxyapi/` holds the plugins of the hub's AI gateway, one Go
+module with its tests. Each plugin is a shared library CLIProxyAPI loads, and the
+gateway's own source stays as its release holds it. How a plugin is declared,
+named, configured and ordered is in [ai.md](../hub_components/ai.md), "The
+gateway's plugins".
 
-`third_party/cliproxyapi/` holds the plugin, its own Go module and its tests. The
-gateway's own source stays as its release holds it.
+| Plugin | What it does | Where it is |
+| --- | --- | --- |
+| `incremental` | Sends Claude the new messages of a Claude Code conversation in place of the whole one, through the Messages API's message threads. | in every hub package |
+| `schema_guard` | Rejects a request whose JSON schema would crash a local engine. | built and tested, in no package |
 
 | Package | What it holds |
 | --- | --- |
-| `cmd/neutrino_gateway/` | The library's one exported function, `cliproxy_plugin_init_v2`. |
-| `gateway/` | The plugin's side of the plugin interface: registration, routing, sending, the stream back to the tool, and the list of continued requests. |
-| `thread/` | Comparing a request with the answers kept before, and the bodies of the create and the continue request. |
-| `guard/` | The limits on the patterns in a JSON schema. |
+| `cmd/neutrino_incremental/`, `cmd/neutrino_schema_guard/` | One library each: its one exported function, `cliproxy_plugin_init_v2`. |
+| `registration/` | What every plugin returns when the gateway loads it, with the version the build stamps. |
+| `incremental/` | The plugin's side of the plugin interface: routing, sending, the stream back to the tool, and the list of continued requests. |
+| `incremental/thread/` | Comparing a request with the answers kept before, and the bodies of the create and the continue request. |
+| `schemaguard/` | The limits on the patterns in a JSON schema, and the interceptor that holds a request against them. |
 | `jsonscan/` | A scanner over JSON text that copies nothing. |
 
-## How a turn goes
+## The build
+
+`packaging/build/build_gateway_plugin.py --target <target>` builds the plugins of
+the table into `dist/go/<target>/plugins/`, and `--command <folder>` builds any
+other command folder. The hub's version goes into each library with `-ldflags
+"-X"`, and the gateway shows it in its plugin list.
+
+| Target | C compiler | System |
+| --- | --- | --- |
+| `linux-amd64`, `linux-arm64` | the pinned Zig, for glibc 2.17 | the gateway's own glibc |
+| `windows-amd64` | the same Zig, for the Universal C Runtime | Windows 10 |
+| `darwin-arm64`, `darwin-amd64` | the Mac's own `clang`, with `-mmacosx-version-min=13.0` | macOS 13 |
+
+| Rule | Reason |
+| --- | --- |
+| Zig is the `ziglang` wheel of `PACKAGING_ZIG_WHEELS`, checked against its SHA-256 before it is unpacked. | One archive compiles C for every Linux and Windows target and names the glibc it links against. |
+| The build reads the library's symbol versions and refuses one above its target's glibc. | A newer symbol would keep the gateway from loading the plugin on an older system. |
+| The macOS libraries are built on a Mac. | Go's `net` and `crypto/x509` link Apple's frameworks, which come with Apple's SDK alone. |
+| The module requires the version of CLIProxyAPI the hub pins. | The plugin interface belongs to a release. |
+
+The gateway's release can load plugins on all five targets, and both editions
+carry that release.
+
+## In a package
+
+The libraries lie in `plugins/`, beside the gateway's own program
+([files.md](../general/files.md)).
+
+| Rule | Reason |
+| --- | --- |
+| The folder holds the libraries and an empty file named `.shadow`. | The gateway loads a copy of each library, which it makes in a folder of that name. With a file in its place it writes nothing into the package's folder, and makes its copies in its temporary folder. |
+| The gateway's temporary folder is `cliproxyapi/tmp/` under the state root. | The gateway runs as root and loads what lies there. In the system's own temporary folder another account could put a file in its place. |
+| On macOS the libraries are signed with every other program of the package, ad hoc and with no hardened runtime. | The gateway's own signature then asks for no library of the same team. |
+
+One more plugin adds about 9 MB to a package before compression, and 8 to 11 MB
+to the gateway's memory while it is on.
+
+## Turning a plugin on or off
+
+The gateway watches its configuration file and reads a changed switch within a
+second, with no restart. The hub writes the file and then reads the gateway's
+plugin list until it shows the change. A gateway that has not read it after 5
+seconds is restarted.
+
+| Change | Effect on the answers in flight |
+| --- | --- |
+| A plugin turns on | None. |
+| `incremental` turns off | An answer it is sending ends with an error event, and Claude Code sends the turn again by itself. Every other answer goes on. |
+| A key or a provider changes | None. |
+| The port changes | The gateway restarts, and every answer ends. |
+
+The gateway releases a plugin's memory when its process ends. A plugin turned off
+and on again adds about 12 MB until then.
+
+## The incremental plugin
 
 The plugin's model router takes a request, and its executor sends it through the
 gateway's own execution (`host.model.execute_stream`). An interceptor alone
@@ -31,7 +88,7 @@ cannot do this: the gateway tries a refused continuation no second time.
 1. The answer's bytes pass to the tool as they come. The answer is kept before
    its last event passes, because the next turn can follow at once.
 
-## What is compared
+### What is compared
 
 A kept answer is a message id under a SHA-256 over the caller, the fixed fields,
 every message and the answer. No text is stored. At most 4096 answers stay, each
@@ -54,7 +111,7 @@ The first thinking block in a history makes the gateway add
 the plugin repeats the value the create request had. Its list of those models,
 `boundThinkingModels`, is checked against the gateway's at each new version.
 
-## What happens on a refusal
+### What happens on a refusal
 
 | Event | What follows |
 | --- | --- |
@@ -66,7 +123,7 @@ the plugin repeats the value the create request had. Its list of those models,
 Each attempt is one usage record of the gateway. A refused one is a record with
 `failed` true.
 
-## What the hub counts
+### What the hub counts
 
 An account row of the **Accounts** panel shows the share of a Claude account's
 Claude Code turns that went as `continue`, over the last 7 days
@@ -76,7 +133,7 @@ have two sources:
 | Number | Source |
 | --- | --- |
 | the turns | the usage records the hub's collector already takes from the gateway every 10 seconds |
-| those of them that continued | `GET /v0/management/plugins/neutrino-gateway/continued-requests`, the plugin's route of the gateway's management API: `{"requests": [<request id>]}` |
+| those of them that continued | `GET /v0/management/plugins/neutrino-incremental/continued-requests`, the plugin's route of the gateway's management API: `{"requests": [<request id>]}` |
 
 An id is the gateway's own id of the tool's request, `trace_id` in the
 executor's call and `request_id` in every usage record of the request. The
@@ -93,17 +150,32 @@ The hub reads the queue first and then the route, and adds the turns to
 | A turn is one request of Claude Code with an attempt that succeeded: `provider` `claude`, `endpoint` `POST /v1/messages`, a `user_agent` from `claude-cli/` and an `auth_index` of a signed-in account. Its failed attempts add nothing, and a request with no success is no turn. | A refused continuation and the whole conversation after it are one turn of the person. |
 | A turn the plugin left alone counts in the total. | A new top-level field of Claude Code makes the plugin pass every turn by, and the share falls to 0. |
 | A request to a Haiku model counts in neither number. | Claude Code sends its titles and summaries there, each a conversation of one request with nothing to continue. No field of the record tells one from a turn of a person who chose Haiku. |
-| The plugin offers the route while `thread.is_enabled` is true. Without the route the hub counts no turn and the row has no number. | The route is then the one answer to whether the plugin is on. Turns sent with the plugin off would lower the share of the plugin's own work. |
+| The gateway has the route while the plugin is on. Without the route the hub counts no turn and the row has no number. | The route is then the one answer to whether the plugin is on. Turns sent with the plugin off would lower the share of the plugin's own work. |
 | A poll whose route does not answer counts none of its turns. | Their kind is unknown, and both numbers leave them out. |
 | The hub keeps two counts per account and hour, for 7 days. An account removed in the panel loses its counts. | An hour's counts take about 25 bytes, so an account's file part stays under 6 KB. No id and no text is stored. |
 
-## The guard
+## The schema guard
 
-`guard.rules` in the plugin's configuration lists rules. Each names models, with
-a `*` at the end for a prefix, and sets `pattern_depth_max`,
-`pattern_length_max` or both.
+`rules` in the plugin's configuration lists rules. Each names models, with a `*`
+at the end for a prefix, and sets `pattern_depth_max`, `pattern_length_max` or
+both.
 
 A rule covers each `pattern` and each name under `patternProperties` in every
 schema of a chat, responses or Claude request. A request over a limit gets 400
 with the measured value and the limit, and no engine is called. A body that is no
 valid JSON gets 400 too, because no limit was checked in it.
+
+Either order of priority beside the incremental plugin gives the same answers.
+The gateway runs the guard's interceptor on the tool's request and again on what
+the incremental plugin sends, and both carry the same schemas.
+
+## The checks
+
+`packaging/ci/check_gateway_plugins.py` loads the built libraries into the pinned
+gateway.
+
+| Check | Where it runs | What passes |
+| --- | --- | --- |
+| `together` | the `go` job of `ci.yml`, on Linux | A conversation against a stand-in for the vendor continues with both plugins on, in either order of priority, and the guard refuses its schema. One switched off leaves the other working, and a switch needs no restart. A library cut short and one of another kind leave the gateway and the other plugin working, with the reason in the gateway's log. |
+| `installed` | the container of every Linux hub package | The gateway of the package runs every plugin of the table at the package's version, and the folder stays as it was. |
+| `hub_macos` and `hub_windows` of `check.py` | the hub's macOS and Windows jobs | The panel of the hub that was set up shows every plugin on and with no fault. |
