@@ -24,7 +24,10 @@ The `conftest.py` of the agent, client and hub blocks has two guards. A
 process guard fails a test on any program that changes the machine or asks
 for authorization, such as `systemctl`, `nft`, `apt` or `sudo`. An audit hook
 fails a test that writes, creates, renames or removes a file outside its
-temporary folders. Its failure message names the path and the test. The agent
+temporary folders. Its failure message names the path and the test. The hub
+block has a third guard: a test fails when it connects to a port where a
+service of the machine answers, such as the AI gateway's, which locks its
+panel out after five wrong keys. The agent
 block's `conftest.py` ends the reads of each reconcile worker and the start
 watch of each engine at the end of its test.
 
