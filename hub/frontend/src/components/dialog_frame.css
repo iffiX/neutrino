@@ -40,8 +40,6 @@
   gap: var(--space-3);
   align-items: center;
   justify-content: space-between;
-  /* The height with Close in the head, kept by a head without it. */
-  min-height: 54px;
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--color-border);
   background: var(--color-elevated);
@@ -72,6 +70,13 @@
   overflow-wrap: anywhere;
 }
 
+/* A name inside a title keeps its case. */
+.dialog_title_name {
+  font-family: var(--font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
 .dialog_body {
   display: flex;
   flex: 1;
@@ -93,6 +98,17 @@
   justify-content: flex-end;
   padding: var(--space-4) var(--space-5);
   border-top: 1px solid var(--color-border);
+}
+
+/* The running step at the foot's left. */
+.dialog_stage {
+  display: flex;
+  align-self: center;
+  margin-right: auto;
+}
+
+.dialog_stage .spinner_wrap {
+  font-size: 12px;
 }
 
 /* A task's output at the bottom of the dialog that started it. */

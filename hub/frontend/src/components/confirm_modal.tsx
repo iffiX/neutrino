@@ -58,7 +58,6 @@ export function ConfirmModal({
       title={title}
       icon="alert"
       className="dialog--narrow"
-      hasHeadClose={false}
       onClose={onCancel}
       foot={
         <>

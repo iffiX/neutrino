@@ -8,7 +8,7 @@ import { hasSwitchedToolOn } from "../ai_tool_rows";
 import { AI_TOOLS_TONES, aiToolsWords } from "../ai_tools_words";
 import { apiPath, apiPost, describeError } from "../api_client";
 import { codeParams } from "../code_params";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
 import { useConfirm } from "../use_confirm";
 import { HUB_EVENT_CONFIG, HUB_EVENT_DEVICE_REPORT } from "../use_hub_events";
@@ -86,7 +86,9 @@ export function AccountsPanel({ deviceId, isEditable }: AccountsPanelProps) {
 
   const askRemove = (account: AvailableAccountView) => {
     confirm.ask({
-      title: t("ui.accounts.remove_title", { account: account.account }),
+      title: titleText("ui.accounts.remove_title", {
+        account: account.account,
+      }),
       body:
         account.modules.length === 0
           ? t("ui.accounts.remove_body_none", { account: account.account })

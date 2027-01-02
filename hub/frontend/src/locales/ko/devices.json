@@ -67,7 +67,6 @@
   "ui.clients.delete_title": "{name} 삭제",
   "ui.clients.disable": "사용 중지",
   "ui.clients.disabled": "사용 중지됨",
-  "ui.clients.done": "완료",
   "ui.clients.empty": "아직 클라이언트가 없습니다",
   "ui.clients.empty_hint": "사용자의 클라이언트 프로그램용 링크를 만드세요.",
   "ui.clients.enable": "사용",

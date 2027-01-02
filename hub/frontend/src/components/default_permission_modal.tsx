@@ -71,7 +71,7 @@ export function DefaultPermissionModal({
         <>
           <button
             type="button"
-            className="button button--ghost"
+            className="button"
             disabled={isSaving}
             onClick={onClose}
           >

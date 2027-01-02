@@ -4,7 +4,7 @@ import { ErrorPanel } from "./error_panel";
 import { Icon } from "./icon";
 import { apiPost, describeError } from "../api_client";
 import { copyText } from "../copy_text";
-import { t, useLanguage } from "../i18n";
+import { asName, t, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
 import { useConfirm } from "../use_confirm";
 import type {
@@ -69,7 +69,9 @@ export function GeneratedCredentialsSection() {
 
   const rotate = (deviceId: string, item: GeneratedCredentialItemView) => {
     confirm.ask({
-      title: t("ui.credentials.rotate_title", { name: itemLabel(item) }),
+      title: t("ui.credentials.rotate_title", {
+        name: itemLabel({ ...item, account: asName(item.account) }),
+      }),
       body: t(ROTATE_BODY_KEYS[item.kind] ?? "ui.credentials.rotate_smb_body"),
       confirmLabel: t("ui.credentials.rotate"),
       onConfirm: () => void rotateNow(deviceId, item),

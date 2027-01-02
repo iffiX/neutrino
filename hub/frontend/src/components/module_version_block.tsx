@@ -4,7 +4,7 @@ import { DialogFrame } from "./dialog_frame";
 import { Icon } from "./icon";
 import { Spinner } from "./spinner";
 import { apiPath, apiPost, describeError } from "../api_client";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { componentTitle } from "../module_title";
 import { useApiResource } from "../use_api_resource";
 import { HUB_EVENT_CONFIG, HUB_EVENT_DEVICE_REPORT } from "../use_hub_events";
@@ -274,11 +274,24 @@ export function ModuleVersionBlock({
       )}
       {isPicking && (
         <DialogFrame
-          title={t("ui.modules.install_version_title", { module: title })}
+          title={titleText("ui.modules.install_version_title", {
+            module: title,
+          })}
           icon="download"
           onClose={() => {
             setIsPicking(false);
           }}
+          foot={
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setIsPicking(false);
+              }}
+            >
+              {t("ui.dialog.close")}
+            </button>
+          }
         >
           {error !== null && (
             <div className="notice notice--error">

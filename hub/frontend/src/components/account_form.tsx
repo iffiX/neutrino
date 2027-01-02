@@ -8,7 +8,7 @@ import { Picker } from "./picker";
 import { Spinner } from "./spinner";
 import { ACCOUNT_APP } from "../ai_tool_rows";
 import { apiPost, describeError } from "../api_client";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useConfirm } from "../use_confirm";
 import type {
   AccountListView,
@@ -132,7 +132,7 @@ export function AccountForm({
       return;
     }
     confirm.ask({
-      title: t("ui.accounts.default_title", { account: name }),
+      title: titleText("ui.accounts.default_title", { account: name }),
       body: t("ui.accounts.default_body", { account: name }),
       confirmLabel: t("ui.accounts.make_default"),
       onConfirm: () => void save(),

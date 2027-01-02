@@ -18,7 +18,7 @@ import {
 } from "../device_level";
 import { toDeviceMetrics, withDeviceMetrics } from "../device_metrics";
 import { formatTimeAgo } from "../format_duration";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
 import { useConfirm } from "../use_confirm";
 import {
@@ -244,7 +244,7 @@ export function DevicesPage() {
 
   const askPower = (device: DeviceView, action: PowerAction) => {
     confirm.ask({
-      title: t(
+      title: titleText(
         action === "reboot"
           ? "ui.devices.reboot_title"
           : "ui.devices.shutdown_title",
@@ -283,7 +283,9 @@ export function DevicesPage() {
 
   const askForget = (device: DeviceView) => {
     confirm.ask({
-      title: t("ui.devices.forget_title", { name: toDeviceLabel(device) }),
+      title: titleText("ui.devices.forget_title", {
+        name: toDeviceLabel(device),
+      }),
       body: t("ui.devices.forget_body"),
       confirmLabel: t("ui.devices.forget"),
       onConfirm: () => void forget(device),

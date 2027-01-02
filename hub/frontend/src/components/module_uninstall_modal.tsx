@@ -71,7 +71,6 @@ export function ModuleUninstallModal({
       title={title}
       icon="alert"
       className="module_uninstall"
-      hasHeadClose={false}
       onClose={onCancel}
       foot={
         <>

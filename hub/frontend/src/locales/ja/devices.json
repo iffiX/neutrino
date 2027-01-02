@@ -67,7 +67,6 @@
   "ui.clients.delete_title": "{name}を削除",
   "ui.clients.disable": "無効にする",
   "ui.clients.disabled": "無効",
-  "ui.clients.done": "完了",
   "ui.clients.empty": "クライアントはまだありません",
   "ui.clients.empty_hint": "誰かのクライアントプログラム用にリンクを作成します。",
   "ui.clients.enable": "有効にする",

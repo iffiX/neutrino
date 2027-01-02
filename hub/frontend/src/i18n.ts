@@ -77,6 +77,31 @@ export function t(
   });
 }
 
+/** The marks around a name inside a title, the Unicode isolates. */
+const NAME_START = "\u2068";
+const NAME_END = "\u2069";
+
+/** Marks a text as a name inside a title. */
+export function asName(text: string): string {
+  return `${NAME_START}${text}${NAME_END}`;
+}
+
+/** The sentence this key names, as `t` returns it, with every value of
+ * `params` marked as a name. A dialog's head draws a name in mono. */
+export function titleText(key: string, params: Record<string, string>): string {
+  return t(
+    key,
+    Object.fromEntries(
+      Object.entries(params).map(([name, value]) => [name, asName(value)]),
+    ),
+  );
+}
+
+/** A title cut at its marks: words at the even indexes, names at the odd. */
+export function splitTitle(title: string): string[] {
+  return title.split(new RegExp(`[${NAME_START}${NAME_END}]`));
+}
+
 /** Whether a key is worded in the current language or in English. */
 export function hasWord(key: string): boolean {
   return key in CATALOGS[getLanguage()] || key in CATALOGS[LANGUAGE_DEFAULT];

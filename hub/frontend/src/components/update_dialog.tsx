@@ -7,7 +7,7 @@ import { Spinner } from "./spinner";
 import { apiGet, apiPost, describeError } from "../api_client";
 import { formatByteRate, formatBytes } from "../format_bytes";
 import { formatDuration } from "../format_duration";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { stripAnsi } from "../strip_ansi";
 import { usePolledResource } from "../use_polled_resource";
 import { useTaskStream } from "../use_task_stream";
@@ -295,7 +295,7 @@ function UpdateDialogModal({ dialog }: UpdateDialogModalProps) {
       </>
     ) : isStreaming ? (
       <>
-        <span className="update_dialog_stage">
+        <span className="dialog_stage">
           <Spinner
             size={18}
             label={
@@ -331,10 +331,9 @@ function UpdateDialogModal({ dialog }: UpdateDialogModalProps) {
 
   return (
     <DialogFrame
-      title={t("ui.settings.update_confirm_title", { version })}
+      title={titleText("ui.settings.update_confirm_title", { version })}
       icon="download"
       className="dialog--narrow"
-      hasHeadClose={false}
       onClose={isDismissable && !isStarting ? finish : null}
       foot={foot}
     >

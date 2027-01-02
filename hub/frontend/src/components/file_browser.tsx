@@ -13,9 +13,8 @@ import "./file_browser.css";
  *
  * It opens at the path given, or at the machine's root when that cannot be
  * read; a Windows machine's root is its drives, and its paths use the
- * separator the listing names. Picking a folder, files are greyed and the
- * foot chooses the folder open; picking a file, a press on a file hands its
- * path back. Nothing on the machine changes.
+ * separator the listing names. Picking a folder, files are greyed; picking a
+ * file, a press on a file hands its path back. Nothing on the machine changes.
  */
 
 // The codes the listing is refused with, and the sentence each is worded as.
@@ -35,12 +34,12 @@ const POSIX_SEPARATOR = "/";
 interface FileBrowserProps {
   /** The machine whose files these are. */
   deviceId: string;
-  /** What a pick hands back: the folder open, or the file pressed. */
+  /** What is picked: the folder open, or the file pressed. */
   pick: "directory" | "file";
-  /** Called with the path picked. */
+  /** Called with the path of the file pressed. */
   onPick: (path: string) => void;
-  /** Called by the foot's Cancel. */
-  onCancel: () => void;
+  /** Called with the folder open, null on a Windows machine's drives. */
+  onOpened: (path: string | null) => void;
   /** Where the browse starts; the root when empty or when it cannot be read. */
   startPath?: string;
 }
@@ -49,7 +48,7 @@ export function FileBrowser({
   deviceId,
   pick,
   onPick,
-  onCancel,
+  onOpened,
   startPath = "",
 }: FileBrowserProps) {
   const isPickingFile = pick === "file";
@@ -69,6 +68,7 @@ export function FileBrowser({
           path,
         });
         setListing(result);
+        onOpened(isDriveList(result) ? null : result.path);
         return true;
       } catch (cause: unknown) {
         setError(describeFileError(cause));
@@ -77,7 +77,7 @@ export function FileBrowser({
         setIsLoading(false);
       }
     },
-    [deviceId],
+    [deviceId, onOpened],
   );
 
   // Where this mount starts is fixed at the first render.
@@ -95,7 +95,6 @@ export function FileBrowser({
 
   const path = listing?.path ?? ROOT_PATH;
   const separator = listing?.separator ?? POSIX_SEPARATOR;
-  const isDriveList = path === ROOT_PATH && separator !== POSIX_SEPARATOR;
   const crumbs = toCrumbs(path, separator);
 
   const handleOpen = (entry: DeviceFileEntry) => {
@@ -179,30 +178,13 @@ export function FileBrowser({
           ))
         )}
       </div>
-
-      <div className="file_browser_pick_foot">
-        <span className="file_browser_pick_path">
-          {!isDriveList ? path : isPickingFile ? "" : t("ui.files.pick_drive")}
-        </span>
-        <button type="button" className="button" onClick={onCancel}>
-          {t("ui.confirm.cancel")}
-        </button>
-        {!isPickingFile && (
-          <button
-            type="button"
-            className="button button--primary"
-            disabled={listing === null || isDriveList}
-            onClick={() => {
-              onPick(path);
-            }}
-          >
-            <Icon name="check" size={14} />
-            {t("ui.files.pick_choose")}
-          </button>
-        )}
-      </div>
     </div>
   );
+}
+
+/** Whether a listing is a Windows machine's drives. */
+function isDriveList(listing: DeviceFileListView): boolean {
+  return listing.path === ROOT_PATH && listing.separator !== POSIX_SEPARATOR;
 }
 
 /** Wording for a refused file operation, from the code the API returned. */

@@ -23,6 +23,7 @@ import {
   asLanguage,
   setLanguage,
   t,
+  titleText,
   useLanguage,
 } from "../i18n";
 import { THEMES, asTheme, getThemeChoice, setThemeChoice } from "../theme";
@@ -893,14 +894,17 @@ function RestoreArchiveModal({
       <button type="button" className="button" onClick={onCancel}>
         {t("ui.settings.close")}
       </button>
-    ) : undefined;
+    ) : (
+      <span className="dialog_stage">
+        <Spinner size={18} label={t(RESTORE_PHASE_HINT_KEYS[phase])} />
+      </span>
+    );
 
   return (
     <DialogFrame
-      title={t("ui.settings.restore_title", { name: file.name })}
+      title={titleText("ui.settings.restore_title", { name: file.name })}
       icon="upload"
       className="dialog--narrow"
-      hasHeadClose={false}
       onClose={isDismissable ? onCancel : null}
       foot={foot}
     >
@@ -944,9 +948,6 @@ function RestoreArchiveModal({
               : t("ui.settings.restore_failed_lost")}
           </div>
         </div>
-      )}
-      {(phase === "applying" || phase === "restarting") && (
-        <Spinner size={18} label={t(RESTORE_PHASE_HINT_KEYS[phase])} />
       )}
     </DialogFrame>
   );

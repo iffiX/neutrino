@@ -29,6 +29,7 @@ import {
   getLanguage,
   hasWord,
   t,
+  titleText,
   useLanguage,
 } from "../i18n";
 import { capabilityText } from "../module_capabilities";
@@ -610,7 +611,7 @@ export function MachineModules({
 
   const askRestart = () => {
     confirm.ask({
-      title: t("ui.modules.restart_title", { device: deviceName }),
+      title: titleText("ui.modules.restart_title", { device: deviceName }),
       body: t("ui.modules.restart_body"),
       confirmLabel: t("ui.modules.restart_confirm"),
       onConfirm: () => void restart(),
@@ -666,7 +667,7 @@ export function MachineModules({
       return;
     }
     confirm.ask({
-      title: t("ui.modules.install_title", {
+      title: titleText("ui.modules.install_title", {
         module: moduleTitle(activeRow.name, activeRow.title),
         device: deviceName,
       }),
@@ -691,7 +692,7 @@ export function MachineModules({
       return;
     }
     confirm.ask({
-      title: t("ui.samba.stop_title", { device: deviceName }),
+      title: titleText("ui.samba.stop_title", { device: deviceName }),
       body: t("ui.samba.stop_body"),
       confirmLabel: t("ui.modules.stop"),
       onConfirm: () => void act("stop"),
@@ -741,7 +742,7 @@ export function MachineModules({
       return;
     }
     confirm.ask({
-      title: t("ui.modules.cancel_title", {
+      title: titleText("ui.modules.cancel_title", {
         module: moduleTitle(activeRow.name, activeRow.title),
         device: deviceName,
       }),
@@ -1207,7 +1208,7 @@ export function MachineModules({
       )}
       {isUninstallAsked && activeRow !== undefined && (
         <ModuleUninstallModal
-          title={t("ui.modules.uninstall_title", {
+          title={titleText("ui.modules.uninstall_title", {
             module: moduleTitle(activeRow.name, activeRow.title),
             device: deviceName,
           })}

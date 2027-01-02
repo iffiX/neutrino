@@ -67,7 +67,6 @@
   "ui.clients.delete_title": "刪除 {name}",
   "ui.clients.disable": "停用",
   "ui.clients.disabled": "已停用",
-  "ui.clients.done": "完成",
   "ui.clients.empty": "還沒有用戶端",
   "ui.clients.empty_hint": "為某個人的用戶端程式建立一個連結。",
   "ui.clients.enable": "啟用",

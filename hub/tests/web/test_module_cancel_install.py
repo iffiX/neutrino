@@ -228,7 +228,7 @@ def test_every_module_takes_one_cancel():
 
 def test_the_dialog_says_what_is_deleted_and_keeps_installing_outside_it():
     assert (
-        'confirm.ask({ title: t("ui.modules.cancel_title", { '
+        'confirm.ask({ title: titleText("ui.modules.cancel_title", { '
         "module: moduleTitle(activeRow.name, activeRow.title), device: deviceName, }), "
         'body: t("ui.modules.cancel_body"), '
         "detail: uninstallLine(activeRow.uninstall_data), "

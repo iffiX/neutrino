@@ -22,3 +22,16 @@
   flex: 1;
   max-height: none;
 }
+
+/* The folder open, at the foot's left. */
+.directory_picker_path {
+  flex: 1;
+  align-self: center;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

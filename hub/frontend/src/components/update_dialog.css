@@ -5,17 +5,6 @@
   max-height: none;
 }
 
-/* The running step at the foot's left. */
-.update_dialog_stage {
-  display: flex;
-  align-self: center;
-  margin-right: auto;
-}
-
-.update_dialog_stage .spinner_wrap {
-  font-size: 12px;
-}
-
 .update_download {
   display: flex;
   flex-direction: column;

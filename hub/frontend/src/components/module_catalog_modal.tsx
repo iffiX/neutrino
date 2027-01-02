@@ -112,7 +112,6 @@ export function ModuleCatalogModal({
       title={t("ui.module_catalog.title")}
       icon="plus"
       className="dialog--wide"
-      hasHeadClose={false}
       headAction={
         <input
           className="input module_catalog_search"

@@ -20,7 +20,7 @@ import {
 } from "../client_permission_value";
 import { toDeviceLabel } from "../device_level";
 import { formatTimeAgo } from "../format_duration";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
 import { useConfirm } from "../use_confirm";
 import { HUB_EVENT_CLIENTS } from "../use_hub_events";
@@ -203,7 +203,7 @@ export function ClientsPage() {
 
   const askDelete = (client: ClientView) => {
     confirm.ask({
-      title: t("ui.clients.delete_title", { name: client.name }),
+      title: titleText("ui.clients.delete_title", { name: client.name }),
       body:
         client.link_expires_in_s === null
           ? t("ui.clients.delete_body")

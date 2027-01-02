@@ -67,7 +67,6 @@
   "ui.clients.delete_title": "Sil: {name}",
   "ui.clients.disable": "Devre dışı bırak",
   "ui.clients.disabled": "devre dışı",
-  "ui.clients.done": "Bitti",
   "ui.clients.empty": "Henüz istemci yok",
   "ui.clients.empty_hint": "Bir kişinin istemci programı için bağlantı oluşturun.",
   "ui.clients.enable": "Etkinleştir",

@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Icon } from "./icon";
 import { Spinner } from "./spinner";
 import { apiGet, apiPost, describeError } from "../api_client";
-import { t, useLanguage } from "../i18n";
+import { t, titleText, useLanguage } from "../i18n";
 import { useConfirm } from "../use_confirm";
 import type { SavedNetwork, SavedNetworkList } from "../api_types";
 
@@ -51,7 +51,7 @@ export function SavedNetworksPanel() {
 
   const forget = (ssid: string) => {
     confirm.ask({
-      title: t("ui.network.saved_forget_title", { ssid }),
+      title: titleText("ui.network.saved_forget_title", { ssid }),
       body: t("ui.network.saved_forget_body"),
       confirmLabel: t("ui.network.saved_forget"),
       onConfirm: () => void forgetNow(ssid),

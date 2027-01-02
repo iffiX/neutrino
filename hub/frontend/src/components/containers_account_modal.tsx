@@ -105,7 +105,6 @@ export function ContainersAccountModal({
     <DialogFrame
       title={t("ui.containers.run_title")}
       icon="server"
-      hasHeadClose={false}
       foot={
         <>
           <button
