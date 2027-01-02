@@ -847,8 +847,6 @@
   "ui.ai_test.col_write": "書き出し（トークン/秒）",
   "ui.ai_test.seconds": "{count}秒",
   "ui.ai_test.parallel_agents": "同時{count}件",
-  "ui.ai_test.other_requests": "ほかのリクエストあり",
-  "ui.ai_test.other_requests_title": "このテスト中にほかのリクエストも実行されていました。",
   "ui.ai_test.settings": "エンジンの設定",
   "ui.ai_test.version": "バージョン",
   "ui.ai_test.remove": "削除",

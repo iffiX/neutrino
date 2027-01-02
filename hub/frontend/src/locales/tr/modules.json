@@ -847,8 +847,6 @@
   "ui.ai_test.col_write": "Yazma (token/sn)",
   "ui.ai_test.seconds": "{count} sn",
   "ui.ai_test.parallel_agents": "aynı anda {count}",
-  "ui.ai_test.other_requests": "başka istekler",
-  "ui.ai_test.other_requests_title": "Bu test sırasında başka istekler de çalıştı.",
   "ui.ai_test.settings": "Motor ayarları",
   "ui.ai_test.version": "Sürüm",
   "ui.ai_test.remove": "Sil",

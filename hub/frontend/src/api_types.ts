@@ -988,8 +988,6 @@ export interface AiTestResult {
   tool_calls: { right: number; total: number } | null;
   /** The tokens per second all the agents wrote together. */
   parallel: { agents: number; write_per_s: number } | null;
-  /** Whether other requests ran on the source during the test. */
-  has_other_requests: boolean;
   /** Null for an account or a provider. */
   settings: AiTestEngineSettings | null;
 }

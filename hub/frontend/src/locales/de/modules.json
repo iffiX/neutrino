@@ -847,8 +847,6 @@
   "ui.ai_test.col_write": "Schreiben (Tokens/s)",
   "ui.ai_test.seconds": "{count} s",
   "ui.ai_test.parallel_agents": "{count} gleichzeitig",
-  "ui.ai_test.other_requests": "andere Anfragen",
-  "ui.ai_test.other_requests_title": "Während dieses Tests liefen andere Anfragen.",
   "ui.ai_test.settings": "Einstellungen der Engine",
   "ui.ai_test.version": "Version",
   "ui.ai_test.remove": "Löschen",

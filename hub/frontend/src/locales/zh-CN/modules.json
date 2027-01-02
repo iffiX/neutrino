@@ -847,8 +847,6 @@
   "ui.ai_test.col_write": "写（token/秒）",
   "ui.ai_test.seconds": "{count} 秒",
   "ui.ai_test.parallel_agents": "同时 {count} 个",
-  "ui.ai_test.other_requests": "有其他请求",
-  "ui.ai_test.other_requests_title": "这次测试时还有其他请求在运行。",
   "ui.ai_test.settings": "引擎设置",
   "ui.ai_test.version": "版本",
   "ui.ai_test.remove": "删除",

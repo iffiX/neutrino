@@ -847,8 +847,6 @@
   "ui.ai_test.col_write": "쓰기(토큰/초)",
   "ui.ai_test.seconds": "{count}초",
   "ui.ai_test.parallel_agents": "동시 {count}개",
-  "ui.ai_test.other_requests": "다른 요청 있음",
-  "ui.ai_test.other_requests_title": "이 테스트 중에 다른 요청도 실행되었습니다.",
   "ui.ai_test.settings": "엔진 설정",
   "ui.ai_test.version": "버전",
   "ui.ai_test.remove": "삭제",

@@ -246,14 +246,6 @@ function ResultRow({
         >
           {formatTimeAgo(result.ended_at)}
         </span>
-        {result.has_other_requests && (
-          <span
-            className="badge badge--warn"
-            title={t("ui.ai_test.other_requests_title")}
-          >
-            {t("ui.ai_test.other_requests")}
-          </span>
-        )}
       </td>
       <td>
         <span className="usage_name mono">{result.model}</span>

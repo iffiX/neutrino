@@ -217,7 +217,6 @@ function readingOf(
     parallel: has("parallel")
       ? { agents, write_per_s: write * (1 + 0.45 * (agents - 1)) }
       : null,
-    has_other_requests: false,
     settings,
   };
 }
@@ -431,7 +430,6 @@ function sampleResults(names: DemoTestNames): AiTestResult[] {
           parallel === null
             ? null
             : { agents: parallel[0], write_per_s: parallel[1] },
-        has_other_requests: hasOtherRequests ?? false,
         settings,
       };
     },

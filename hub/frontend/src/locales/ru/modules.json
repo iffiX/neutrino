@@ -847,8 +847,6 @@
   "ui.ai_test.col_write": "Запись (токенов/с)",
   "ui.ai_test.seconds": "{count} с",
   "ui.ai_test.parallel_agents": "{count} одновременно",
-  "ui.ai_test.other_requests": "другие запросы",
-  "ui.ai_test.other_requests_title": "Во время этой проверки выполнялись и другие запросы.",
   "ui.ai_test.settings": "Настройки движка",
   "ui.ai_test.version": "Версия",
   "ui.ai_test.remove": "Удалить",
