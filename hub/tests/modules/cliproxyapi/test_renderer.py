@@ -400,3 +400,45 @@ def test_a_plugin_reads_the_providers_and_the_engines_and_no_key():
     assert seen[0]["engines"] == [engine]
     assert set(seen[0]) == {"config", "providers", "engines"}
     assert "sk-" not in str(seen[0])
+
+
+@pytest.mark.parametrize(
+    ("tested", "marked"),
+    [
+        ("p1", "openai-compatibility"),
+        ("p2", "claude-api-key"),
+        ("ollama:d1", "openai-compatibility"),
+        ("claude-a.json", ""),
+        ("", ""),
+    ],
+)
+def test_the_prefix_is_on_the_tested_provider_alone(tested, marked):
+    document = yaml.safe_load(
+        CliproxyApiConfigRenderer(
+            config=CliproxyApiConfig(listen_port=8317),
+            providers=[
+                _provider(id="p1", kind="custom", name="A", base_url="https://a/v1"),
+                _provider(id="p2"),
+            ],
+            api_keys={"p1": "k1", "p2": "k2"},
+            client_keys=["client-key-1"],
+            management_key="",
+            order=["p1", "ollama:d1", "p2"],
+            engines=[
+                {
+                    "module": "ollama",
+                    "device_id": "d1",
+                    "address": "127.0.0.1:1",
+                    "models": ["m"],
+                    "key": "",
+                }
+            ],
+            tested_source=tested,
+        ).render()
+    )
+    entries = document["openai-compatibility"] + document["claude-api-key"]
+    found = [entry for entry in entries if "prefix" in entry]
+    assert len(found) == (1 if marked else 0)
+    if marked:
+        assert found[0]["prefix"] == "neutrino_test"
+        assert found[0] in document[marked]

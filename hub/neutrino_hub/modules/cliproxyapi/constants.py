@@ -188,6 +188,10 @@ CLIPROXYAPI_MODEL_PRICES_RELATIVE = "cliproxyapi/model_prices.json"
 # and how many days of them are kept.
 CLIPROXYAPI_THREAD_TURNS_RELATIVE = "cliproxyapi/thread_turns.json"
 CLIPROXYAPI_THREAD_TURNS_DAYS_KEPT = 7
+# The prefix a tested source has while its test runs, and the record of that
+# source, beside the usage store.
+CLIPROXYAPI_TEST_PREFIX = "neutrino_test"
+CLIPROXYAPI_TESTED_SOURCE_RELATIVE = "cliproxyapi/tested_source.json"
 # How often the catalog is read again, as the gateway downloads a new one.
 CLIPROXYAPI_CATALOG_INTERVAL_S = 3 * 3600
 # How soon a catalog read that failed at the panel's start is tried again.

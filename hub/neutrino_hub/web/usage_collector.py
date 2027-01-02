@@ -40,6 +40,7 @@ from neutrino_hub.modules.cliproxyapi.renderer import (
     engine_entry_name,
     engine_provider_id,
 )
+from neutrino_hub.modules.cliproxyapi.tested_source import served_name
 from neutrino_hub.modules.cliproxyapi.thread_turns import (
     add_thread_turns,
     claude_code_turns,
@@ -144,6 +145,7 @@ class PanelUsageCollector:
             return 0
         if not isinstance(records, list) or not records:
             return 0
+        records = [_as_served(record) for record in records]
         self._refresh_provider_ids()
         self._refresh_account_ids(
             port=config.listen_port, management_key=management_key
@@ -289,6 +291,13 @@ class PanelUsageCollector:
             port=config.listen_port, client_key=key
         )
         return is_answered, list(names)
+
+
+def _as_served(record):
+    """A record whose name is the served one, with no prefix of a test's source."""
+    if not isinstance(record, dict):
+        return record
+    return {**record, "alias": served_name(str(record.get("alias", "") or ""))}
 
 
 def _engine_ids() -> dict[str, str]:

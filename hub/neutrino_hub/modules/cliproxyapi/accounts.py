@@ -58,6 +58,7 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_WEBSOCKET_PROVIDER,
 )
 from neutrino_hub.modules.cliproxyapi.plugins import CLIPROXYAPI_INCREMENTAL
+from neutrino_hub.modules.cliproxyapi.tested_source import is_marked_name
 from neutrino_hub.utils import constants
 from neutrino_hub.utils.json_file import write_generated
 
@@ -264,7 +265,7 @@ class CliproxyApiAccountClient:
             for account in accounts:
                 is_codex = account.provider.lower() == CLIPROXYAPI_WEBSOCKET_PROVIDER
                 if is_codex and not account.has_websockets:
-                    self._write_fields(account, websockets=True)
+                    self._write_fields(account.name, websockets=True)
                     account.has_websockets = True
         return accounts
 
@@ -290,6 +291,20 @@ class CliproxyApiAccountClient:
                     duplicate=sorted({name for name in names if names.count(name) > 1}),
                 )
             self._write_order([held[name] for name in names])
+
+    def set_prefix(self, name: str, prefix: str) -> None:
+        """Serve an account's models under one more name each, with no restart.
+
+        Args:
+            name: The account's token file.
+            prefix: What stands in front of each name; empty takes the names
+                away again.
+
+        Raises:
+            AiAccountRefusedError: ``unknown_account`` when the gateway does
+                not have it, ``gateway_unreachable`` when it does not answer.
+        """
+        self._write_fields(name, prefix=prefix)
 
     def model_definitions(self, channel: str) -> list:
         """One channel's entries in the gateway's model catalog.
@@ -328,7 +343,8 @@ class CliproxyApiAccountClient:
             name: The account's token file.
 
         Returns:
-            The names, as the gateway registers them for the account.
+            The names, as the gateway registers them for the account,
+            without the ones a running test adds.
 
         Raises:
             AiAccountRefusedError: ``unknown_account`` when the gateway does
@@ -348,7 +364,7 @@ class CliproxyApiAccountClient:
                 if isinstance(entry, dict)
                 else entry
             )
-            if isinstance(found, str) and found:
+            if isinstance(found, str) and found and not is_marked_name(found):
                 names.append(found)
         return names
 
@@ -480,17 +496,17 @@ class CliproxyApiAccountClient:
             priority = len(accounts) - index
             if account.priority == priority:
                 continue
-            self._write_fields(account, priority=priority)
+            self._write_fields(account.name, priority=priority)
             account.priority = priority
 
-    def _write_fields(self, account: CliproxyApiAccount, **fields) -> None:
+    def _write_fields(self, name: str, **fields) -> None:
         """Have the gateway write fields of one account's token file, the rest of the file as it holds it."""
         self._call(
             "PATCH",
             CLIPROXYAPI_AUTH_FILE_FIELDS_PATH,
-            json={"name": account.name, **fields},
+            json={"name": name, **fields},
             missing_code="unknown_account",
-            missing_params={"name": account.name},
+            missing_params={"name": name},
         )
 
     def _refreshed_windows(self, account: CliproxyApiAccount) -> list:

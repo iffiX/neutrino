@@ -543,3 +543,27 @@ def test_a_poll_prices_each_record_at_the_prices_in_force_at_that_poll(
         rows["qwen2.5:7b"]["api_value"],
         rows["qwen2.5:7b"]["unpriced_requests"],
     ) == ({}, {}, 0)
+
+
+def test_a_test_s_request_counts_on_the_hub_s_key_under_the_served_name(
+    collector, monkeypatch, tmp_path
+):
+    collector_module.load_config().hub_key = CliproxyApiClientKey(
+        id="k0",
+        name="hub",
+        key_sealed=seal_bytes(b"hub-key", CLIPROXYAPI_CLIENT_KEY_AAD),
+    )
+    record = {
+        **ACCOUNT_ANSWER[0],
+        "api_key": "hub-key",
+        "model": "claude-opus-5-6",
+        "alias": "neutrino_test/claude-opus-5-6",
+    }
+    monkeypatch.setattr(
+        collector_module.httpx, "get", lambda *a, **k: FakeResponse([record])
+    )
+    assert collector.poll_once() == 1
+
+    data = json.loads((tmp_path / "usage.json").read_text())
+    assert list(data["cells"]) == ["k0|claude-person.json|claude-opus-5-6"]
+    assert data["keys"]["k0"]["name"] == "hub"

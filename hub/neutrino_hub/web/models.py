@@ -887,6 +887,97 @@ class AiModelUpdate(BaseModel):
     prices: dict[str, AiModelPriceSet | None] = Field(default_factory=dict)
 
 
+class AiTestSourceView(BaseModel):
+    """Where a tested model is served: an account, a stored provider, or a machine's engine."""
+
+    origin: Literal["account", "provider", "engine"]
+    id: str
+    name: str
+    module: str = ""
+
+
+class AiTestSettingView(BaseModel):
+    """One setting an engine ran with during a test."""
+
+    name: str
+    parameter: str = ""
+    value: str | int
+
+
+class AiTestToolCallsView(BaseModel):
+    """How many questions of the tool call test were answered with the right call."""
+
+    right: int
+    total: int
+
+
+class AiTestParallelView(BaseModel):
+    """One round of the parallel test, and what its requests wrote together per second."""
+
+    agents: int
+    write_per_s: float | None
+
+
+class AiTestResultView(BaseModel):
+    """A finished test. A reading its test did not take is null, and ``parallel`` empty."""
+
+    id: str
+    ended_at: str
+    model: str
+    source: AiTestSourceView
+    first_token_s: float | None
+    read_per_s: float | None
+    write_per_s: float | None
+    tool_calls: AiTestToolCallsView | None
+    parallel: list[AiTestParallelView]
+    settings: list[AiTestSettingView]
+
+
+class AiTestRunView(BaseModel):
+    """The running test: its step, the step's finished parts, and how much of the whole is done, from 0 to 1."""
+
+    model: str
+    source: AiTestSourceView
+    kinds: list[str]
+    step: str
+    done: int
+    total: int
+    share: float
+    used_tokens: int
+
+
+class AiTestFailureView(BaseModel):
+    """The last test, when a request of it failed."""
+
+    model: str
+    source: AiTestSourceView
+    code: str
+    params: dict
+
+
+class AiTestView(BaseModel):
+    """The running test, the last failure, the results, newest first, and about how many tokens each kind takes."""
+
+    run: AiTestRunView | None
+    failure: AiTestFailureView | None
+    results: list[AiTestResultView]
+    token_estimates: dict[str, int]
+
+
+class AiTestStart(BaseModel):
+    """A test to run: a served name, a source that serves it, and what to measure."""
+
+    model: str
+    source_id: str
+    kinds: list[Literal["speed", "tool_calls", "parallel"]] = Field(min_length=1)
+
+
+class AiTestResultRemove(BaseModel):
+    """Stored results to delete."""
+
+    result_ids: list[str]
+
+
 class AiProviderCreate(BaseModel):
     """A provider to store; ``secret_id`` names a vault token, or nothing."""
 
@@ -1013,12 +1104,16 @@ class CliproxyApiUsageBucket(CliproxyApiUsageTotals):
 
 
 class CliproxyApiUsageKey(CliproxyApiUsageTotals):
-    """One client key's usage over the range, or one CloudCLI device's."""
+    """One client key's usage over the range, or one CloudCLI device's.
+
+    ``is_hub`` marks the hub's own key, which the AI page's tests use.
+    """
 
     key_id: str
     name: str
     client_name: str | None = None
     device_name: str | None = None
+    is_hub: bool = False
     first_seen_at: str = ""
     last_seen_at: str = ""
 

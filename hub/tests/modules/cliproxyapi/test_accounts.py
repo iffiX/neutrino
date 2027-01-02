@@ -633,3 +633,23 @@ def test_merged_windows_put_5h_7d_and_month_first():
         "7d",
         "7d_scope_264d05e766ec",
     ]
+
+
+def test_an_account_gets_and_loses_a_test_s_prefix_and_its_names_stay(monkeypatch):
+    """The names the prefix adds are not the account's."""
+    calls = []
+
+    def request(method, url, **kwargs):
+        calls.append((method, url.partition("/v8/management")[2], kwargs["json"]))
+        models = [{"id": "m"}, {"id": "neutrino_test/m"}]
+        return httpx.Response(200, json={"models": models})
+
+    monkeypatch.setattr(accounts_module.httpx, "request", request)
+    client = CliproxyApiAccountClient(port=18317, management_key="mk-test")
+    client.set_prefix("claude-a.json", "neutrino_test")
+    client.set_prefix("claude-a.json", "")
+    assert calls == [
+        ("PATCH", "/credentials/fields", {"name": "claude-a.json", "prefix": prefix})
+        for prefix in ("neutrino_test", "")
+    ]
+    assert client.account_models("claude-a.json") == ["m"]

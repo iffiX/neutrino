@@ -19,6 +19,7 @@ from pathlib import Path
 import httpx
 import yaml
 
+from neutrino_hub.exceptions import AiAccountRefusedError
 from neutrino_hub.platforms.detect import is_linux, process_controller
 from neutrino_hub.system.constants import SYSTEM_SYSTEMD_DIR
 from neutrino_hub.utils import constants, json_file
@@ -51,6 +52,7 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_SERVED_MODELS_RELATIVE,
     CLIPROXYAPI_SERVED_MODELS_TTL_S,
     CLIPROXYAPI_SUPERVISED_NAME,
+    CLIPROXYAPI_TEST_PREFIX,
     CLIPROXYAPI_UNIT,
 )
 from neutrino_hub.modules.cliproxyapi.management_key import (
@@ -64,6 +66,11 @@ from neutrino_hub.modules.cliproxyapi.plugins import (
 from neutrino_hub.modules.cliproxyapi.renderer import (
     CliproxyApiConfigRenderer,
     engine_provider_id,
+)
+from neutrino_hub.modules.cliproxyapi.tested_source import (
+    is_marked_name,
+    read_tested_source,
+    write_tested_source,
 )
 from neutrino_hub.modules.ai.registry import AiProviderRegistry
 from neutrino_hub.modules.credentials.vault import unseal_bytes
@@ -501,6 +508,69 @@ class CliproxyApiConfigApplier:
             return ""
         return self.apply_plugins()
 
+    def mark_tested_source(self, source_id: str, *, is_account: bool) -> None:
+        """Give one source the test's prefix, with no restart.
+
+        The call returns once the gateway lists a name behind the prefix, or
+        after ``CLIPROXYAPI_RELOAD_WAIT_S``.
+
+        Args:
+            source_id: An account's token file, a provider's id or an
+                engine's ``<module>:<device id>``.
+            is_account: Whether the source is an account.
+
+        Raises:
+            AiAccountRefusedError: For an account, as
+                :meth:`CliproxyApiAccountClient.set_prefix` raises it.
+            OSError: If the record or the served file cannot be written.
+            ValueError: If the stored settings do not validate, or a provider's
+                or a client's sealed key does not open.
+        """
+        write_tested_source({"id": source_id, "is_account": is_account})
+        if is_account:
+            _account_client().set_prefix(source_id, CLIPROXYAPI_TEST_PREFIX)
+        else:
+            self._rewrite_served()
+        config = load_config()
+        deadline = time.monotonic() + CLIPROXYAPI_RELOAD_WAIT_S
+        while time.monotonic() < deadline:
+            _, _, names = self._listed(
+                port=config.listen_port, client_key=config.probe_key()
+            )
+            if any(map(is_marked_name, names)):
+                return
+            time.sleep(CLIPROXYAPI_RELOAD_POLL_S)
+
+    def unmark_tested_source(self) -> None:
+        """Take the test's prefix off the source that has it; nothing while none has.
+
+        A failure keeps the record, so a later call tries again.
+
+        Raises:
+            AiAccountRefusedError: ``gateway_unreachable`` when the source is
+                an account and the gateway does not answer.
+            OSError: If the record or the served file cannot be written.
+            ValueError: If the stored settings do not validate, or a provider's
+                or a client's sealed key does not open.
+        """
+        source = read_tested_source()
+        if source is None:
+            return
+        if source["is_account"]:
+            try:
+                _account_client().set_prefix(source["id"], "")
+            except AiAccountRefusedError as error:
+                if error.code != "unknown_account":
+                    raise
+            write_tested_source(None)
+            return
+        write_tested_source(None)
+        try:
+            self._rewrite_served()
+        except (OSError, ValueError):
+            write_tested_source(source)
+            raise
+
     def _rewrite_served(self) -> str:
         """Write a new render into the served file in place, which the gateway reloads.
 
@@ -627,8 +697,18 @@ class CliproxyApiConfigApplier:
         Returns:
             Whether it answered; the failure or the empty list as
             ``{code, params}``, None when models are served; and the served
-            model names.
+            model names, without the ones a running test adds.
         """
+        is_answered, failure, names = self._listed(port=port, client_key=client_key)
+        served = [name for name in names if not is_marked_name(name)]
+        if is_answered and not served:
+            return True, {"code": "gateway_no_models", "params": {}}, served
+        return is_answered, failure, served
+
+    def _listed(
+        self, *, port: int, client_key: "str | None"
+    ) -> tuple[bool, dict | None, list[str]]:
+        """Every name the running gateway lists, as :meth:`probe` answers."""
         if client_key is None:
             return False, {"code": "gateway_no_probe_key", "params": {}}, []
         try:
@@ -654,10 +734,7 @@ class CliproxyApiConfigApplier:
             return False, {"code": "gateway_probe_unreadable", "params": {}}, []
         # Sorted, since the gateway lists them in the order its providers
         # registered, and a person picking one reads them by name.
-        served = sorted(name for name in names if name)
-        if not served:
-            return True, {"code": "gateway_no_models", "params": {}}, served
-        return True, None, served
+        return True, None, sorted(name for name in names if name)
 
     def render_with_stored_key(self) -> str:
         """Render with the key already on the box, for a dry run.
@@ -718,8 +795,16 @@ class CliproxyApiConfigApplier:
                 {**engine, "key": _opened_engine_key(engine)} for engine in engines
             ],
             plugins=carried_plugins(),
+            tested_source=(read_tested_source() or {}).get("id", ""),
         ).render()
         return rendered, sum(1 for key in api_keys.values() if key)
+
+
+def _account_client() -> CliproxyApiAccountClient:
+    """The running gateway's management API, with the key on the box."""
+    return CliproxyApiAccountClient(
+        port=load_config().listen_port, management_key=read_management_key()
+    )
 
 
 def _opened_module_keys() -> list:

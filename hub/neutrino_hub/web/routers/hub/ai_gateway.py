@@ -169,6 +169,7 @@ def usage(
             )
     client_names = _client_names()
     device_names = _device_names()
+    hub_key = load_config().hub_key
     provider_rows = store.provider_rows(range_name, key_id=key_id)
     return CliproxyApiUsageView(
         range=range_name,
@@ -184,6 +185,7 @@ def usage(
                 **row,
                 client_name=client_names.get(row["key_id"]),
                 device_name=device_names.get(row["key_id"]),
+                is_hub=hub_key is not None and row["key_id"] == hub_key.id,
             )
             for row in key_rows
         ],

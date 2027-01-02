@@ -35,8 +35,8 @@ class StubRelayMonitor:
         return None
 
 
-class StubTrafficHistory:
-    """The traffic history, recording its start and its stop."""
+class StubStoppedSampler:
+    """What the application also stops, recording its start and its stop."""
 
     def __init__(self):
         self.calls: list = []
@@ -65,12 +65,13 @@ class StubRuntime:
         self.address_sampler = StubLinkSampler()
         self.engine_providers = StubLinkSampler()
         self.ollama_kept = StubLinkSampler()
+        self.ai_tests = StubStoppedSampler()
         self.release_sampler = StubLinkSampler()
         self.model_catalog = StubLinkSampler()
         self.model_prices = StubLinkSampler()
         self.enrollment_sweeper = StubLinkSampler()
         self.web_share_sweeper = StubLinkSampler()
-        self.traffic_history = StubTrafficHistory()
+        self.traffic_history = StubStoppedSampler()
         self.proxy = StubExitController()
         self.relay_monitor = StubRelayMonitor()
         self.frp_monitors = {
@@ -153,6 +154,13 @@ def test_the_panel_counts_the_traffic_history_and_writes_it_at_its_stop(factorie
     factories.stop_samplers()
 
     assert factories.shared_runtime().traffic_history.calls == ["start", "stop"]
+
+
+def test_the_panel_ends_a_running_ai_test_at_its_stop(factories):
+    factories.create_app()
+    factories.stop_samplers()
+
+    assert factories.shared_runtime().ai_tests.calls == ["start", "stop"]
 
 
 def test_a_stop_before_the_panel_started_builds_no_runtime(factories):

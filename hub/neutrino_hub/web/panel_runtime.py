@@ -60,6 +60,7 @@ from neutrino_hub.modules.ai.model_prices import (
 )
 from neutrino_hub.modules.ai.vendors import load_vendors, vendor_endpoints
 from neutrino_hub.modules.ai.registry import AiProviderRegistry
+from neutrino_hub.modules.ai_test.runner import AiTestRunner
 from neutrino_hub.modules.devices.auto_update import auto_update_device
 from neutrino_hub.modules.devices.catalog import DeviceCatalogCache
 from neutrino_hub.modules.clients.ai_keys import apply_keys, gateway_models
@@ -301,6 +302,8 @@ class PanelRuntime:
         self.model_catalog = PanelModelCatalogSampler(
             on_change=self.note_context_lengths
         )
+        # The one test of a model on one of its sources.
+        self.ai_tests = AiTestRunner()
         # The daily read of the models.dev price list.
         self.model_prices = PanelModelPriceSampler()
         self.ollama_pulls = OllamaPullQueue(address_of=self.ollama_address)

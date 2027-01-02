@@ -3,15 +3,18 @@
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 import yaml
 
 import neutrino_hub.utils.json_file
+from neutrino_hub.exceptions import AiAccountRefusedError, VaultLockedError
 from neutrino_hub.modules.cliproxyapi import ops
 from neutrino_hub.modules.cliproxyapi.config import CliproxyApiClientKey
 from neutrino_hub.modules.cliproxyapi.constants import CLIPROXYAPI_GENERATED_NAME
 from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiConfigApplier
 from neutrino_hub.modules.cliproxyapi.plugins import CLIPROXYAPI_INCREMENTAL
+from neutrino_hub.modules.cliproxyapi.tested_source import read_tested_source
 from neutrino_hub.modules.ai.registry import AiProviderRegistry
 from neutrino_hub.modules.credentials.vault import SecretVault, unseal_bytes
 from neutrino_hub.modules.devices.desired_state import DesiredStateStore
@@ -761,3 +764,100 @@ def test_the_default_model_is_the_saved_pick_while_the_gateway_serves_it(
 
     assert cache.default_model(port=8317, client_key="k") == "c"
     assert cache.default_model(port=8317, client_key="k") == "a"
+
+
+class ListedNames:
+    """The gateway's own list of names, each answer from a script."""
+
+    def __init__(self, monkeypatch, *answers):
+        self.answers = list(answers)
+        monkeypatch.setattr(ops.httpx, "get", self.get)
+
+    def get(self, *args, **kwargs):
+        del args, kwargs
+        names = self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+        return httpx.Response(200, json={"data": [{"id": name} for name in names]})
+
+
+def test_a_tested_provider_has_the_prefix_until_it_is_taken_away(
+    served_box, monkeypatch
+):
+    """In place and with no restart, and the page's apply bar stays dark."""
+    box, restarts = served_box
+    keyed_provider()
+    provider_id = AiProviderRegistry().list_records()[0].id
+    CliproxyApiConfigApplier().apply()
+    restarts.clear()
+    names = ListedNames(monkeypatch, ["m"], ["m"], ["m", "neutrino_test/m"])
+
+    CliproxyApiConfigApplier().mark_tested_source(provider_id, is_account=False)
+
+    assert len(names.answers) == 1
+    assert _rendered(box)["openai-compatibility"][0]["prefix"] == "neutrino_test"
+    assert not CliproxyApiConfigApplier().is_serving_stale
+    assert read_tested_source() == {"id": provider_id, "is_account": False}
+
+    CliproxyApiConfigApplier().unmark_tested_source()
+
+    assert "prefix" not in _rendered(box)["openai-compatibility"][0]
+    assert not CliproxyApiConfigApplier().is_serving_stale
+    assert read_tested_source() is None
+    assert restarts == []
+
+
+def test_a_prefix_that_cannot_be_rendered_away_is_kept_for_a_later_try(
+    served_box, monkeypatch
+):
+    ListedNames(monkeypatch, ["neutrino_test/m"])
+    applier = CliproxyApiConfigApplier()
+    applier.mark_tested_source("p1", is_account=False)
+
+    def refuse(applier):
+        raise VaultLockedError()
+
+    with monkeypatch.context() as locked:
+        locked.setattr(CliproxyApiConfigApplier, "_rewrite_served", refuse)
+        with pytest.raises(VaultLockedError):
+            applier.unmark_tested_source()
+    assert read_tested_source() == {"id": "p1", "is_account": False}
+    applier.unmark_tested_source()
+    assert read_tested_source() is None
+
+
+def test_a_tested_account_gets_its_prefix_from_the_gateway(served_box, monkeypatch):
+    """An account removed meanwhile has no prefix to take away, and a gateway
+    that is away keeps the record."""
+    written = []
+    refusal = []
+
+    def set_prefix(client, name, prefix):
+        del client
+        written.append((name, prefix))
+        if refusal:
+            raise AiAccountRefusedError(refusal[0])
+
+    monkeypatch.setattr(ops.CliproxyApiAccountClient, "set_prefix", set_prefix)
+    ListedNames(monkeypatch, ["neutrino_test/m"])
+    applier = CliproxyApiConfigApplier()
+
+    applier.mark_tested_source("claude-a.json", is_account=True)
+    assert written == [("claude-a.json", "neutrino_test")]
+
+    refusal.append("gateway_unreachable")
+    with pytest.raises(AiAccountRefusedError):
+        applier.unmark_tested_source()
+    assert read_tested_source() == {"id": "claude-a.json", "is_account": True}
+
+    refusal[0] = "unknown_account"
+    applier.unmark_tested_source()
+    assert written[-1] == ("claude-a.json", "")
+    assert read_tested_source() is None
+    applier.unmark_tested_source()
+    assert len(written) == 3
+
+
+def test_the_names_a_test_adds_reach_no_reader_of_the_served_list(monkeypatch):
+    ListedNames(monkeypatch, ["neutrino_test/m", "m"], ["neutrino_test/m"])
+    applier = CliproxyApiConfigApplier()
+    assert applier.probe(port=8317, client_key="k") == (True, None, ["m"])
+    assert applier.probe(port=8317, client_key="k") == NO_MODELS

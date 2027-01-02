@@ -26,6 +26,7 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_ENGINE_API_PATH,
     CLIPROXYAPI_LISTEN_HOST,
     CLIPROXYAPI_PLUGIN_DIR,
+    CLIPROXYAPI_TEST_PREFIX,
 )
 from neutrino_hub.modules.cliproxyapi.plugins import CliproxyApiPlugin
 from neutrino_hub.modules.ai.constants import AI_KIND_VENDORS
@@ -68,6 +69,7 @@ class CliproxyApiConfigRenderer:
         module_keys: "list[str] | tuple" = (),
         engines: "list[dict] | tuple" = (),
         plugins: "list[CliproxyApiPlugin] | tuple" = (),
+        tested_source: str = "",
     ):
         """
         Args:
@@ -87,6 +89,8 @@ class CliproxyApiConfigRenderer:
                 device_id, address, models, key}`` each, ``models`` the
                 names; ``key`` empty writes the entry with none.
             plugins: The rows of the plugin table whose library this hub has.
+            tested_source: The id of the provider a test runs on, whose
+                entry gets the test's prefix; empty for none.
         """
         self._config = config
         self._providers = providers
@@ -97,6 +101,7 @@ class CliproxyApiConfigRenderer:
         self._module_keys = list(module_keys)
         self._engines = list(engines)
         self._plugins = list(plugins)
+        self._tested_source = tested_source
 
     def render(self) -> str:
         """Render the configuration file.
@@ -152,9 +157,8 @@ class CliproxyApiConfigRenderer:
         for provider_id in self._order:
             if provider_id in generated:
                 priority -= 1
-                compatibility.append(
-                    _engine_entry(generated[provider_id], priority=priority)
-                )
+                entry = _engine_entry(generated[provider_id], priority=priority)
+                compatibility.append(self._marked(entry, provider_id))
                 continue
             provider = stored.get(provider_id)
             api_key = self._api_keys.get(provider_id, "")
@@ -171,7 +175,9 @@ class CliproxyApiConfigRenderer:
                 models = self._models(provider)
                 if models:
                     entry["models"] = models
-                document.setdefault(KIND_TO_BLOCK[provider.kind], []).append(entry)
+                document.setdefault(KIND_TO_BLOCK[provider.kind], []).append(
+                    self._marked(entry, provider_id)
+                )
             else:
                 entry = {
                     "name": _slug(provider.name),
@@ -182,7 +188,7 @@ class CliproxyApiConfigRenderer:
                 models = self._models(provider)
                 if models:
                     entry["models"] = models
-                compatibility.append(entry)
+                compatibility.append(self._marked(entry, provider_id))
         if compatibility:
             document["openai-compatibility"] = compatibility
         plugins = self._plugin_entries()
@@ -222,6 +228,12 @@ class CliproxyApiConfigRenderer:
             for plugin in self._plugins
             if self._config.is_plugin_enabled(plugin)
         }
+
+    def _marked(self, entry: dict, provider_id: str) -> dict:
+        """An entry, with the test's prefix where a test runs on it."""
+        if provider_id != self._tested_source:
+            return entry
+        return {**entry, "prefix": CLIPROXYAPI_TEST_PREFIX}
 
     def _models(self, provider: AiProviderRecord) -> list[dict]:
         models = []

@@ -190,6 +190,21 @@ class AiAccountRefusedError(RuntimeError):
         self.params = params
 
 
+class AiTestRefusedError(RuntimeError):
+    """Raised when a test of an AI source cannot start, or a request of it fails.
+
+    Attributes:
+        code: What the panel words: ``ai_test_running``,
+            ``ai_test_request_failed`` or ``ai_test_timed_out``.
+        params: What the wording needs, by name.
+    """
+
+    def __init__(self, code: str, **params):
+        super().__init__(code)
+        self.code = code
+        self.params = params
+
+
 class FrpVendorError(RuntimeError):
     """Raised when a frp vendor refuses, or does not answer as one.
 

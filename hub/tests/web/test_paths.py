@@ -39,6 +39,7 @@ SINGULAR_S_NOUNS = frozenset(
 # a row of protocol.md's route tables.
 NOUN_READS = frozenset(
     {
+        "/api/hub/ai/test",
         "/api/hub/credential/login",
         "/api/hub/service/share",
         "/api/hub/network/interface/wifi/scan",
@@ -82,6 +83,7 @@ class StubRuntime:
         self.address_sampler = StubLinkSampler()
         self.engine_providers = StubLinkSampler()
         self.ollama_kept = StubLinkSampler()
+        self.ai_tests = StubLinkSampler()
         self.release_sampler = StubLinkSampler()
         self.model_catalog = StubLinkSampler()
         self.model_prices = StubLinkSampler()

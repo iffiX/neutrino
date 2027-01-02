@@ -7,6 +7,7 @@ reads. Usage answers come from the store the panel's collector fills.
 """
 
 import json
+from types import SimpleNamespace
 from datetime import datetime, timezone
 
 import httpx
@@ -1749,3 +1750,14 @@ def test_the_status_carries_todays_cost_and_api_value(usage_client, monkeypatch)
     assert body["cost_today"] == {"USD": 184}
     assert body["api_value_today"] == {}
     assert body["requests_today"] == 2
+
+
+def test_the_hub_s_own_key_is_marked_among_the_keys(usage_client, monkeypatch):
+    """The AI page's tests are counted under it."""
+    seed_usage()
+    key = SimpleNamespace(id="k1")
+    config = cliproxyapi_router.load_config()
+    config.hub_key = key
+    monkeypatch.setattr(cliproxyapi_router, "load_config", lambda: config)
+    body = usage_client.get("/api/hub/ai/gateway/usage?range=day&key_id=k1").json()
+    assert [(row["key_id"], row["is_hub"]) for row in body["keys"]] == [("k1", True)]

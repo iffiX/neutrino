@@ -69,6 +69,7 @@ from neutrino_hub.web.routers.agent import (
 from neutrino_hub.web.routers.hub import (
     ai,
     ai_gateway,
+    ai_test,
     auth,
     credential,
     dashboard,
@@ -115,6 +116,7 @@ API_ROUTERS = (
     *edition.hooks("api_routers"),
     ai.router,
     ai_gateway.router,
+    ai_test.router,
     device.router,
     hub_client.router,
     hub_web_share.router,
@@ -420,6 +422,7 @@ def _start_samplers() -> None:
         target=runtime.note_context_lengths, name="context_lengths", daemon=True
     ).start()
     runtime.model_catalog.start()
+    runtime.ai_tests.start()
     runtime.model_prices.start()
     runtime.link_sampler.start()
     runtime.address_sampler.start()
@@ -438,8 +441,9 @@ def _start_samplers() -> None:
 
 
 def stop_samplers() -> None:
-    """Write the traffic history, as the panel stops."""
+    """End a running test of an AI source and write the traffic history, as the panel stops."""
     if _shared_runtime is not None:
+        _shared_runtime.ai_tests.stop()
         _shared_runtime.traffic_history.stop()
 
 

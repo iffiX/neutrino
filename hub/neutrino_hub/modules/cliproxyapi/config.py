@@ -250,9 +250,11 @@ class CliproxyApiConfig:
         """Every key a caller of the gateway is counted under.
 
         Returns:
-            The client keys, then the device keys.
+            The client keys, then the device keys, then the hub's own, which
+            the AI page's tests are counted under.
         """
-        return [*self.client_keys, *self.device_keys.values()]
+        keys = [*self.client_keys, *self.device_keys.values(), self.hub_key]
+        return [key for key in keys if key is not None]
 
     def device_key_material(self) -> list[str]:
         """The device keys opened, for the gateway's key list.
