@@ -270,6 +270,7 @@ export const DEMO_AI_STATUS: CliproxyApiStatusView = {
   is_installed: true,
   is_active: true,
   listen_port: 8317,
+  plugins: [{ key: "incremental", is_enabled: true }],
   client_keys: [
     {
       id: "key_phone",

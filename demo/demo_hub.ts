@@ -638,6 +638,8 @@ export class DemoHub {
   private readonly writes: Record<string, DemoRoute>;
   private settings: SettingsView = { ...DEMO_SETTINGS };
   private defaultModel = DEMO_AI_STATUS.default_model ?? "";
+  private gatewayPort = DEMO_AI_STATUS.listen_port;
+  private gatewayPlugins = DEMO_AI_STATUS.plugins ?? [];
   /** The context lengths a visitor set, by cloud name. */
   private contextLengths: Record<string, number> = { ...DEMO_CONTEXT_SAVED };
   /** The prices a visitor set, by cloud name. */
@@ -1026,7 +1028,7 @@ export class DemoHub {
           (query.get("range") ?? "month") as AiUsageRange,
           query.get("key_id") ?? "",
         ),
-      "/hub/ai/gateway/account": () => this.aiAccounts,
+      "/hub/ai/gateway/account": () => this.shownAccounts(),
       "/hub/ai/gateway/journal": () => ({ lines: DEMO_AI_JOURNAL_LINES }),
       "/hub/ai/engine": () => this.engineProviders(),
       "/hub/ai/model": () => this.aiModel(),
@@ -1171,8 +1173,10 @@ export class DemoHub {
       "/hub/ai/gateway/account/enable": (_query, body) =>
         this.pauseAccount(textField(body, "name"), false),
       "/hub/ai/gateway/set": (_query, body) => {
-        const picked = (body as { default_model?: unknown }).default_model;
-        this.defaultModel = typeof picked === "string" ? picked : "";
+        const update = body as Partial<CliproxyApiStatusView>;
+        this.defaultModel = update.default_model ?? this.defaultModel;
+        this.gatewayPort = update.listen_port ?? this.gatewayPort;
+        this.gatewayPlugins = update.plugins ?? this.gatewayPlugins;
         return this.aiStatus();
       },
       "/hub/overlay/set": (_query, body) => this.setOverlays(body),
@@ -1368,12 +1372,28 @@ export class DemoHub {
     };
   }
 
+  /** The accounts, with no count of incremental turns while the plugin is off. */
+  private shownAccounts(): CliproxyApiAccountsResponse {
+    if (this.gatewayPlugins.some((plugin) => plugin.is_enabled)) {
+      return this.aiAccounts;
+    }
+    return {
+      ...this.aiAccounts,
+      accounts: this.aiAccounts.accounts.map((account) => ({
+        ...account,
+        thread_turns: null,
+      })),
+    };
+  }
+
   /** The AI gateway's state, with the default model a visitor picked and
    * today's cost. */
   private aiStatus(): CliproxyApiStatusView {
     const today = demoAiUsage("day", "").totals;
     return {
       ...DEMO_AI_STATUS,
+      listen_port: this.gatewayPort,
+      plugins: this.gatewayPlugins,
       served_models: this.servedModels(),
       default_model: this.defaultModel,
       cost_today: today.cost,

@@ -13,6 +13,7 @@ import { ErrorPanel } from "../components/error_panel";
 import { Icon } from "../components/icon";
 import { RangeSwitch } from "../components/range_switch";
 import { StatusDot } from "../components/status_dot";
+import { ToggleSwitch } from "../components/toggle_switch";
 import { actualCostOf, equivalentCostOf, formatAmounts } from "../ai_usage";
 import { apiPath, apiPost, describeCode, describeError } from "../api_client";
 import { copyText } from "../copy_text";
@@ -90,8 +91,10 @@ export function AiPage() {
     invalidateOn: AI_INVALIDATE_ON,
   });
   const view = status.data;
-  const [portError, setPortError] = useState<string | null>(null);
-  const [portNotice, setPortNotice] = useState<string | null>(null);
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [settingsNotice, setSettingsNotice] = useState<string | null>(null);
+  // The switches moved and not applied yet, by plugin key.
+  const [pluginDraft, setPluginDraft] = useState<Record<string, boolean>>({});
   const [isBusy, setIsBusy] = useState(false);
   const [port, setPort] = useState<number | null>(null);
   const [isJournalOpen, setIsJournalOpen] = useState(false);
@@ -143,6 +146,15 @@ export function AiPage() {
   const endpoint = originWith(view.listen_port);
   const isPortDirty = port !== null && port !== view.listen_port;
   const isPortValid = port !== null && port >= PORT_MIN && port <= PORT_MAX;
+  const plugins = (view.plugins ?? []).map((plugin) => ({
+    ...plugin,
+    is_enabled: pluginDraft[plugin.key] ?? plugin.is_enabled,
+  }));
+  const isPluginsDirty = (view.plugins ?? []).some(
+    (plugin) =>
+      (pluginDraft[plugin.key] ?? plugin.is_enabled) !== plugin.is_enabled,
+  );
+  const isSettingsDirty = isPortDirty || isPluginsDirty;
   const hasToday =
     view.requests_today !== undefined || view.tokens_today !== undefined;
   const servedModels = view.served_models ?? [];
@@ -159,19 +171,21 @@ export function AiPage() {
     }, COPIED_FLASH_MS);
   };
 
-  const handleApplyPort = async () => {
+  const handleApplySettings = async () => {
     setIsBusy(true);
-    setPortError(null);
-    setPortNotice(null);
+    setSettingsError(null);
+    setSettingsNotice(null);
     try {
       status.setData(
         await apiPost<CliproxyApiStatusView>("/hub/ai/gateway/set", {
           listen_port: port,
+          plugins,
         }),
       );
-      setPortNotice(t("ui.api.applied"));
+      setPluginDraft({});
+      setSettingsNotice(t("ui.api.applied"));
     } catch (cause: unknown) {
-      setPortError(describeError(cause));
+      setSettingsError(describeError(cause));
     } finally {
       setIsBusy(false);
     }
@@ -412,10 +426,10 @@ export function AiPage() {
       />
 
       <section
-        className={`settings_group ${isPortDirty ? "settings_group--dirty" : ""}`}
+        className={`settings_group ${isSettingsDirty ? "settings_group--dirty" : ""}`}
       >
         <div className="settings_group_title">
-          <h2>{t("ui.ai.gateway_port")}</h2>
+          <h2>{t("ui.ai.gateway_settings")}</h2>
         </div>
         <div className="field_grid">
           <label className="field">
@@ -437,23 +451,50 @@ export function AiPage() {
             </span>
           </label>
         </div>
+        {plugins.length > 0 && (
+          <div className="field">
+            <span className="field_label">{t("ui.ai.plugins")}</span>
+            <div className="ai_plugins">
+              {plugins.map((plugin) => (
+                <ToggleSwitch
+                  key={plugin.key}
+                  isOn={plugin.is_enabled}
+                  label={t(`ui.ai.plugin_${plugin.key}`)}
+                  description={t(`ui.ai.plugin_${plugin.key}_about`)}
+                  isDisabled={isBusy}
+                  onChange={(isOn) => {
+                    setPluginDraft((draft) => ({
+                      ...draft,
+                      [plugin.key]: isOn,
+                    }));
+                    setSettingsNotice(null);
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        )}
         <ApplyBar
-          isDirty={isPortDirty && isPortValid}
+          isDirty={isSettingsDirty}
+          isApplyDisabled={!isPortValid}
           isBusy={isBusy}
-          label={t("ui.ai.port_apply")}
+          label={t("ui.ai.gateway_settings_apply")}
           hint={
             isPortValid
-              ? t("ui.ai.port_apply_hint")
+              ? isPortDirty
+                ? t("ui.ai.port_apply_hint")
+                : undefined
               : t("ui.ai.port_range_hint", { low: PORT_MIN, high: PORT_MAX })
           }
-          warning={t("ui.ai.port_apply_warning")}
-          error={portError}
-          notice={portNotice}
+          warning={isPortDirty ? t("ui.ai.port_apply_warning") : undefined}
+          error={settingsError}
+          notice={settingsNotice}
           onReset={() => {
             setPort(view.listen_port);
-            setPortNotice(null);
+            setPluginDraft({});
+            setSettingsNotice(null);
           }}
-          onApply={() => void handleApplyPort()}
+          onApply={() => void handleApplySettings()}
         />
       </section>
     </div>

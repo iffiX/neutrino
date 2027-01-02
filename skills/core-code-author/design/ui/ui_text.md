@@ -354,7 +354,7 @@ language is chosen" maps a tag. `<app>` is the link's `app.title`.
 ## The AI page's words
 
 The **Access** panel, the **Models** panel, the **Activity** panel's
-cost, range and Models table, the **Gateway port** field, the hints of the **Providers** and **Accounts** panels, the account
+cost, range and Models table, the **Gateway settings** panel, the hints of the **Providers** and **Accounts** panels, the account
 rows' status, quota and buttons, and the engine rows of the **Providers**
 panel of the AI page
 ([hub_components/ai.md](../hub_components/ai.md), "What each panel surface

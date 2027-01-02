@@ -715,6 +715,14 @@ export interface CliproxyApiStatusView {
   /** Whether an installed Ayakaleaf names no model of its own, so a new
    * default model restarts its app. */
   has_ayakaleaf_on_default?: boolean;
+  /** The plugins the gateway can load, each with its switch. */
+  plugins?: CliproxyApiPluginView[];
+}
+
+/** One plugin of the gateway. */
+export interface CliproxyApiPluginView {
+  key: string;
+  is_enabled: boolean;
 }
 
 /**

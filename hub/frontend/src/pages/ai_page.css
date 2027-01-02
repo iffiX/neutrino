@@ -335,3 +335,19 @@
   gap: var(--space-2);
   align-items: center;
 }
+
+/* The plugins of the gateway, one row each. */
+.ai_plugins {
+  display: grid;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+}
+
+.ai_plugins > .toggle_switch {
+  padding: 12px 16px;
+}
+
+.ai_plugins > .toggle_switch + .toggle_switch {
+  border-top: 1px solid var(--color-border);
+}
