@@ -60,10 +60,16 @@ def _inactive_service(self, name):
 
 
 class KeysRuntime:
-    """Only what a key change reaches for: the client sockets, none open."""
+    """Only what a key change and an apply reach for: the client sockets, none
+    open, and the word to the open panels, counted."""
+
+    told: list = []
 
     def __init__(self):
         self.client_sessions = ChannelSessionRegistry(CHANNEL_ROLE_CLIENT)
+
+    def publish_ai_usage(self) -> None:
+        KeysRuntime.told.append(1)
 
 
 @pytest.fixture
@@ -100,6 +106,15 @@ def test_an_apply_with_no_gateway_installed_answers_that_code(keys_client):
         "changes": [{"code": "gateway_not_installed", "params": {}}],
         "failures": [],
     }
+
+
+def test_an_apply_tells_the_open_panels(keys_client, monkeypatch):
+    """Another open panel drops its hint that the gateway serves an older file."""
+    monkeypatch.setattr(KeysRuntime, "told", [])
+
+    keys_client.post("/api/hub/ai/gateway/apply")
+
+    assert KeysRuntime.told == [1]
 
 
 def test_a_generated_key_is_served_whole_and_stored_sealed(keys_client, tmp_path):
@@ -626,6 +641,9 @@ class AccountsRuntime:
         self.model_catalog = type(
             "Catalog", (), {"wake": lambda self: AccountsRuntime.wakes.append(1)}
         )()
+
+    def publish_ai_usage(self) -> None:
+        return None
 
 
 @pytest.fixture

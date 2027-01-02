@@ -8,7 +8,8 @@ narrower box draws cards; a level of several rows stands behind a bracket
 whose button takes it apart, and a level of one row has neither; a merge
 needs two ticked rows and disables the other buttons and every drag; the
 levels and the switches are written by the apply bar, and the gateway
-restarts for a provider's change alone; a window not started, or past
+restarts for a provider's change alone; the providers' rows follow a write of
+their file from another browser; a window not started, or past
 its reset, at 0 percent and worded as not started; Pause and Resume keep one
 width; and the sign-in dialog draws the shared dialog frame.
 """
@@ -166,6 +167,18 @@ def test_one_apply_bar_writes_the_levels_and_the_switches():
         '"ui.ai.sources_apply_warning") : undefined }' in source
         or 'warning={isReloadPending ? t("ui.ai.sources_apply_warning") : undefined}'
         in source
+    )
+
+
+def test_the_providers_follow_a_write_from_another_browser():
+    text = flat(PANEL_PATH)
+    assert (
+        "const PROVIDER_INVALIDATE_ON = [ { type: HUB_EVENT_AI_USAGE }, "
+        '{ type: HUB_EVENT_CONFIG, key: "ai/providers.json" }, ];' in text
+    )
+    assert (
+        "useApiResource<AiProvidersResponse>(PROVIDERS_PATH, "
+        "{ invalidateOn: PROVIDER_INVALIDATE_ON, })" in text
     )
 
 

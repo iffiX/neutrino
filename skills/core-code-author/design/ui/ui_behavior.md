@@ -1744,8 +1744,8 @@ signed-in accounts, then the stored providers with one row for each provider
 the hub generates from a machine's engine
 ([hub_components/ai.md](../hub_components/ai.md), "Every machine's engines").
 It reads `GET /api/hub/ai/gateway/account` every 15 seconds while the page is
-open, and `GET /api/hub/ai` and `GET /api/hub/ai/engine` at each `ai_usage`
-event.
+open, `GET /api/hub/ai` and `GET /api/hub/ai/engine` at each `ai_usage`
+event, and `GET /api/hub/ai` also at each write of `config/ai/providers.json`.
 
 A level is one frame with a grip, its number from 1 on, and its rows. A level
 of several rows has a bracket down their left side.

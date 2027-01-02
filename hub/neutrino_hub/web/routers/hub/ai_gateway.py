@@ -363,8 +363,11 @@ def update_settings(
 
 
 @router.post("/gateway/apply", response_model=ApplyResult)
-def apply() -> ApplyResult:
+def apply(runtime: PanelRuntime = Depends(get_runtime)) -> ApplyResult:
     """Re-render the YAML from current state and restart the gateway.
+
+    Args:
+        runtime: The shared runtime, whose open panels are told.
 
     Returns:
         ``gateway_not_installed`` among the changes when there was nothing
@@ -384,6 +387,7 @@ def apply() -> ApplyResult:
                 "params": {"detail": str(error)},
             },
         ) from error
+    runtime.publish_ai_usage()
     if applier.is_installed:
         return ApplyResult(is_applied=True)
     return ApplyResult(

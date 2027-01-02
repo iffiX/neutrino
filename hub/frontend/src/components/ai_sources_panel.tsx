@@ -22,7 +22,7 @@ import {
 import { apiGet, apiPost, describeApplied } from "../api_client";
 import { t, useLanguage } from "../i18n";
 import { useApiResource } from "../use_api_resource";
-import { HUB_EVENT_AI_USAGE } from "../use_hub_events";
+import { HUB_EVENT_AI_USAGE, HUB_EVENT_CONFIG } from "../use_hub_events";
 import { usePolledResource } from "../use_polled_resource";
 import { useRowDrag } from "../use_row_drag";
 import { useTableCards } from "../use_table_cards";
@@ -54,8 +54,13 @@ const ACCOUNTS_PATH = "/hub/ai/gateway/account";
 const PROVIDERS_PATH = "/hub/ai";
 const ENGINES_PATH = "/hub/ai/engine";
 // What moves the engine rows and their levels: the hub saying the gateway's
-// providers or its served list changed.
+// providers or its served list changed. A write of the providers' file moves
+// theirs too.
 const ENGINE_INVALIDATE_ON = [{ type: HUB_EVENT_AI_USAGE }];
+const PROVIDER_INVALIDATE_ON = [
+  { type: HUB_EVENT_AI_USAGE },
+  { type: HUB_EVENT_CONFIG, key: "ai/providers.json" },
+];
 
 /** The table's columns but the actions: the grip, the number, a name of 20
  * letters inside a merged level, the kind's part, the status cell's padding
@@ -93,7 +98,7 @@ export function AiSourcesPanel({
   const accounts =
     usePolledResource<CliproxyApiAccountsResponse>(ACCOUNTS_PATH);
   const providers = useApiResource<AiProvidersResponse>(PROVIDERS_PATH, {
-    invalidateOn: ENGINE_INVALIDATE_ON,
+    invalidateOn: PROVIDER_INVALIDATE_ON,
   });
   const engines = useApiResource<AiEngineProvidersResponse>(ENGINES_PATH, {
     invalidateOn: ENGINE_INVALIDATE_ON,
