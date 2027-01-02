@@ -1859,7 +1859,7 @@ draw.
 | The title | `ui.ai.model_details_title {model}` |
 | The range | `ui.ai.details_range_day`, `ui.ai.details_range_week`, `ui.ai.details_range_month` or `ui.ai.details_range_year`, faint, under the head |
 | The figures | in large type, the name's `ui.usage.header_requests`, `ui.usage.header_tokens`, `ui.usage.header_cost` and `ui.usage.header_equivalent_cost`, and on a cloud name `ui.ai.details_price` with the price in force, its input and output joined by ` / `, and `ui.ai.price_unit`; each amount as the **Activity** tables' cells write one, `—` for none |
-| A source's box | one box per source, the accounts, then the stored providers, then each machine of an engine name's pool by its name: the source's name and its kind as a chip, `ui.ai.source_account`, `ui.ai.source_provider` or `ui.module_title.<module>`; then its requests, its tokens, its actual cost and its equivalent cost from its row of `upstreams`, 0 and `—` without one |
+| A source's box | one box per source, the accounts, then the stored providers, then each machine of an engine name's pool by its name: the source's name, an account's `account_label` faint under its service, and its kind as a chip, `ui.ai.source_account`, `ui.ai.source_provider` or `ui.module_title.<module>`; then its requests, its tokens, its actual cost and its equivalent cost from its row of `upstreams`, 0 and `—` without one |
 | A cloud source's prices | `ui.ai.price_input` and `ui.ai.price_output` with the source's `price` from `GET /api/hub/ai/model`, each with its currency's sign, and `ui.ai.no_price` while the source has none |
 | A machine's lengths | in place of the prices: the machine's name as a link to `/agents/<device id>?module=<module>&configure=1`, the machine page on the engine's tab with its panels open, `ui.ai.context_setting {length}` with the length the engine loads the model at, and `ui.ai.context_trained {length}`, each bright while it equals the name's length and faint otherwise; `ui.ai.context_trained` is left out while the view's `trained_context_length` is 0 |
 | The foot | **Close** alone |
@@ -1920,11 +1920,11 @@ runs and every 5 seconds otherwise, and takes the models and their sources from
 
 | Part | Idiom |
 | --- | --- |
-| **Model**, **Source** | two `Picker`s: every served name, and the accounts, the providers and the machines' engines that serve the picked one, each with its service, its name or its engine and, in the second line, the account or the machine. A name with one source has it picked. |
+| **Model**, **Source** | two `Picker`s: every served name, and the accounts, the providers and the machines' engines that serve the picked one, each with its service, its name or its engine and, in the second line, the account's `account_label` or the machine. A name with one source has it picked. |
 | **Tests** | one check box per kind, each ticked at first; **Parallel** is left out for an account and a provider |
 | The foot | a line of words over a meter, and the button at its right. Before a start: `ui.ai_test.tokens` with the estimate of the ticked kinds, an empty meter and **Start**. During a test: the step with its parts, `ui.ai_test.tokens_used`, the meter at the view's `share` and **Cancel**. |
 | A failure | a red notice over the foot with the model, the source and the reason, until the next start |
-| The results | a table in pages of 10, 25 or 50 under a rule, newest first: the time, the model, the source, each number in a column of its own, and **Delete**, which asks for a second press; **Delete all** opens a confirmation |
+| The results | a table in pages of 10, 25 or 50 under a rule, newest first: the time, the model, the source, each number in a column of its own, and **Delete**, which asks for a second press; **Delete all** opens a confirmation. Each column has a set width, and the model and the source share the rest; a long name is cut with an ellipsis and its title has the whole. A panel too narrow for the columns scrolls the table sideways. |
 | The parallel number | the largest round's, with its number of requests under it; the cell's title lists every round |
 | An engine's row | opens to the settings the engine had, each with its start parameter in parentheses where it is one |
 
@@ -1932,7 +1932,9 @@ runs and every 5 seconds otherwise, and takes the models and their sources from
 | --- | --- |
 | The pickers and the boxes are disabled while a test runs, and show what it runs on. | One test runs at a time. |
 | A setting that differs from the earlier result of the same model and source has the earlier value in front, with an arrow between. | The person compares two settings by two results. |
-| A number a test did not take is an empty cell. | A 0 reads as measured. |
+| A number a test did not take is `—` faint. | A 0 reads as measured. |
+| No column moves with what its cells hold. | The times grow while the page is open. |
+| A running test, a failure and a result hold the `account_label` of the start of the test. | A result names its account after the account is removed. |
 | The panel says nothing of other requests that ran during a test. | How a test is run is the person's choice. |
 
 ## The setup page
