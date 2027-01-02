@@ -954,27 +954,26 @@ export interface AiTestSource {
   module: string;
 }
 
-/** One expert setting an engine ran with during a test. */
-export interface AiTestExpertSetting {
-  name: EngineExpertName;
-  /** The engine's own start parameter. */
+/** A setting an engine ran with during a test. */
+export interface AiTestSetting {
+  name:
+    | "version"
+    | "keep_alive"
+    | "context_length"
+    | "agents"
+    | "gpus"
+    | "extra_parameters"
+    | EngineExpertName;
+  /** The engine's own start parameter; empty for a setting that is none. */
   parameter: string;
   value: EngineExpertValue;
 }
 
-/** The settings an engine ran with during a test. */
-export interface AiTestEngineSettings {
-  version: string;
-  keep_alive: string;
-  context_length: number;
-  /** Null for an engine without the setting. */
-  agents: number | null;
-  /** The names of the GPUs in use. */
-  gpus: string[];
-  /** Every expert setting the engine has, an automatic one by the value
-   * the hub worked out. */
-  expert: AiTestExpertSetting[];
-  extra_parameters: string;
+/** One round of the parallel test: what its requests wrote together, in
+ * tokens per second. */
+export interface AiTestParallel {
+  agents: number;
+  write_per_s: number | null;
 }
 
 /** A finished test. A reading its test did not take is null. */
@@ -989,10 +988,11 @@ export interface AiTestResult {
   read_per_s: number | null;
   write_per_s: number | null;
   tool_calls: { right: number; total: number } | null;
-  /** The tokens per second all the agents wrote together. */
-  parallel: { agents: number; write_per_s: number } | null;
-  /** Null for an account or a provider. */
-  settings: AiTestEngineSettings | null;
+  /** One round each, the largest last; empty for a test without them. */
+  parallel: AiTestParallel[];
+  /** The engine's settings, in the page's order; empty for an account or a
+   * provider. */
+  settings: AiTestSetting[];
 }
 
 /** The test running now. */
@@ -1011,7 +1011,7 @@ export interface AiTestRun {
   used_tokens: number;
 }
 
-/** The last test, when its first request failed. */
+/** The last test, when a request of it failed. */
 export interface AiTestFailure {
   model: string;
   source: AiTestSource;
@@ -1087,6 +1087,8 @@ export interface AiUsageKey extends AiUsageCounters {
   client_name: string | null;
   /** The device whose CloudCLI holds the key; null for a client's key. */
   device_name: string | null;
+  /** The hub's own key, which the page's tests use. */
+  is_hub: boolean;
   first_seen_at: string;
   last_seen_at: string;
 }

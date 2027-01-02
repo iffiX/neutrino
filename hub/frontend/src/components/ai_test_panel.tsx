@@ -32,8 +32,8 @@ import "./ai_test_panel.css";
 /**
  * The Test panel of the AI page: a served model and a source that serves
  * it, what to measure, and **Start**. While a test runs its progress and
- * **Cancel** stand in the foot, and a first request that fails shows its
- * reason there. The stored results are under it, newest first.
+ * **Cancel** stand in the foot, and a request that fails shows its reason
+ * there. The stored results are under it, newest first.
  */
 
 const TEST_PATH = "/hub/ai/test";

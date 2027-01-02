@@ -11,7 +11,7 @@ import {
 import { formatTimeAgo } from "../format_duration";
 import { t, useLanguage } from "../i18n";
 import { useConfirm } from "../use_confirm";
-import type { AiTestEngineSettings, AiTestResult } from "../api_types";
+import type { AiTestParallel, AiTestResult, AiTestSetting } from "../api_types";
 
 import "./ai_test_results.css";
 
@@ -19,7 +19,8 @@ import "./ai_test_results.css";
  * The results of the Test panel, newest first, in pages. A row of an engine
  * opens to the settings the engine had, and a setting that differs from the
  * earlier test of the same model and source shows both values. Its table
- * and its foot are drawn as the usage tables' (`ai_page.css`).
+ * and its foot are drawn as the usage tables' (`ai_page.css`). The parallel
+ * number is the largest round's, and its title lists every round.
  */
 
 const PAGE_SIZES = [10, 25, 50];
@@ -133,14 +134,14 @@ export function AiTestResults({
                           setArmedId(null);
                         }}
                       />
-                      {openId === result.id && result.settings !== null && (
+                      {openId === result.id && result.settings.length > 0 && (
                         <tr className="ai_test_open">
                           <td colSpan={COLUMN_COUNT}>
                             <ResultSettings
                               settings={result.settings}
                               earlier={
                                 earlierResult(results, first + offset)
-                                  ?.settings ?? null
+                                  ?.settings ?? []
                               }
                             />
                           </td>
@@ -224,10 +225,11 @@ function ResultRow({
   onDisarm,
 }: ResultRowProps) {
   const detail = testSourceDetail(result.source);
+  const largest = result.parallel.at(-1);
   return (
     <tr>
       <td className="ai_test_toggle">
-        {result.settings !== null && (
+        {result.settings.length > 0 && (
           <button
             type="button"
             className="button button--ghost button--small"
@@ -268,15 +270,13 @@ function ResultRow({
           `${result.tool_calls.right}/${result.tool_calls.total}`}
       </td>
       <td className="num">
-        {result.parallel !== null && (
-          <>
-            <div className="mono">{rateText(result.parallel.write_per_s)}</div>
+        {largest !== undefined && (
+          <div title={result.parallel.map(roundText).join("\n")}>
+            <div className="mono">{rateText(largest.write_per_s)}</div>
             <div className="ai_test_note faint">
-              {t("ui.ai_test.parallel_agents", {
-                count: result.parallel.agents,
-              })}
+              {t("ui.ai_test.parallel_agents", { count: largest.agents })}
             </div>
-          </>
+          </div>
         )}
       </td>
       <td className="ai_test_remove">
@@ -297,44 +297,40 @@ function ResultRow({
 }
 
 interface ResultSettingsProps {
-  settings: AiTestEngineSettings;
-  /** The settings of the earlier test of the same model and source; null
+  settings: AiTestSetting[];
+  /** The settings of the earlier test of the same model and source; empty
    * without one. */
-  earlier: AiTestEngineSettings | null;
+  earlier: AiTestSetting[];
 }
 
 /** The settings an engine had, a changed one with its earlier value in
  * front. */
 function ResultSettings({ settings, earlier }: ResultSettingsProps) {
-  const before = new Map(
-    earlier === null
-      ? []
-      : settingLines(earlier).map((line) => [line.label, line.value]),
-  );
   return (
     <dl className="ai_test_settings">
-      {settingLines(settings).map((line) => {
-        const was = before.get(line.label);
-        const isChanged = was !== undefined && was !== line.value;
+      {settings.map((setting) => {
+        const before = earlier.find((entry) => entry.name === setting.name);
+        const isChanged =
+          before !== undefined && before.value !== setting.value;
         return (
           <div
-            key={line.label}
+            key={setting.name}
             className={isChanged ? "ai_test_setting--changed" : undefined}
           >
             <dt>
-              {line.label}
-              {line.parameter !== undefined && (
+              {settingLabel(setting)}
+              {setting.parameter !== "" && (
                 <span className="mono ai_test_parameter">
                   {" "}
-                  ({line.parameter})
+                  ({setting.parameter})
                 </span>
               )}
             </dt>
             <dd className="mono">
               {isChanged && (
-                <span className="ai_test_was">{was === "" ? "—" : was} → </span>
+                <span className="ai_test_was">{settingText(before)} → </span>
               )}
-              {line.value === "" ? "—" : line.value}
+              {settingText(setting)}
             </dd>
           </div>
         );
@@ -343,53 +339,42 @@ function ResultSettings({ settings, earlier }: ResultSettingsProps) {
   );
 }
 
-/** A setting of a test: its label, the engine's parameter of an expert one,
- * and its value. */
-interface SettingLine {
-  label: string;
-  parameter?: string;
-  value: string;
+/** What a setting is called. */
+function settingLabel({ name }: AiTestSetting): string {
+  switch (name) {
+    case "version":
+      return t("ui.ai_test.version");
+    case "keep_alive":
+      return t("ui.ollama.keep_alive");
+    case "context_length":
+      return t("ui.ollama.context_length");
+    case "agents":
+      return t("ui.engine.agents");
+    case "gpus":
+      return t("ui.ollama.gpus");
+    case "extra_parameters":
+      return t("ui.engine.extra_parameters");
+    default:
+      return expertLabel(name);
+  }
 }
 
-/** Every setting of a test, in the page's order. */
-function settingLines(settings: AiTestEngineSettings): SettingLine[] {
-  const lines: SettingLine[] = [
-    { label: t("ui.ai_test.version"), value: settings.version },
-    {
-      label: t("ui.ollama.keep_alive"),
-      value: t(KEEP_ALIVE_KEYS[settings.keep_alive] ?? settings.keep_alive),
-    },
-    {
-      label: t("ui.ollama.context_length"),
-      value: String(settings.context_length),
-    },
-  ];
-  if (settings.agents !== null) {
-    lines.push({
-      label: t("ui.engine.agents"),
-      value: String(settings.agents),
-    });
-  }
-  lines.push({ label: t("ui.ollama.gpus"), value: settings.gpus.join(", ") });
-  for (const setting of settings.expert) {
-    lines.push({
-      label: expertLabel(setting.name),
-      parameter: setting.parameter,
-      value: [
-        expertValueText(setting.value),
-        setting.value === 0 ? "" : expertUnit(setting.name),
-      ]
+/** A setting's value with its unit; a dash for an empty one. */
+function settingText({ name, value }: AiTestSetting): string {
+  switch (name) {
+    case "keep_alive":
+      return t(KEEP_ALIVE_KEYS[value] ?? String(value));
+    case "version":
+    case "context_length":
+    case "agents":
+    case "gpus":
+    case "extra_parameters":
+      return value === "" ? "—" : String(value);
+    default:
+      return [expertValueText(value), value === 0 ? "" : expertUnit(name)]
         .join(" ")
-        .trim(),
-    });
+        .trim();
   }
-  if (settings.agents !== null) {
-    lines.push({
-      label: t("ui.engine.extra_parameters"),
-      value: settings.extra_parameters,
-    });
-  }
-  return lines;
 }
 
 /** The newest earlier result of the same model and source. */
@@ -404,6 +389,12 @@ function earlierResult(
       (entry) =>
         entry.model === result?.model && entry.source.id === result.source.id,
     );
+}
+
+/** A round of the parallel test on one line. */
+function roundText({ agents, write_per_s }: AiTestParallel): string {
+  const count = t("ui.ai_test.parallel_agents", { count: agents });
+  return `${count}: ${rateText(write_per_s)}`;
 }
 
 /** A rate in tokens per second; empty for a reading not taken. */

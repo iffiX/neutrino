@@ -680,6 +680,7 @@
   "ui.usage.health_healthy": "В норме",
   "ui.usage.health_quiet": "Нет активности",
   "ui.usage.healthy_phrase": "без ошибок за 5 ч",
+  "ui.usage.hub_row": "проверки на этой странице",
   "ui.usage.keys_empty": "Активности ключей пока нет",
   "ui.usage.last_hour": "последние 60 мин",
   "ui.usage.less": "Меньше",

@@ -680,6 +680,7 @@
   "ui.usage.health_healthy": "Healthy",
   "ui.usage.health_quiet": "Quiet",
   "ui.usage.healthy_phrase": "no failures in 5h",
+  "ui.usage.hub_row": "tests on this page",
   "ui.usage.keys_empty": "No key activity yet",
   "ui.usage.last_hour": "last 60 min",
   "ui.usage.less": "Less",

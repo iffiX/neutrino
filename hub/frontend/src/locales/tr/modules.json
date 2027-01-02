@@ -680,6 +680,7 @@
   "ui.usage.health_healthy": "Sağlıklı",
   "ui.usage.health_quiet": "Sessiz",
   "ui.usage.healthy_phrase": "5 saatte hata yok",
+  "ui.usage.hub_row": "bu sayfadaki testler",
   "ui.usage.keys_empty": "Henüz anahtar etkinliği yok",
   "ui.usage.last_hour": "son 60 dk",
   "ui.usage.less": "Az",

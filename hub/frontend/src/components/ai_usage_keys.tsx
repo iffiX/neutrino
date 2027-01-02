@@ -55,12 +55,9 @@ export function AiUsageKeys({ keys }: AiUsageKeysProps) {
               <td>
                 <div className="usage_name">{key.name}</div>
                 <span
-                  className={`usage_device ${key.client_name === null && key.device_name === null ? "usage_device--none" : ""}`}
+                  className={`usage_device ${ownerText(key) === null ? "usage_device--none" : ""}`}
                 >
-                  {key.client_name ??
-                    (key.device_name === null
-                      ? t("ui.usage.no_client")
-                      : t("ui.usage.device_row", { device: key.device_name }))}
+                  {ownerText(key) ?? t("ui.usage.no_client")}
                 </span>
               </td>
               <td className="num">
@@ -91,5 +88,18 @@ export function AiUsageKeys({ keys }: AiUsageKeysProps) {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Who uses a key: the page's tests, a client or a machine; null for none. */
+function ownerText(key: AiUsageKey): string | null {
+  if (key.is_hub) {
+    return t("ui.usage.hub_row");
+  }
+  return (
+    key.client_name ??
+    (key.device_name === null
+      ? null
+      : t("ui.usage.device_row", { device: key.device_name }))
   );
 }

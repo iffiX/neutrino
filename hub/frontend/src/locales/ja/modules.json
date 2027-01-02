@@ -680,6 +680,7 @@
   "ui.usage.health_healthy": "正常",
   "ui.usage.health_quiet": "静か",
   "ui.usage.healthy_phrase": "5時間で失敗なし",
+  "ui.usage.hub_row": "このページのテスト",
   "ui.usage.keys_empty": "キーのアクティビティはまだありません",
   "ui.usage.last_hour": "直近60分",
   "ui.usage.less": "少",

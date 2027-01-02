@@ -680,6 +680,7 @@
   "ui.usage.health_healthy": "정상",
   "ui.usage.health_quiet": "조용함",
   "ui.usage.healthy_phrase": "5시간 동안 실패 없음",
+  "ui.usage.hub_row": "이 페이지의 테스트",
   "ui.usage.keys_empty": "아직 키 활동 없음",
   "ui.usage.last_hour": "최근 60분",
   "ui.usage.less": "적음",

@@ -680,6 +680,7 @@
   "ui.usage.health_healthy": "In Ordnung",
   "ui.usage.health_quiet": "Ruhig",
   "ui.usage.healthy_phrase": "keine Fehler in 5 h",
+  "ui.usage.hub_row": "Tests auf dieser Seite",
   "ui.usage.keys_empty": "Noch keine Schlüsselaktivität",
   "ui.usage.last_hour": "letzte 60 min",
   "ui.usage.less": "Weniger",
