@@ -1,6 +1,10 @@
 """Fixed values of the cliproxyapi module."""
 
-from neutrino_hub.utils.constants import UTILS_STATE_ROOT, carried_program
+from neutrino_hub.utils.constants import (
+    UTILS_PROGRAM_DIR,
+    UTILS_STATE_ROOT,
+    carried_program,
+)
 
 # What the hub's package carries, what the panel reports and what the
 # provisioner would fetch on a machine running from a checkout. The
@@ -17,6 +21,22 @@ CLIPROXYAPI_DIR = UTILS_STATE_ROOT / "cliproxyapi"
 # box signs in again.
 CLIPROXYAPI_AUTH_RELATIVE = "cliproxyapi/auth"
 CLIPROXYAPI_AUTH_DIR = CLIPROXYAPI_DIR / "auth"
+
+# The gateway's temporary files, in a folder root alone writes. The gateway
+# loads a plugin from a copy here when it can write none beside the library.
+CLIPROXYAPI_TEMPORARY_DIR = CLIPROXYAPI_DIR / "tmp"
+CLIPROXYAPI_TEMPORARY_ENV = {
+    name: str(CLIPROXYAPI_TEMPORARY_DIR) for name in ("TMPDIR", "TMP", "TEMP")
+}
+
+# The plugins' libraries, alone in a folder beside the programs. The gateway
+# looks at every library of the folder. Each system's suffix follows the name.
+CLIPROXYAPI_PLUGIN_DIR_NAME = "plugins"
+CLIPROXYAPI_PLUGIN_DIR = UTILS_PROGRAM_DIR / CLIPROXYAPI_PLUGIN_DIR_NAME
+# An empty file under the name of the folder the gateway would make there for
+# its copies of the libraries. With it, the copies go into its temporary folder.
+CLIPROXYAPI_PLUGIN_COPIES_NAME = ".shadow"
+CLIPROXYAPI_PLUGIN_SUFFIXES = {"linux": ".so", "darwin": ".dylib", "windows": ".dll"}
 
 CLIPROXYAPI_UNIT = "neutrino_hub_cliproxyapi.service"
 CLIPROXYAPI_DEFAULT_PORT = 8317
@@ -74,11 +94,12 @@ CLIPROXYAPI_WEBSOCKET_PROVIDER = "codex"
 # hub with an account's token and through the account's proxy.
 CLIPROXYAPI_AUTH_FILE_STATUS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files/status"
 CLIPROXYAPI_API_CALL_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/api-call"
-# The gateway plugin's list of the requests it continued. The gateway has the
-# route while the plugin continues conversations.
-CLIPROXYAPI_CONTINUED_REQUESTS_PATH = (
-    f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/plugins/neutrino-gateway/continued-requests"
-)
+# The gateway's list of the plugins it loaded.
+CLIPROXYAPI_LOADED_PLUGINS_PATH = f"{CLIPROXYAPI_MANAGEMENT_V8_PREFIX}/plugins"
+# What the address of each plugin's own route starts with.
+CLIPROXYAPI_PLUGINS_PATH = "/v0/management/plugins"
+# The incremental plugin's list of the requests it continued.
+CLIPROXYAPI_CONTINUED_REQUESTS_ROUTE = "continued-requests"
 # How long a quota read through the gateway may take; the gateway's own
 # limit on the vendor's answer is 60 seconds.
 CLIPROXYAPI_API_CALL_TIMEOUT_S = 75

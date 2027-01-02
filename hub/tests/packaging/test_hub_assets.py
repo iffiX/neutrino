@@ -16,6 +16,7 @@ import zipfile
 
 import pytest
 
+from neutrino_hub.modules.cliproxyapi.plugins import CLIPROXYAPI_PLUGINS
 from shared import hub_assets
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -91,6 +92,9 @@ def go_programs(monkeypatch, tmp_path):
             (target / f"neutrino_transport{suffix}").write_bytes(b"transport")
             for name in ("tailscaled", "tailscale"):
                 (target / f"{name}{suffix}").write_bytes(name.encode())
+            for name in hub_assets.plugin_names(os_name):
+                (target / "plugins").mkdir(exist_ok=True)
+                (target / "plugins" / name).write_bytes(b"plugin " + name.encode())
     monkeypatch.setattr(hub_assets, "HUB_ASSET_GO_DIR", directory)
     return directory
 
@@ -217,7 +221,9 @@ def test_a_system_nothing_is_pinned_for_stops_the_build():
 
 
 @pytest.mark.feature("proxy")
-def test_linux_takes_the_nine_programs_and_nothing_beside_them(tmp_path, fetched):
+def test_linux_takes_its_programs_and_the_plugins_and_nothing_beside_them(
+    tmp_path, fetched
+):
     written = hub_assets.stage_programs(tmp_path, "linux", "amd64")
 
     assert sorted(path.name for path in written) == [
@@ -227,6 +233,7 @@ def test_linux_takes_the_nine_programs_and_nothing_beside_them(tmp_path, fetched
         "easytier-core",
         "frpc",
         "netbird",
+        "neutrino-incremental.so",
         "neutrino_transport",
         "tailscale",
         "tailscaled",
@@ -244,6 +251,43 @@ def test_linux_takes_the_nine_programs_and_nothing_beside_them(tmp_path, fetched
     assert not (tmp_path / "frpc.toml").exists()
     assert not (tmp_path / "geoip.dat").exists()
     assert any("easytier-linux-x86_64" in url for url in fetched)
+
+
+@pytest.mark.parametrize(
+    ("os_name", "machine"),
+    [
+        ("linux", "amd64"),
+        ("linux", "arm64"),
+        ("darwin", "amd64"),
+        ("darwin", "arm64"),
+        ("windows", "amd64"),
+    ],
+)
+def test_every_plugin_of_the_table_lies_in_a_folder_the_gateway_writes_nothing_in(
+    tmp_path, os_name, machine
+):
+    """The empty file takes the name of the folder the gateway would make for
+    its copies of the libraries."""
+    written = hub_assets.stage_gateway_plugins(tmp_path, os_name, machine)
+
+    folder = tmp_path / "plugins"
+    assert [path.name for path in written] == [
+        plugin.library(os_name) for plugin in CLIPROXYAPI_PLUGINS
+    ]
+    assert sorted(path.name for path in folder.iterdir()) == sorted(
+        [".shadow", *(path.name for path in written)]
+    )
+    assert (folder / ".shadow").read_bytes() == b""
+    for path in written:
+        assert path.read_bytes() == b"plugin " + path.name.encode()
+        assert path.stat().st_mode & 0o777 == 0o755
+
+
+def test_a_plugin_that_was_not_built_stops_the_package(tmp_path, go_programs):
+    (go_programs / "linux-amd64" / "plugins" / "neutrino-incremental.so").unlink()
+
+    with pytest.raises(SystemExit, match="build_gateway_plugin.py"):
+        hub_assets.stage_gateway_plugins(tmp_path, "linux", "amd64")
 
 
 @pytest.mark.feature("proxy")
@@ -327,6 +371,7 @@ def test_windows_takes_the_executables_and_easytiers_tun_driver(tmp_path, fetche
         "neutrino_transport.exe",
         "tailscaled.exe",
         "tailscale.exe",
+        "neutrino-incremental.dll",
     ]
     assert (tmp_path / "wintun.dll").read_bytes() == b"tun"
     assert (tmp_path / "frpc.exe").read_bytes() == b"frp client"
@@ -445,6 +490,7 @@ def test_a_program_whose_module_the_tree_lacks_is_not_carried(
             "tailscaled",
         ]
         + (["wintun.dll"] if os_name == "windows" else [])
+        + hub_assets.plugin_names(os_name)
     )
     assert not any(
         "Xray" in url or "netbird" in url or "tun2socks" in url for url in fetched

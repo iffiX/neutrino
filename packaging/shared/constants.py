@@ -31,6 +31,32 @@ PACKAGING_GO_TARGETS = (
     "darwin-amd64",
 )
 
+# The Zig release whose C compiler the AI gateway's Linux and Windows plugins
+# are built with: the wheel of each build machine and its hash, and Zig's name
+# of each target, with the oldest glibc the library runs on.
+PACKAGING_ZIG_VERSION = "0.17.1"
+PACKAGING_ZIG_WHEELS = {
+    "x86_64": (
+        "https://files.pythonhosted.org/packages/59/e3/"
+        "2a34676370a11c36b7cd04ffb2439c1089c0530cf4b01408c77cf7f8d9c3/"
+        "ziglang-0.17.1-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64"
+        ".musllinux_1_1_x86_64.whl",
+        "ea6cc5d87b033cf0aedfbc8f9549a908cae6c50ac31f1698188fa48a74524b54",  # scan: allow
+    ),
+    "aarch64": (
+        "https://files.pythonhosted.org/packages/91/72/"
+        "bb7c4f098ba3e535fa2ebefd9f26327ba63fb0672562959255cb5dd37aff/"
+        "ziglang-0.17.1-py3-none-manylinux_2_17_aarch64.manylinux2014_aarch64"
+        ".musllinux_1_1_aarch64.whl",
+        "b7c5f02fccd40f89b999ee16a1f5ddced56e6182370f8affe494bcf8a28cf07e",  # scan: allow
+    ),
+}
+PACKAGING_ZIG_TARGETS = {
+    "linux-amd64": "x86_64-linux-gnu.2.17",
+    "linux-arm64": "aarch64-linux-gnu.2.17",
+    "windows-amd64": "x86_64-windows-gnu",
+}
+
 # The release sites of each edition, GitHub for intl and CNB for cn, each
 # holding its edition's files alone: each the address of a tag's files, with
 # `{tag}` open, and the address of `latest.json`, which names the latest

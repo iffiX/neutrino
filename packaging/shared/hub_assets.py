@@ -7,8 +7,10 @@ asset taken as it is, for one
 system and machine and checked against the hash the hub's module states in
 its ``<MODULE>_ASSETS`` table, and the v2fly geodata. The Linux packages put
 the programs under ``/opt/neutrino/hub/bin``, the macOS and Windows packages
-beside ``nhub``; on Windows ``wintun.dll`` comes out of EasyTier's archive
-with them, and tun2socks opens its device with that same driver. The
+beside ``nhub``, and the AI gateway's plugins, which the release builds from
+this repository, in a ``plugins`` folder of that directory; on Windows
+``wintun.dll`` comes out of EasyTier's archive with them, and tun2socks opens
+its device with that same driver. The
 client's Windows package takes its tun2socks from the same pin, which
 lives in ``packaging/shared/constants.py`` so the mainland tree holds it too.
 A program
@@ -63,6 +65,10 @@ HUB_ASSET_PROGRAMS = {
 # CLI from Tailscale's pinned source (packaging/build/build_tailscale.py).
 HUB_ASSET_GO_PROGRAMS = ("neutrino_transport", "tailscaled", "tailscale")
 HUB_ASSET_GO_DIR = Path("dist") / "go"
+# The module whose table names the AI gateway's plugins. The release builds
+# each library into ``dist/go/<os>-<machine>/plugins/``
+# (packaging/build/build_gateway_plugin.py).
+HUB_ASSET_PLUGINS_MODULE = "neutrino_hub.modules.cliproxyapi.plugins"
 # The programs a system's package carries only there; every other program
 # goes into every package.
 HUB_ASSET_SYSTEMS = {"tun2socks": ("darwin", "windows")}
@@ -152,6 +158,7 @@ def carried_names(os_name: str) -> list:
         if os_name == "windows":
             names += list(HUB_ASSET_WINDOWS_EXTRAS.get(program, ()))
     names += [_on(os_name, program) for program in HUB_ASSET_GO_PROGRAMS]
+    names += plugin_names(os_name)
     return names
 
 
@@ -203,6 +210,85 @@ def stage_programs(binaries: Path, os_name: str, machine: str) -> list:
         if _is_carried(program, os_name):
             written += stage_program(binaries, program, os_name, machine)
     written += stage_go_programs(binaries, os_name, machine)
+    written += stage_gateway_plugins(binaries, os_name, machine)
+    return written
+
+
+def plugin_names(os_name: str) -> list:
+    """The library of every plugin the AI gateway loads on one system.
+
+    Args:
+        os_name: ``linux``, ``darwin`` or ``windows``.
+
+    Returns:
+        File names, in the order of the hub's plugin table.
+    """
+    plugins = _runtime(HUB_ASSET_PLUGINS_MODULE, "CLIPROXYAPI_PLUGINS")
+    return [plugin.library(os_name) for plugin in plugins]
+
+
+def plugin_ids() -> list:
+    """The id of every plugin the AI gateway loads.
+
+    Returns:
+        The ids, in the order of the hub's plugin table.
+    """
+    return [
+        plugin.id
+        for plugin in _runtime(HUB_ASSET_PLUGINS_MODULE, "CLIPROXYAPI_PLUGINS")
+    ]
+
+
+def plugin_keys() -> list:
+    """The key of every plugin the AI gateway loads.
+
+    Returns:
+        The keys, in the order of the hub's plugin table.
+    """
+    return [
+        plugin.key
+        for plugin in _runtime(HUB_ASSET_PLUGINS_MODULE, "CLIPROXYAPI_PLUGINS")
+    ]
+
+
+def stage_gateway_plugins(binaries: Path, os_name: str, machine: str) -> list:
+    """Put the AI gateway's plugins for one system and machine into their folder.
+
+    The folder also gets the empty file that keeps the gateway from writing
+    its copies of the libraries beside them.
+
+    Args:
+        binaries: The directory of the programs, which the folder goes in.
+        os_name: ``linux``, ``darwin`` or ``windows``.
+        machine: ``amd64`` or ``arm64``.
+
+    Returns:
+        The libraries written.
+
+    Raises:
+        SystemExit: When a library was not built for the target.
+    """
+    folder_name, copies_name = _runtime(
+        "neutrino_hub.modules.cliproxyapi.constants",
+        "CLIPROXYAPI_PLUGIN_DIR_NAME",
+        "CLIPROXYAPI_PLUGIN_COPIES_NAME",
+    )
+    built = HUB_ASSET_GO_DIR / f"{os_name}-{machine}" / folder_name
+    folder = binaries / folder_name
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / copies_name).write_bytes(b"")
+    written = []
+    for name in plugin_names(os_name):
+        source = built / name
+        if not source.is_file():
+            raise SystemExit(
+                f"{source} is not there; the release builds it with "
+                "packaging/build/build_gateway_plugin.py before the hub's package"
+            )
+        target = folder / name
+        target.write_bytes(source.read_bytes())
+        target.chmod(0o755)
+        written.append(target)
     return written
 
 
