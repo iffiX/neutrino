@@ -41,12 +41,11 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_AUTH_FILES_PATH,
     CLIPROXYAPI_AUTH_STATUS_PATH,
     CLIPROXYAPI_AUTH_URL_PATH,
-    CLIPROXYAPI_AUTH_URL_V8_KINDS,
-    CLIPROXYAPI_AUTH_URL_V8_PATH,
     CLIPROXYAPI_CODEX_ACCOUNT_HEADER,
     CLIPROXYAPI_CONTINUED_REQUESTS_ROUTE,
     CLIPROXYAPI_LOADED_PLUGINS_PATH,
     CLIPROXYAPI_LOGIN_KINDS,
+    CLIPROXYAPI_LOGIN_PROVIDERS,
     CLIPROXYAPI_MODEL_DEFINITIONS_PATH,
     CLIPROXYAPI_OAUTH_CALLBACK_PATH,
     CLIPROXYAPI_OAUTH_SESSION_PATH,
@@ -301,7 +300,8 @@ class CliproxyApiAccountClient:
                 :data:`AI_PROVIDER_KIND_CHANNELS` name it.
 
         Returns:
-            The catalog's entries, each as the gateway keeps it.
+            The catalog's entries, each as the gateway keeps it, its id
+            without the channel's own prefix.
 
         Raises:
             AiAccountRefusedError: ``gateway_unreachable`` if the gateway
@@ -315,7 +315,11 @@ class CliproxyApiAccountClient:
             raise AiAccountRefusedError(
                 "gateway_unreachable", reason=f"no models for {channel}"
             )
-        return [entry for entry in models if isinstance(entry, dict)]
+        return [
+            {**entry, "id": str(entry.get("id") or "").removeprefix(f"{channel}/")}
+            for entry in models
+            if isinstance(entry, dict)
+        ]
 
     def account_models(self, name: str) -> list:
         """The names the gateway serves through one account.
@@ -564,15 +568,10 @@ class CliproxyApiAccountClient:
         """
         if kind not in CLIPROXYAPI_LOGIN_KINDS:
             raise AiAccountRefusedError("unsupported_kind", kind=kind)
-        is_v8 = kind in CLIPROXYAPI_AUTH_URL_V8_KINDS
         payload = self._call(
             "GET",
-            (
-                CLIPROXYAPI_AUTH_URL_V8_PATH
-                if is_v8
-                else CLIPROXYAPI_AUTH_URL_PATH.format(kind=kind)
-            ),
-            params={"provider": kind} if is_v8 else None,
+            CLIPROXYAPI_AUTH_URL_PATH,
+            params={"provider": CLIPROXYAPI_LOGIN_PROVIDERS.get(kind, kind)},
             missing_code="unsupported_kind",
             missing_params={"kind": kind},
         )

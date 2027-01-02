@@ -597,6 +597,30 @@ def test_the_loaded_plugins_are_the_ones_the_configuration_turns_on(monkeypatch)
     assert client.loaded_plugins() is None
 
 
+@pytest.mark.parametrize("channel", ["copilot", "devin", "claude"])
+def test_a_channel_s_models_go_by_the_names_without_the_channel(monkeypatch, channel):
+    """The gateway writes ``copilot/`` and ``devin/`` before their models' ids,
+    and the lengths are looked up by the name behind it."""
+    prefix = "" if channel == "claude" else f"{channel}/"
+    models = [{"id": f"{prefix}m-1", "context_length": 9}, {"id": None}, "other"]
+
+    def request(method, url, **kwargs):
+        del kwargs
+        assert (method, url) == (
+            "GET",
+            f"http://127.0.0.1:18317/v8/management/routing/model-definitions/{channel}",
+        )
+        return httpx.Response(200, json={"models": models})
+
+    monkeypatch.setattr(accounts_module.httpx, "request", request)
+    client = CliproxyApiAccountClient(port=18317, management_key="mk-test")
+
+    assert client.model_definitions(channel) == [
+        {"id": "m-1", "context_length": 9},
+        {"id": ""},
+    ]
+
+
 def test_merged_windows_put_5h_7d_and_month_first():
     signals = signal_windows("claude", CLAUDE_QUOTA_NO_5H)
     read = {
