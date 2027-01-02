@@ -1,4 +1,5 @@
 import type { ModuleDataPath } from "../hub/frontend/src/api_types";
+import { demoEngineSpec } from "./demo_engines";
 import { DEMO_ACCOUNT } from "./demo_modules";
 
 /**
@@ -11,6 +12,9 @@ const DEMO_SECOND_ACCOUNT = "xiaohong";
 
 /** The size of Ollama's sample models: 38.2 GB. */
 const OLLAMA_MODELS_BYTES = 41_015_747_379;
+
+/** The size of another engine's sample models: 22 GB. */
+const ENGINE_MODELS_BYTES = 23_622_320_128;
 
 function dataPath(
   id: string,
@@ -53,6 +57,13 @@ export function demoDataPaths(
       dataPath("data", dataDir, 1_288_490),
       dataPath("models", join(dataDir, "models"), OLLAMA_MODELS_BYTES),
       serviceAccount("neutrino_ollama", accountHome),
+    ];
+  }
+  if (demoEngineSpec(module) !== undefined) {
+    return [
+      dataPath("data", dataDir, 1_048_576),
+      dataPath("models", join(dataDir, "models"), ENGINE_MODELS_BYTES),
+      serviceAccount(`neutrino_${module}`, accountHome),
     ];
   }
   if (module === "comfyui") {

@@ -1,6 +1,7 @@
 import { DEMO_WAN_ADDRESS, secondsAgo, sample } from "./demo_fixtures";
 import type { DemoProxyReadings } from "./demo_proxy";
 import type {
+  DeviceGpuInfo,
   AiUsageAmounts,
   AiUsageBucket,
   AiUsageCounters,
@@ -98,6 +99,52 @@ export class DemoStatsFeed {
   }
 }
 
+/** Each sample machine's GPUs by its seed: vendor, name, memory in MiB, and
+ * how busy, hot and hungry each is. */
+const DEMO_GPUS: Record<
+  number,
+  [
+    vendor: string,
+    name: string,
+    memoryMb: number,
+    utilization: number,
+    temperature: number,
+    power: number,
+  ][]
+> = {
+  0: [
+    ["nvidia", "GeForce RTX 4070", 12288, 22, 52, 64],
+    ["nvidia", "GeForce RTX 3060", 12288, 58, 67, 121],
+  ],
+  1: [["amd", "Radeon RX 7700S", 8192, 31, 58, 47]],
+  4: [
+    ["nvidia", "GeForce RTX 4080", 16384, 46, 61, 142],
+    ["nvidia", "GeForce RTX 4080", 16384, 41, 59, 133],
+  ],
+  5: [
+    ["nvidia", "GeForce RTX 4090", 24576, 52, 63, 218],
+    ["nvidia", "GeForce RTX 3060", 12288, 3, 38, 14],
+  ],
+};
+const GPU_UTILIZATION_SWING = 16;
+
+/** A machine's GPUs as its report reads them, no model in them. */
+function demoGpus(deviceSeed: number, clock: number): DeviceGpuInfo[] {
+  return (DEMO_GPUS[deviceSeed] ?? []).map(
+    ([vendor, name, memoryMb, utilization, temperature, power], place) => ({
+      vendor,
+      name,
+      utilization_percent:
+        utilization +
+        GPU_UTILIZATION_SWING * Math.abs(Math.sin(clock / (13 + 4 * place))),
+      memory_used_mb: 480,
+      memory_total_mb: memoryMb,
+      temperature_c: temperature,
+      power_w: power,
+    }),
+  );
+}
+
 /** A machine's readings, `ageS` seconds ago. */
 export function demoMetrics(
   deviceSeed: number,
@@ -111,33 +158,11 @@ export function demoMetrics(
       Math.max(2, cpu + 22 * Math.sin(clock / 7 + core)),
     ),
     memory_percent: 46 + 3 * Math.sin(clock / 31),
-    disk_percent: 58 + deviceSeed * 7,
+    disk_percent: 58 + (deviceSeed % 4) * 7,
     temperature_c: 46 + 5 * Math.sin(clock / 41),
     uptime_s: 86400 * 3 + (clock % 3600),
     load_average: [1.2, 0.9, 0.7],
-    gpus:
-      deviceSeed === 0
-        ? [
-            {
-              vendor: "nvidia",
-              name: "GeForce RTX 4070",
-              utilization_percent: 22 + 16 * Math.abs(Math.sin(clock / 13)),
-              memory_used_mb: 3280,
-              memory_total_mb: 12288,
-              temperature_c: 52,
-              power_w: 64,
-            },
-            {
-              vendor: "nvidia",
-              name: "GeForce RTX 3060",
-              utilization_percent: 58 + 24 * Math.abs(Math.sin(clock / 17)),
-              memory_used_mb: 7120,
-              memory_total_mb: 12288,
-              temperature_c: 67,
-              power_w: 121,
-            },
-          ]
-        : [],
+    gpus: demoGpus(deviceSeed, clock),
     processes: [
       {
         pid: 2143,

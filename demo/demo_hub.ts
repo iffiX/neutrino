@@ -45,10 +45,28 @@ import {
   sample,
 } from "./demo_fixtures";
 import { DemoAccess } from "./demo_access";
+import { DemoAiTests } from "./demo_ai_tests";
+import type { DemoTestTarget } from "./demo_ai_tests";
 import { demoDataPaths } from "./demo_data_paths";
+import {
+  DemoEngine,
+  demoEngineSpec,
+  newEngine,
+  sampleEngine,
+} from "./demo_engines";
+import { DEMO_ENGINES } from "./demo_engine_specs";
 import { DemoNetwork, demoDnsLog } from "./demo_network";
-import { DemoOllama, sampleModel, samplePull } from "./demo_ollama";
-import type { DemoOllamaModel, DemoOllamaPull } from "./demo_ollama";
+import {
+  DemoOllama,
+  GPU_IDLE_MB,
+  sampleModel,
+  samplePull,
+} from "./demo_ollama";
+import type {
+  DemoOllamaModel,
+  DemoOllamaPull,
+  DemoOllamaRow,
+} from "./demo_ollama";
 import { DemoProxy, DemoRefusal } from "./demo_proxy";
 import {
   DEMO_INSTALLING,
@@ -75,6 +93,9 @@ import type {
   AiModelSourceView,
   AiEngineModelView,
   AiEngineProvidersResponse,
+  AiTestEngineSettings,
+  AiTestKind,
+  AiTestView,
   AiUsageRange,
   AppEntryView,
   ApplyResult,
@@ -108,6 +129,8 @@ import type {
   NetworkOptions,
   NetworkView,
   NodesResponse,
+  EngineDeviceView,
+  EngineSettingsUpdate,
   OllamaDeviceView,
   OllamaGpuSetting,
   OverlayChoiceView,
@@ -262,6 +285,7 @@ const LOCKED_METHODS = new Set(["agent", "builtin", "system"]);
 // module's sample version.
 const NEWEST_VERSIONS: Record<string, string> = {
   ollama: "0.40.21",
+  llama_cpp: "b13852",
   code_server: "4.105.0",
 };
 // The account-layer modules that enable each demo account, SiYuan while
@@ -302,9 +326,11 @@ const DEFAULT_PERMISSION = PERMISSION_KINDS.filter((kind) => kind !== "panel");
 const ROW_KINDS = ["web", "port", "ssh", "file", "rdp", "terminal"];
 const OLLAMA_MODULE = "ollama";
 const OLLAMA_PORT = 11434;
+// The port a sample engine of the other three listens on.
+const ENGINE_PORT = 18080;
 // The laptop's Ollama context length setting, under the default.
 const LAPTOP_CONTEXT_LENGTH = 16384;
-const OLLAMA_RESTART_STEPS: ModuleTask["steps"] = [
+const ENGINE_RESTART_STEPS: ModuleTask["steps"] = [
   { name: "configure", params: {} },
   { name: "start", params: {} },
 ];
@@ -330,7 +356,12 @@ const COMFYUI_BUILD_STEPS: ModuleTask["steps"] = [
   { name: "start", params: {} },
 ];
 // Each machine's memory in all, by its metrics seed, for the Ollama tab.
-const MEMORY_TOTAL_MB: Record<number, number> = { 0: 65536, 1: 16384 };
+const MEMORY_TOTAL_MB: Record<number, number> = {
+  0: 65536,
+  1: 16384,
+  4: 131072,
+  5: 65536,
+};
 const MEMORY_TOTAL_DEFAULT_MB = 16384;
 
 /** Whether a module's tab shows: a module no longer supported only while
@@ -370,6 +401,16 @@ function withConflict(
   conflict: ModuleConflict,
 ): DemoModuleState {
   return { ...held, conflict };
+}
+
+/** A machine's modules with one of them at a version of its own. */
+function withVersion(
+  modules: Record<string, DemoModuleState>,
+  name: string,
+  version: string,
+): Record<string, DemoModuleState> {
+  const held = modules[name] ?? moduleState("absent");
+  return { ...modules, [name]: { ...held, version, chosen: version } };
 }
 
 /** The version a module runs on a machine. */
@@ -455,7 +496,11 @@ function initialDevices(): DemoDevice[] {
       lastSeen: null,
       metricsSeed: 1,
       modules: withConflicts(
-        modulesWith(["vs_codium", "cloudcli", "ollama"]),
+        withVersion(
+          modulesWith(["vs_codium", "cloudcli", "ollama", "llama_cpp"]),
+          "llama_cpp",
+          demoEngineSpec("llama_cpp")?.sample.version ?? "",
+        ),
         OLLAMA_MODULE,
         { name: "Ollama", version: "0.3.14", source: "script" },
       ),
@@ -492,6 +537,38 @@ function initialDevices(): DemoDevice[] {
       metricsSeed: 3,
       modules: { ...modulesWith([]), ssh_server: moduleState("stopped", true) },
       accounts: [],
+      podmanMachine: null,
+    },
+    {
+      id: "dev_workstation",
+      name: sample("工作站", "Workstation"),
+      icon: "desktop",
+      address: "192.168.1.64",
+      mac: "52:54:00:12:34:64",
+      isOnline: true,
+      hostname: "workstation",
+      platformOs: "linux",
+      platformArch: "amd64",
+      lastSeen: null,
+      metricsSeed: 4,
+      modules: modulesWith(["strata"]),
+      accounts: [DEMO_ACCOUNT],
+      podmanMachine: null,
+    },
+    {
+      id: "dev_ai_server",
+      name: sample("AI 主机", "AI server"),
+      icon: "server",
+      address: "192.168.1.65",
+      mac: "52:54:00:12:34:65",
+      isOnline: true,
+      hostname: "ai-server",
+      platformOs: "linux",
+      platformArch: "amd64",
+      lastSeen: null,
+      metricsSeed: 5,
+      modules: modulesWith(["seppia"]),
+      accounts: [DEMO_ACCOUNT],
       podmanMachine: null,
     },
   ];
@@ -616,6 +693,10 @@ export class DemoHub {
   >();
   /** Each machine's Ollama, by device id. */
   private readonly ollamas = new Map<string, DemoOllama>();
+  /** Each machine's llama.cpp, Strata and Seppia, by `<module>:<device
+   * id>`. */
+  private readonly engines = new Map<string, DemoEngine>();
+  private readonly aiTests: DemoAiTests;
   /** Every client's join link, to its client id. */
   private readonly clientLinks = new Map<string, string>();
   private readonly statSenders = new Set<DemoFrameSender>();
@@ -661,6 +742,13 @@ export class DemoHub {
     this.writes = this.writeRoutes();
     this.addFirstShare();
     this.addSampleOllamas();
+    this.addSampleEngines();
+    this.aiTests = new DemoAiTests({
+      laptop: this.device("dev_laptop").name,
+      workstation: this.device("dev_workstation").name,
+      aiServer: this.device("dev_ai_server").name,
+      desktop: this.device("dev_desktop").name,
+    });
     for (let age = DEMO_STAT_BACKLOG; age > 0; age -= 1) {
       this.statFrames.push(
         this.stats.frame(age, 0, this.onlineCount(), this.frameReadings()),
@@ -1032,6 +1120,7 @@ export class DemoHub {
       "/hub/ai/gateway/journal": () => ({ lines: DEMO_AI_JOURNAL_LINES }),
       "/hub/ai/engine": () => this.engineProviders(),
       "/hub/ai/model": () => this.aiModel(),
+      "/hub/ai/test": () => this.aiTests.view(),
       "/hub/overlay": () => this.overlayChoice(),
       "/hub/overlay/direct": () => DEMO_DIRECT,
       "/hub/overlay/relay": () => DEMO_RELAY,
@@ -1134,6 +1223,10 @@ export class DemoHub {
         this.pressOllama(body, (ollama, name) => ollama.load(name)),
       "/agent/module/ollama/loaded/remove": (_query, body) =>
         this.pressOllama(body, (ollama, name) => ollama.unload(name)),
+      ...Object.assign(
+        {},
+        ...DEMO_ENGINES.map((spec) => this.engineWrites(spec.module)),
+      ),
       "/hub/client/enrollment/create": (_query, body) =>
         this.createClientLink(body),
       "/hub/client/web_share/create": (_query, body) => this.createShare(body),
@@ -1158,6 +1251,15 @@ export class DemoHub {
       },
       "/hub/setting/set": (_query, body) => this.setSettings(body),
       "/hub/ai/model/set": (_query, body) => this.setAiModel(body),
+      "/hub/ai/test/start": (_query, body) => this.startAiTest(body),
+      "/hub/ai/test/stop": () => {
+        this.aiTests.stop();
+        return this.aiTests.view();
+      },
+      "/hub/ai/test/result/remove": (_query, body) => {
+        this.aiTests.remove(listField(body, "result_ids"));
+        return this.aiTests.view();
+      },
       "/hub/ai/gateway/account/quota/scan": (_query, body) =>
         this.scanAccountQuota(textField(body, "name")),
       "/hub/ai/provider/order/set": (_query, body) => {
@@ -1432,16 +1534,14 @@ export class DemoHub {
     const engine: AiEngineModelView[] = [...names]
       .sort((a, b) => a.localeCompare(b))
       .map((model) => {
-        const machines = this.devices
-          .filter((device) => device.modules[OLLAMA_MODULE] !== undefined)
-          .filter((device) => this.ollamaOf(device).trainedContextOf(model) > 0)
-          .map((device) => ({
-            module: OLLAMA_MODULE,
+        const machines = this.localEngines()
+          .filter(({ engine }) => engine.trainedContextOf(model) > 0)
+          .map(({ module, device, engine }) => ({
+            module,
             device_id: device.id,
             name: device.name,
-            setting_context_length: this.ollamaOf(device).contextLength,
-            trained_context_length:
-              this.ollamaOf(device).trainedContextOf(model),
+            setting_context_length: engine.contextLength,
+            trained_context_length: engine.trainedContextOf(model),
           }))
           .sort((a, b) => a.name.localeCompare(b.name));
         return {
@@ -1576,16 +1676,16 @@ export class DemoHub {
     return account;
   }
 
-  /** One provider per online machine whose Ollama runs and holds a model,
+  /** One provider per online machine's engine that runs and holds a model,
    * by the machine's name. */
   private engineProviders(): AiEngineProvidersResponse {
-    const providers = this.devices
-      .filter((device) => this.isOllamaRunning(device))
-      .map((device) => ({
-        module: OLLAMA_MODULE,
+    const providers = this.localEngines()
+      .filter(({ module, device }) => this.isEngineRunning(device, module))
+      .map(({ module, device, engine }) => ({
+        module,
         device_id: device.id,
         name: device.name,
-        models: this.ollamaOf(device).modelNames(),
+        models: engine.modelNames(),
       }))
       .filter((provider) => provider.models.length > 0)
       .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
@@ -1644,7 +1744,7 @@ export class DemoHub {
     };
   }
 
-  /** What the machine last reported of a module: Ollama's server, and the
+  /** What the machine last reported of a module: an engine's server, and the
    * copy of a command line program. */
   private moduleDetails(
     device: DemoDevice,
@@ -1653,17 +1753,17 @@ export class DemoHub {
     const held = device.modules[spec.name];
     const isPresent = held !== undefined && held.state !== "absent";
     const version = isPresent ? installedVersion(held, spec) : "";
-    if (spec.name === OLLAMA_MODULE) {
-      const ollama = this.ollamaOf(device);
+    const engine = this.engineOf(device, spec.name);
+    if (engine !== null) {
       return {
         version,
-        ...(this.isOllamaRunning(device) && {
+        ...(this.isEngineRunning(device, spec.name) && {
           engine: {
-            port: OLLAMA_PORT,
-            models: ollama.modelNames().map((name) => ({
+            port: spec.name === OLLAMA_MODULE ? OLLAMA_PORT : ENGINE_PORT,
+            models: engine.modelNames().map((name) => ({
               name,
-              setting_context_length: ollama.contextLength,
-              trained_context_length: ollama.trainedContextOf(name),
+              setting_context_length: engine.contextLength,
+              trained_context_length: engine.trainedContextOf(name),
             })),
           },
         }),
@@ -1749,6 +1849,9 @@ export class DemoHub {
     }
     if (name === OLLAMA_MODULE) {
       return this.ollamaView(device);
+    }
+    if (demoEngineSpec(name) !== undefined) {
+      return this.engineView(device, name);
     }
     if (name === COMFYUI_MODULE) {
       return this.comfyuiView(device);
@@ -1899,10 +2002,10 @@ export class DemoHub {
     };
   }
 
-  /** Whether a machine's Ollama answers: online, and asked to run. A
+  /** Whether a machine's engine answers: online, and asked to run. A
    * restart keeps it answering. */
-  private isOllamaRunning(device: DemoDevice): boolean {
-    const held = device.modules[OLLAMA_MODULE];
+  private isEngineRunning(device: DemoDevice, module: string): boolean {
+    const held = device.modules[module];
     return (
       device.isOnline &&
       held !== undefined &&
@@ -1916,18 +2019,77 @@ export class DemoHub {
     return this.ollamas.get(device.id) ?? this.addOllama(device, [], []);
   }
 
+  /** A machine's engine of a module; null for a module that is none. */
+  private engineOf(device: DemoDevice, module: string): DemoOllama | null {
+    return module === OLLAMA_MODULE
+      ? this.ollamaOf(device)
+      : this.modelEngineOf(device, module);
+  }
+
+  /** A machine's llama.cpp, Strata or Seppia, with no model until a pull;
+   * null for any other module. */
+  private modelEngineOf(device: DemoDevice, module: string): DemoEngine | null {
+    const id = `${module}:${device.id}`;
+    const held = this.engines.get(id);
+    const spec = demoEngineSpec(module);
+    if (held !== undefined || spec === undefined) {
+      return held ?? null;
+    }
+    const engine = newEngine(spec, this.engineOptions(device));
+    this.engines.set(id, engine);
+    return engine;
+  }
+
+  private engineOptions(device: DemoDevice) {
+    return {
+      gpus: demoMetrics(device.metricsSeed).gpus,
+      memoryTotalMb:
+        MEMORY_TOTAL_MB[device.metricsSeed] ?? MEMORY_TOTAL_DEFAULT_MB,
+      onModelsChange: () => this.publish("ai_usage", device.id),
+    };
+  }
+
+  /** The engine of each sample machine that runs one. */
+  private addSampleEngines(): void {
+    for (const device of this.devices) {
+      for (const spec of DEMO_ENGINES) {
+        if (isInstalled(device, spec.module)) {
+          this.engines.set(
+            `${spec.module}:${device.id}`,
+            sampleEngine(spec, this.engineOptions(device)),
+          );
+        }
+      }
+    }
+  }
+
+  /** Every engine of every machine, on or off. */
+  private localEngines(): {
+    module: string;
+    device: DemoDevice;
+    engine: DemoOllama;
+  }[] {
+    return this.devices.flatMap((device) =>
+      [OLLAMA_MODULE, ...DEMO_ENGINES.map((spec) => spec.module)].flatMap(
+        (module) => {
+          const engine = isInstalled(device, module)
+            ? this.engineOf(device, module)
+            : null;
+          return engine === null ? [] : [{ module, device, engine }];
+        },
+      ),
+    );
+  }
+
   private addOllama(
     device: DemoDevice,
     models: DemoOllamaModel[],
     pulls: DemoOllamaPull[],
   ): DemoOllama {
     const ollama = new DemoOllama({
-      gpus: demoMetrics(device.metricsSeed).gpus,
-      memoryTotalMb:
-        MEMORY_TOTAL_MB[device.metricsSeed] ?? MEMORY_TOTAL_DEFAULT_MB,
+      ...this.engineOptions(device),
       models,
       pulls,
-      onModelsChange: () => this.publish("ai_usage", device.id),
     });
     this.ollamas.set(device.id, ollama);
     return ollama;
@@ -1997,34 +2159,60 @@ export class DemoHub {
     laptop.contextLength = LAPTOP_CONTEXT_LENGTH;
   }
 
-  /** A machine's sample report, its GPUs holding its Ollama's models. */
+  /** A machine's sample report, its GPUs holding its engines' models. */
   private machineMetrics(
     device: DemoDevice,
     ageS: number = 0,
   ): DeviceMetricsView {
     const metrics = demoMetrics(device.metricsSeed, ageS);
-    const ollama = this.ollamas.get(device.id);
-    if (ollama === undefined) {
+    const readings = this.localEngines()
+      .filter((entry) => entry.device === device)
+      .map(({ module, engine }) =>
+        engine.gpuReadings(metrics.gpus, this.isEngineRunning(device, module)),
+      );
+    if (readings.length === 0) {
       return metrics;
     }
     return {
       ...metrics,
-      gpus: ollama.gpuReadings(metrics.gpus, this.isOllamaRunning(device)),
+      gpus: metrics.gpus.map((gpu, place) => ({
+        ...gpu,
+        memory_used_mb: Math.min(
+          gpu.memory_total_mb ?? 0,
+          readings.reduce(
+            (sum, reading) =>
+              sum + (reading[place]?.memory_used_mb ?? 0) - GPU_IDLE_MB,
+            GPU_IDLE_MB,
+          ),
+        ),
+      })),
     };
   }
 
   private ollamaView(device: DemoDevice): OllamaDeviceView {
-    const spec = demoModule(OLLAMA_MODULE);
+    return this.ollamaOf(device).view(this.engineRow(device, OLLAMA_MODULE));
+  }
+
+  private engineView(device: DemoDevice, module: string): EngineDeviceView {
+    const engine = this.modelEngineOf(device, module);
+    if (engine === null) {
+      throw new DemoRefusal("unknown_module");
+    }
+    return engine.engineView(this.engineRow(device, module));
+  }
+
+  private engineRow(device: DemoDevice, module: string): DemoOllamaRow {
+    const spec = demoModule(module);
     const details = spec === null ? {} : this.moduleDetails(device, spec);
-    return this.ollamaOf(device).view({
-      state: this.moduleDeviceState(device, OLLAMA_MODULE),
+    return {
+      state: this.moduleDeviceState(device, module),
       deviceId: device.id,
       host: device.address,
       version: String(details.version ?? ""),
       details,
-      isRunning: this.isOllamaRunning(device),
+      isRunning: this.isEngineRunning(device, module),
       metrics: device.isOnline ? this.machineMetrics(device) : null,
-    });
+    };
   }
 
   /** A machine's ComfyUI settings: the build Install picks from its GPUs,
@@ -2125,8 +2313,8 @@ export class DemoHub {
     const device = this.device(textField(body, "device_id"));
     const spec = demoModule(OLLAMA_MODULE);
     if (spec !== null && device.modules[OLLAMA_MODULE]?.state === "running") {
-      this.runTask(device, spec, "queued", OLLAMA_RESTART_STEPS, "running");
-      this.ollamaOf(device).restart(STEP_MS * OLLAMA_RESTART_STEPS.length);
+      this.runTask(device, spec, "queued", ENGINE_RESTART_STEPS, "running");
+      this.ollamaOf(device).restart(STEP_MS * ENGINE_RESTART_STEPS.length);
     }
     return { is_applied: true, changes: [], failures: [] };
   }
@@ -2148,11 +2336,130 @@ export class DemoHub {
     isRunNeeded: boolean = true,
   ): OllamaDeviceView {
     const device = this.device(textField(body, "device_id"));
-    if (isRunNeeded && !this.isOllamaRunning(device)) {
+    if (isRunNeeded && !this.isEngineRunning(device, OLLAMA_MODULE)) {
       throw new DemoRefusal("ollama_not_running");
     }
     act(this.ollamaOf(device), textField(body, "name"));
     return this.ollamaView(device);
+  }
+
+  /** The writes of llama.cpp, Strata or Seppia, by route. */
+  private engineWrites(module: string): Record<string, DemoRoute> {
+    const press =
+      (act: (engine: DemoEngine, name: string) => void): DemoRoute =>
+      (_query, body) => {
+        const device = this.device(textField(body, "device_id"));
+        const engine = this.modelEngineOf(device, module);
+        if (engine === null || !this.isEngineRunning(device, module)) {
+          throw new DemoRefusal("engine_not_running", { module });
+        }
+        act(engine, textField(body, "name"));
+        return this.engineView(device, module);
+      };
+    const base = `/agent/module/${module}`;
+    return {
+      [`${base}/set`]: (_query, body) => {
+        const device = this.device(textField(body, "device_id"));
+        this.modelEngineOf(device, module)?.set(
+          structuredClone(body) as unknown as EngineSettingsUpdate,
+        );
+        this.publish("config", module);
+        return this.engineView(device, module);
+      },
+      [`${base}/apply`]: (_query, body) => this.applyEngine(body, module),
+      [`${base}/model/add`]: press((engine, name) => engine.pull(name)),
+      [`${base}/pull/remove`]: press((engine, name) => engine.cancel(name)),
+      [`${base}/model/remove`]: press((engine, name) => {
+        engine.remove(name);
+        this.publish("ai_usage", "");
+      }),
+      [`${base}/loaded/add`]: press((engine, name) => engine.load(name)),
+      [`${base}/loaded/remove`]: press((engine, name) => engine.unload(name)),
+    };
+  }
+
+  /** Restarts a running engine with its stored settings, or with the
+   * earlier ones when it does not start with them. */
+  private applyEngine(body: DemoBody, module: string): ApplyResult {
+    const device = this.device(textField(body, "device_id"));
+    const spec = demoModule(module);
+    const engine = this.modelEngineOf(device, module);
+    if (spec !== null && engine !== null) {
+      if (device.modules[module]?.state === "running") {
+        this.runTask(
+          device,
+          spec,
+          "queued",
+          ENGINE_RESTART_STEPS,
+          "running",
+          () => engine.finishStart(),
+        );
+        engine.restart(STEP_MS * ENGINE_RESTART_STEPS.length);
+      } else {
+        engine.finishStart();
+      }
+    }
+    return { is_applied: true, changes: [], failures: [] };
+  }
+
+  private startAiTest(body: DemoBody): AiTestView {
+    const model = textField(body, "model");
+    const target = this.testTarget(model, textField(body, "source_id"));
+    this.aiTests.start(model, target, listField(body, "kinds") as AiTestKind[]);
+    return this.aiTests.view();
+  }
+
+  /** The source a test runs on, and why it refuses a request. */
+  private testTarget(model: string, sourceId: string): DemoTestTarget {
+    const local = this.localEngines().find(
+      ({ module, device }) => `${module}:${device.id}` === sourceId,
+    );
+    if (local !== undefined) {
+      const { module, device, engine } = local;
+      return {
+        source: { origin: "engine", id: sourceId, name: device.name, module },
+        settings: this.engineTestSettings(device, module, engine),
+        refusal: this.isEngineRunning(device, module)
+          ? null
+          : "503 connection refused",
+      };
+    }
+    const source = this.modelSources(model).find(
+      (entry) => entry.id === sourceId,
+    );
+    if (source === undefined) {
+      throw new DemoRefusal("unknown_account");
+    }
+    const account = this.aiAccounts.accounts.find(
+      (entry) => entry.name === sourceId,
+    );
+    return {
+      source: {
+        origin: source.origin,
+        id: source.id,
+        name: source.name,
+        module: "",
+      },
+      settings: null,
+      refusal:
+        account !== undefined && account.status !== "active"
+          ? `429 rate_limit_error: ${account.status_message || account.status}`
+          : null,
+    };
+  }
+
+  private engineTestSettings(
+    device: DemoDevice,
+    module: string,
+    engine: DemoOllama,
+  ): AiTestEngineSettings {
+    const held = device.modules[module];
+    const spec = demoModule(module);
+    const version =
+      held === undefined || spec === null ? "" : installedVersion(held, spec);
+    return engine instanceof DemoEngine
+      ? engine.testSettings(version)
+      : engine.ollamaTestSettings(version);
   }
 
   private sambaStatus(deviceId: string): SambaStatus {
@@ -2526,9 +2833,7 @@ export class DemoHub {
         [{ name: "start", params: {} }],
         "running",
       );
-      if (spec.name === OLLAMA_MODULE) {
-        this.ollamaOf(device).restart(STEP_MS);
-      }
+      this.engineOf(device, spec.name)?.restart(STEP_MS);
     } else if (action === "stop") {
       this.runTask(
         device,
@@ -2591,7 +2896,7 @@ export class DemoHub {
       is_running: true,
     };
     this.publish("device_report", device.id);
-    this.publishOllamaChange(spec, device);
+    this.publishEngineChange(spec, device);
     const timer = window.setInterval(() => {
       const task = held.task;
       if (task === null) {
@@ -2611,16 +2916,19 @@ export class DemoHub {
       this.publish("task", spec.name);
       this.publish("services", "");
       this.publish("clients", "");
-      this.publishOllamaChange(spec, device);
+      this.publishEngineChange(spec, device);
       if (endState === "running") {
         this.noteRunning(spec);
       }
     }, STEP_MS);
   }
 
-  /** Tells the AI page that a machine's Ollama may have come or gone. */
-  private publishOllamaChange(spec: DemoModuleSpec, device: DemoDevice): void {
-    if (spec.name === OLLAMA_MODULE) {
+  /** Tells the AI page that a machine's engine may have come or gone. */
+  private publishEngineChange(spec: DemoModuleSpec, device: DemoDevice): void {
+    if (
+      spec.name === OLLAMA_MODULE ||
+      demoEngineSpec(spec.name) !== undefined
+    ) {
       this.publish("ai_usage", device.id);
     }
   }

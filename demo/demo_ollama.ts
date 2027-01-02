@@ -1,6 +1,7 @@
 import { secondsAgo } from "./demo_fixtures";
 import { DemoRefusal } from "./demo_proxy";
 import type {
+  AiTestEngineSettings,
   DeviceGpuInfo,
   DeviceMetricsView,
   ModuleDeviceState,
@@ -18,15 +19,15 @@ import type {
  * left before it takes system memory.
  */
 
-const MIB = 1024 ** 2;
-const GIB = 1024 ** 3;
+export const MIB = 1024 ** 2;
+export const GIB = 1024 ** 3;
 const PULL_TICK_MS = 1000;
 const PULL_PREPARE_MS = 1500;
 const PULL_BYTES_PER_S = 42_000_000;
 const PULL_SPEED_SPREAD = 0.3;
 const LOAD_MS = 2600;
 // What a GPU holds before any model: the desktop and the driver.
-const GPU_IDLE_MB = 480;
+export const GPU_IDLE_MB = 480;
 // A model in memory: its file, plus its context and the runner.
 const MEMORY_PER_FILE_BYTE = 1.18;
 const MEMORY_OVERHEAD_BYTES = 0.45 * GIB;
@@ -83,7 +84,7 @@ export interface DemoOllamaRow {
   metrics: DeviceMetricsView | null;
 }
 
-interface DemoOllamaOptions {
+export interface DemoOllamaOptions {
   /** The machine's GPUs, as its report names them. */
   gpus: DeviceGpuInfo[];
   memoryTotalMb: number;
@@ -166,10 +167,10 @@ export class DemoOllama {
   keepAlive = "30m";
   contextLength = 65536;
   gpus: OllamaGpuSetting[] | null = null;
-  private readonly machineGpus: DeviceGpuInfo[];
-  private readonly memoryTotalMb: number;
-  private readonly models: DemoOllamaModel[];
-  private readonly pulls: DemoOllamaPull[];
+  protected readonly machineGpus: DeviceGpuInfo[];
+  protected readonly memoryTotalMb: number;
+  protected readonly models: DemoOllamaModel[];
+  protected readonly pulls: DemoOllamaPull[];
   private readonly onModelsChange: () => void;
   private tickedAt = Date.now();
 
@@ -293,7 +294,22 @@ export class DemoOllama {
     }
   }
 
-  private model(name: string): DemoOllamaModel {
+  /** The settings the server runs with, as a test's result stores them. */
+  ollamaTestSettings(version: string): AiTestEngineSettings {
+    return {
+      version,
+      keep_alive: this.keepAlive,
+      context_length: this.contextLength,
+      agents: null,
+      gpus: this.machineGpus
+        .filter((gpu, place) => this.isGpuUsed(gpu, place))
+        .map((gpu) => gpu.name),
+      expert: [],
+      extra_parameters: "",
+    };
+  }
+
+  protected model(name: string): DemoOllamaModel {
     const model = this.models.find((held) => held.name === name);
     if (model === undefined) {
       throw new DemoRefusal("ollama_model_unknown", { name });
@@ -301,17 +317,22 @@ export class DemoOllama {
     return model;
   }
 
-  private finishLoad(model: DemoOllamaModel): void {
+  /** What a model takes in memory once loaded. */
+  protected modelMemory(model: DemoOllamaModel): number {
+    return memoryOf(model.sizeBytes);
+  }
+
+  protected finishLoad(model: DemoOllamaModel): void {
     if (!model.isLoading || !this.models.includes(model)) {
       return;
     }
     model.isLoading = false;
     model.isLoaded = true;
-    model.vramBytes = Math.min(memoryOf(model.sizeBytes), this.gpuRoom());
+    model.vramBytes = Math.min(this.modelMemory(model), this.gpuRoom());
   }
 
   /** Whether the server uses the GPU at a place, by the stored settings. */
-  private isGpuUsed(gpu: DeviceGpuInfo, place: number): boolean {
+  protected isGpuUsed(gpu: DeviceGpuInfo, place: number): boolean {
     const held = this.gpus?.[place];
     return (
       this.gpus === null ||
@@ -320,7 +341,7 @@ export class DemoOllama {
   }
 
   /** What the used GPUs can give the models, in bytes. */
-  private usedGpuSpace(): number {
+  protected usedGpuSpace(): number {
     return this.machineGpus.reduce(
       (sum, gpu, place) =>
         sum + (this.isGpuUsed(gpu, place) ? gpuSpace(gpu) : 0),
@@ -329,7 +350,7 @@ export class DemoOllama {
   }
 
   /** What the used GPUs have left for one more model, in bytes. */
-  private gpuRoom(): number {
+  protected gpuRoom(): number {
     return Math.max(0, this.usedGpuSpace() - this.loadedVram());
   }
 
@@ -374,8 +395,7 @@ export class DemoOllama {
     }
     const offGpu = this.models.reduce(
       (sum, model) =>
-        sum +
-        (model.isLoaded ? memoryOf(model.sizeBytes) - model.vramBytes : 0),
+        sum + (model.isLoaded ? this.modelMemory(model) - model.vramBytes : 0),
       0,
     );
     const percent = metrics.memory_percent;
@@ -404,7 +424,7 @@ export class DemoOllama {
         modified_at: model.modifiedAt,
         is_loaded: model.isLoaded,
         is_loading: model.isLoading,
-        memory_bytes: model.isLoaded ? memoryOf(model.sizeBytes) : 0,
+        memory_bytes: model.isLoaded ? this.modelMemory(model) : 0,
         vram_bytes: model.isLoaded ? model.vramBytes : 0,
         context_length: model.isLoaded
           ? Math.min(this.contextLength, model.trainedContext)
