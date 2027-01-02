@@ -98,11 +98,23 @@ jobs:
   go_programs:
     name: Go programs (${{ matrix.target }})
     needs: [version]
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
-        target: [linux-amd64, linux-arm64, windows-amd64, darwin-arm64, darwin-amd64]
+        include:
+          - target: linux-amd64
+            runner: ubuntu-24.04
+          - target: linux-arm64
+            runner: ubuntu-24.04
+          - target: windows-amd64
+            runner: ubuntu-24.04
+          # The gateway's plugins link Apple's own libraries, which only a
+          # Mac has.
+          - target: darwin-arm64
+            runner: macos-15
+          - target: darwin-amd64
+            runner: macos-15
     steps:
       - uses: actions/checkout@v7
 
@@ -112,6 +124,11 @@ jobs:
           cache-dependency-path: |
             transport/go.sum
             agent/sshserver/go.sum
+            third_party/cliproxyapi/go.sum
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
 
       - run: python3 packaging/build/build_transport.py --target ${{ matrix.target }} --output-dir dist
 
@@ -120,13 +137,16 @@ jobs:
       - if: hashFiles('agent/sshserver/go.mod') != ''
         run: python3 packaging/build/build_ssh_server.py --target ${{ matrix.target }} --output-dir dist
 
+      # The AI gateway's plugins, into dist/go/<target>/plugins/.
+      - run: python3 packaging/build/build_gateway_plugin.py --target ${{ matrix.target }} --output-dir dist
+
       # The known vulnerabilities each of Neutrino's built programs carries
       # (design/security/review.md, "The tools"); the draft waits for it.
       # Tailscale's two programs are its pinned release, whose notices are
       # read at each release.
       - name: govulncheck on the built programs
         run: |
-          for program in dist/go/${{ matrix.target }}/neutrino_*; do
+          for program in dist/go/${{ matrix.target }}/neutrino_* dist/go/${{ matrix.target }}/plugins/*; do
             go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 -mode binary "$program"
           done
 

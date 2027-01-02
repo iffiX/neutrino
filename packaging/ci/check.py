@@ -52,7 +52,9 @@ The targets:
   setup --json`` sets a ``server`` hub up with the runner's account as the
   machine's default, given a password set before the install, and installs
   its local agent, the
-  service runs, the panel answers ``/api/hub/display``, and the hub's rules
+  service runs, the panel answers ``/api/hub/display``, the AI gateway runs
+  every plugin of the package, each answered by ``/api/hub/ai/gateway`` as on
+  and without a fault, and the hub's rules
   hold ``neutrino_hub_panel_http`` and no ``neutrino_hub_setup``; ``nhub
   stop``, the hub and its agent are removed with no rule of the hub's left,
   and ``install.ps1`` installs the same file again from a directory up to
@@ -66,7 +68,9 @@ The targets:
 - ``linux``: a hub, agent or client .deb, .rpm or Arch package installs in a
   fresh container of its family and its command answers ``--version``; the
   hub's install prints the setup wizard's address with its token, its
-  carried ``frpc --version`` answers the pinned version, and its
+  carried ``frpc --version`` answers the pinned version, its AI gateway runs
+  every plugin of the package at the package's version
+  (``check_gateway_plugins.py``), and its
   agent cache holds the agent package of its own family and machine alone,
   none for Arch; the agent's RustDesk is at
   ``/usr/lib/neutrino/agent/rustdesk/rustdesk``, and no RustDesk unit and
@@ -202,6 +206,8 @@ CHECK_RESCUES: list = []
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INSTALL_SCRIPTS_DIR = REPO_ROOT / "packaging" / "install"
+# The check of the plugins, mounted into the container of a hub package.
+PLUGINS_CHECK = Path(__file__).resolve().parent / "check_gateway_plugins.py"
 
 # --- Windows ---
 PROGRAM_FILES = Path(os.environ.get("ProgramFiles", "C:/Program Files"))
@@ -449,6 +455,17 @@ HUB_FRPC_PATHS = {
     "windows": str(HUB_WINDOWS_FOLDER / "bin" / "frpc.exe"),
 }
 HUB_FRPC_LINE = "frpc: "
+
+# The check of the AI gateway's plugins in a Linux hub package, run by the
+# package's own interpreter, and what its answer starts with.
+HUB_PLUGINS_CHECK = "/package_checks/check_gateway_plugins.py"
+HUB_PLUGINS_LINE = "the gateway runs "
+HUB_LINUX_PYTHON = "/opt/neutrino/hub/python/bin/python"
+HUB_LINUX_GATEWAY = "/opt/neutrino/hub/bin/cli-proxy-api"
+HUB_LINUX_PLUGINS = "/opt/neutrino/hub/bin/plugins"
+# The panel's sign-in and the AI gateway's status on a machine the check set up.
+HUB_LOGIN_URL = "http://127.0.0.1:8080/api/hub/auth/login"
+HUB_GATEWAY_URL = "http://127.0.0.1:8080/api/hub/ai/gateway"
 # The Go programs each package carries under its ``bin``, by system: every
 # one answers ``--version`` with the package's version. The prefix is what
 # the Linux container lists each one's answer under.
@@ -1582,10 +1599,13 @@ def check_hub_windows(msi: Path) -> None:
     _wait_for_wizard()
     _check_hub_windows_rules("before setup", present=(HUB_WINDOWS_SETUP_RULE,))
 
-    _set_up_hub([str(nhub)], account=account, account_password=account_password)
+    password = _set_up_hub(
+        [str(nhub)], account=account, account_password=account_password
+    )
     if not _wait_for_service(HUB_WINDOWS_SERVICE, is_running=True):
         raise SystemExit("the hub's service is not running after setup")
     _wait_for_panel()
+    check_hub_plugins(password, "windows")
     _check_hub_windows_rules(
         "after setup",
         present=(HUB_WINDOWS_PANEL_RULE,),
@@ -1707,11 +1727,12 @@ def check_hub_macos(pkg: Path) -> None:
     _check_hub_macos_entry()
     _wait_for_wizard()
 
-    _set_up_hub(["sudo", HUB_MACOS_COMMAND], account=getpass.getuser())
+    password = _set_up_hub(["sudo", HUB_MACOS_COMMAND], account=getpass.getuser())
     job = _answer(["sudo", "launchctl", "print", HUB_MACOS_JOB])
     if "state = running" not in job:
         raise SystemExit(f"{HUB_MACOS_JOB} is not running after setup")
     _wait_for_panel()
+    check_hub_plugins(password, "darwin")
     _sudo([HUB_MACOS_COMMAND, "stop", "--yes"])
 
     for job_name in (HUB_MACOS_JOB, AGENT_MACOS_JOB):
@@ -1792,6 +1813,7 @@ def check_linux(package: Path) -> None:
             f" | sed 's/^/{HUB_AGENT_CACHE_LINE}/'"
             f" && frpc_version=$({HUB_FRPC_PATHS['linux']} --version)"
             f' && echo "{HUB_FRPC_LINE}$frpc_version"'
+            f" && {hub_plugins_command()}"
         )
     if command == LINUX_COMMANDS["neutrino-agent"]:
         script += f" && {AGENT_LINUX_RUSTDESK_CHECK}"
@@ -1813,6 +1835,8 @@ def check_linux(package: Path) -> None:
             LINUX_PLATFORMS[machine],
             "-v",
             f"{package}:{inside}:ro",
+            "-v",
+            f"{PLUGINS_CHECK}:{HUB_PLUGINS_CHECK}:ro",
             image,
             "sh",
             "-c",
@@ -1855,11 +1879,76 @@ def check_linux(package: Path) -> None:
             if line.startswith(HUB_FRPC_LINE)
         ]
         check_frpc(frpc[0] if frpc else "")
+        plugins = [
+            line
+            for line in result.stdout.splitlines()
+            if line.startswith(HUB_PLUGINS_LINE)
+        ]
+        if not plugins:
+            raise SystemExit("the gateway named no plugin it runs")
+        print(plugins[0])
         version = result.stdout.strip().splitlines()[-2]
     else:
         version = result.stdout.strip().splitlines()[-1]
         print(f"{command} {version}")
     check_go_program_lines(match.group(1), result.stdout, version)
+
+
+def hub_plugins_command() -> str:
+    """The shell command that checks a Linux hub package's plugins.
+
+    Returns:
+        The command, for a container the package is installed in.
+    """
+    ids = " ".join(f"--id {plugin}" for plugin in hub_assets.plugin_ids())
+    return (
+        f"{HUB_LINUX_PYTHON} {HUB_PLUGINS_CHECK} installed"
+        f" --program {HUB_LINUX_GATEWAY} --plugin-dir {HUB_LINUX_PLUGINS}"
+        f" --version $(nhub --version | awk '{{print $NF}}') {ids}"
+    )
+
+
+def check_hub_plugins(password: str, system: str) -> None:
+    """The AI gateway of a hub that was set up runs every plugin of the package.
+
+    Args:
+        password: The panel's password.
+        system: ``windows`` or ``darwin``, this machine's.
+
+    Raises:
+        SystemExit: When a plugin is missing from the panel's answer, is off,
+            or has a fault, the panel does not answer in time, or the plugins'
+            folder holds other files than the package's.
+    """
+    wanted = [
+        {"key": key, "is_enabled": True, "fault": None}
+        for key in hub_assets.plugin_keys()
+    ]
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+    sign_in = urllib.request.Request(
+        HUB_LOGIN_URL,
+        json.dumps({"password": password}).encode(),
+        {"Content-Type": "application/json"},
+    )
+    opener.open(sign_in, timeout=30).close()
+    deadline = time.monotonic() + HUB_PANEL_WAIT_S
+    while True:
+        with opener.open(HUB_GATEWAY_URL, timeout=60) as response:
+            answer = json.load(response)
+        if answer.get("is_active") and answer.get("plugins") == wanted:
+            print(f"the gateway runs {', '.join(hub_assets.plugin_keys())}")
+            break
+        if time.monotonic() >= deadline:
+            raise SystemExit(
+                f"the gateway is active: {answer.get('is_active')}, and its plugins "
+                f"are {answer.get('plugins')}, not {wanted}"
+            )
+        time.sleep(HUB_PANEL_POLL_S)
+    folder = Path(HUB_FRPC_PATHS[system]).parent / hub_assets.plugin_folder_name()
+    held = sorted(path.name for path in folder.iterdir())
+    carried = sorted(hub_assets.plugin_folder_files(system))
+    if held != carried or not all(path.is_file() for path in folder.iterdir()):
+        raise SystemExit(f"{folder} holds {held}, not {carried} alone")
 
 
 def check_go_programs(package: str, os_name: str, version: str) -> None:
@@ -1950,13 +2039,16 @@ def hub_agent_cache(name: str) -> list:
     return [name.replace("neutrino-hub", "neutrino-agent", 1)]
 
 
-def _set_up_hub(nhub: list, *, account: str, account_password: str = "") -> None:
+def _set_up_hub(nhub: list, *, account: str, account_password: str = "") -> str:
     """Run ``nhub setup`` with the answers of a server hub.
 
     Args:
         nhub: The command that runs nhub, as root.
         account: The runner's account, the machine's default account.
         account_password: Its password on Windows; empty elsewhere.
+
+    Returns:
+        The panel's password.
 
     Raises:
         SystemExit: When setup fails.
@@ -1976,6 +2068,7 @@ def _set_up_hub(nhub: list, *, account: str, account_password: str = "") -> None
         result = subprocess.run([*nhub, "setup", "--json", str(path)])
     if result.returncode != 0:
         raise SystemExit(f"nhub setup exited {result.returncode}")
+    return answers["password"]
 
 
 def _wait_for_wizard() -> None:

@@ -183,7 +183,9 @@ def test_a_poll_pops_maps_and_folds(collector, monkeypatch, tmp_path):
 
     monkeypatch.setattr(collector_module.httpx, "get", fake_get)
     assert collector.poll_once() == 2
-    assert seen["url"] == "http://127.0.0.1:18317/v0/management/usage-queue"
+    assert (
+        seen["url"] == "http://127.0.0.1:18317/v8/management/observability/usage/queue"
+    )
     assert seen["headers"] == {"authorization": "Bearer mk-test"}
     assert seen["params"] == {"count": 1000}
 

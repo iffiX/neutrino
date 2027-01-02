@@ -154,6 +154,10 @@ export function AiPage() {
     (plugin) =>
       (pluginDraft[plugin.key] ?? plugin.is_enabled) !== plugin.is_enabled,
   );
+  // A plugin that turns off ends the answers it is sending.
+  const isPluginTurnedOff = (view.plugins ?? []).some(
+    (plugin) => plugin.is_enabled && pluginDraft[plugin.key] === false,
+  );
   const isSettingsDirty = isPortDirty || isPluginsDirty;
   const hasToday =
     view.requests_today !== undefined || view.tokens_today !== undefined;
@@ -179,7 +183,7 @@ export function AiPage() {
       status.setData(
         await apiPost<CliproxyApiStatusView>("/hub/ai/gateway/set", {
           listen_port: port,
-          plugins,
+          plugins: plugins.map(({ key, is_enabled }) => ({ key, is_enabled })),
         }),
       );
       setPluginDraft({});
@@ -456,20 +460,26 @@ export function AiPage() {
             <span className="field_label">{t("ui.ai.plugins")}</span>
             <div className="ai_plugins">
               {plugins.map((plugin) => (
-                <ToggleSwitch
-                  key={plugin.key}
-                  isOn={plugin.is_enabled}
-                  label={t(`ui.ai.plugin_${plugin.key}`)}
-                  description={t(`ui.ai.plugin_${plugin.key}_about`)}
-                  isDisabled={isBusy}
-                  onChange={(isOn) => {
-                    setPluginDraft((draft) => ({
-                      ...draft,
-                      [plugin.key]: isOn,
-                    }));
-                    setSettingsNotice(null);
-                  }}
-                />
+                <div key={plugin.key} className="ai_plugin">
+                  <ToggleSwitch
+                    isOn={plugin.is_enabled}
+                    label={t(`ui.ai.plugin_${plugin.key}`)}
+                    description={t(`ui.ai.plugin_${plugin.key}_about`)}
+                    isDisabled={isBusy}
+                    onChange={(isOn) => {
+                      setPluginDraft((draft) => ({
+                        ...draft,
+                        [plugin.key]: isOn,
+                      }));
+                      setSettingsNotice(null);
+                    }}
+                  />
+                  {plugin.fault !== null && (
+                    <span className="field_error" role="alert">
+                      {describeCode(plugin.fault)}
+                    </span>
+                  )}
+                </div>
               ))}
             </div>
           </div>
@@ -483,10 +493,16 @@ export function AiPage() {
             isPortValid
               ? isPortDirty
                 ? t("ui.ai.port_apply_hint")
-                : undefined
+                : t("ui.ai.plugins_apply_hint")
               : t("ui.ai.port_range_hint", { low: PORT_MIN, high: PORT_MAX })
           }
-          warning={isPortDirty ? t("ui.ai.port_apply_warning") : undefined}
+          warning={
+            isPortDirty
+              ? t("ui.ai.port_apply_warning")
+              : isPluginTurnedOff
+                ? t("ui.ai.plugins_apply_warning")
+                : undefined
+          }
           error={settingsError}
           notice={settingsNotice}
           onReset={() => {

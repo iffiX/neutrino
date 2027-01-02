@@ -26,6 +26,7 @@ from neutrino_hub.modules.cliproxyapi.constants import CLIPROXYAPI_LOGIN_KINDS
 from neutrino_hub.modules.cliproxyapi.management_key import resolve_management_key
 from neutrino_hub.modules.cliproxyapi.ops import (
     CliproxyApiConfigApplier,
+    carried_plugins,
     load_config,
     load_module_keys,
     save_config,
@@ -77,6 +78,7 @@ from neutrino_hub.web.models import (
     CliproxyApiLoginStart,
     CliproxyApiLoginStateView,
     CliproxyApiLoginView,
+    CliproxyApiPluginView,
     CliproxyApiSettingsUpdate,
     CliproxyApiStatusView,
     CliproxyApiThreadTurnsView,
@@ -292,12 +294,12 @@ def _push_key_holder(runtime: PanelRuntime, key_id: str) -> None:
 def update_settings(
     request: CliproxyApiSettingsUpdate, runtime: PanelRuntime = Depends(get_runtime)
 ) -> CliproxyApiStatusView:
-    """Change the listen port, the default model, or both.
+    """Change the listen port, the plugins' switches and the default model.
 
-    A new port renders and restarts the gateway. A new default model restarts
-    nothing: every online machine whose state changes is handed its state,
-    and the published list is composed again, whose ``ai`` entry carries the
-    model to the clients.
+    A new port renders and restarts the gateway. A switch that moved is read
+    by the running gateway. A new default model restarts nothing: every online
+    machine whose state changes is handed its state, and the published list is
+    composed again, whose ``ai`` entry carries the model to the clients.
 
     Args:
         request: The settings sent; one left out keeps what is stored.
@@ -307,7 +309,8 @@ def update_settings(
         The state after the change.
 
     Raises:
-        HTTPException: 400 when the settings do not validate, and
+        HTTPException: 400 when the settings do not validate,
+            ``plugin_unknown`` for a plugin the table does not have, and
             ``model_not_served`` for a default model the gateway does not
             serve.
     """
@@ -319,8 +322,18 @@ def update_settings(
         )
     with CONFIG_WRITE_LOCK:
         config = load_config()
-        if request.listen_port is not None:
+        is_port_moved = request.listen_port not in (None, config.listen_port)
+        if is_port_moved:
             config.listen_port = request.listen_port
+        try:
+            is_switch_moved = config.switch_plugins(
+                {plugin.key: plugin.is_enabled for plugin in request.plugins or []}
+            )
+        except KeyError as error:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={"code": "plugin_unknown", "params": {"key": error.args[0]}},
+            ) from error
         if model is not None:
             config.default_model = model
         try:
@@ -334,8 +347,10 @@ def update_settings(
                 },
             ) from error
         save_config(config)
-    if request.listen_port is not None:
+    if is_port_moved:
         _apply_quietly()
+    elif is_switch_moved:
+        _apply_plugins_quietly()
     if model is not None:
         runtime.hand_on_gateway_change()
     return _status()
@@ -662,6 +677,28 @@ def _apply_quietly() -> None:
         return
 
 
+def _apply_plugins_quietly() -> None:
+    """Hand the gateway the plugins' switches; the status reflects failures."""
+    try:
+        CliproxyApiConfigApplier().apply_plugins()
+    except ValueError:
+        return
+
+
+def _plugin_views(config, *, is_active: bool) -> list[CliproxyApiPluginView]:
+    """Each plugin whose library this hub has, with its switch and its fault."""
+    loaded = _account_client().loaded_plugins() if is_active else None
+    views = []
+    for plugin in carried_plugins():
+        view = CliproxyApiPluginView(
+            key=plugin.key, is_enabled=config.is_plugin_enabled(plugin)
+        )
+        if view.is_enabled and loaded is not None and not loaded.get(plugin.id):
+            view.fault = ApplyChange(code="plugin_not_loaded")
+        views.append(view)
+    return views
+
+
 def _status() -> CliproxyApiStatusView:
     applier = CliproxyApiConfigApplier()
     config = load_config()
@@ -699,6 +736,7 @@ def _status() -> CliproxyApiStatusView:
             DesiredStateStore(),
             [device.id for device in DeviceRegistry().all_stored()],
         ),
+        plugins=_plugin_views(config, is_active=service.is_active),
     )
 
 
@@ -748,7 +786,7 @@ def _device_names() -> dict[str, str]:
 
 
 def _thread_turns(accounts: list[CliproxyApiAccount]) -> dict:
-    """The Claude accounts' counted turns by token file, empty while the gateway plugin is off."""
+    """The Claude accounts' counted turns by token file, empty while the incremental plugin is off."""
     held = read_thread_turns()
     turns = {
         account.name: held[account.name]

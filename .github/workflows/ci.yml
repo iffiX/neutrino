@@ -498,7 +498,7 @@ jobs:
           go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
           go test -race ./...
 
-      - name: AI gateway plugin
+      - name: AI gateway plugins
         working-directory: third_party/cliproxyapi
         run: |
           go mod tidy -diff
@@ -543,6 +543,19 @@ jobs:
             python3 packaging/build/build_tailscale.py --target "$target" --output-dir dist
           done
 
+      # Every plugin this tree holds, with one no package carries, loads into
+      # the pinned gateway beside the others
+      # (design/third_party/cliproxyapi.md, "The checks").
+      - name: the AI gateway's plugins build and work together
+        run: |
+          for target in linux-amd64 linux-arm64 windows-amd64; do
+            python3 packaging/build/build_gateway_plugin.py --target "$target" --output-dir dist
+          done
+          python3 packaging/build/build_gateway_plugin.py --target linux-amd64 \
+            --command neutrino_schema_guard --output-dir dist
+          python3 packaging/ci/check_gateway_plugins.py together \
+            --plugin-dir dist/go/linux-amd64/plugins
+
       # A push that changes a parser, a fuzz target or its seeds runs every
       # fuzz target for 10 seconds (design/security/review.md, "Fuzz
       # targets"); a run with no earlier commit to compare runs them too.
@@ -575,10 +588,10 @@ jobs:
             agent/sshserver/session/environment.go
             client/android/engine/control_channel.go
             client/android/engine/control_message.go
-            third_party/cliproxyapi/guard/schema_guard.go
+            third_party/cliproxyapi/incremental/thread/content_digest.go
+            third_party/cliproxyapi/incremental/thread/message_digest.go
             third_party/cliproxyapi/jsonscan/scanner.go
-            third_party/cliproxyapi/thread/content_digest.go
-            third_party/cliproxyapi/thread/message_digest.go
+            third_party/cliproxyapi/schemaguard/schema_guard.go
         run: |
           if [ -n "$BEFORE" ] && git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
             changed="$(git diff --name-only "$BEFORE" HEAD | sed 's/_test\.go$/.go/')"

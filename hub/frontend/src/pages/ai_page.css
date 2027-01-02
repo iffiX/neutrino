@@ -344,10 +344,12 @@
   background: var(--color-bg);
 }
 
-.ai_plugins > .toggle_switch {
+.ai_plugin {
+  display: grid;
+  gap: 4px;
   padding: 12px 16px;
 }
 
-.ai_plugins > .toggle_switch + .toggle_switch {
+.ai_plugin + .ai_plugin {
   border-top: 1px solid var(--color-border);
 }

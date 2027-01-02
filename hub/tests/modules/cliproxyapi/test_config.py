@@ -5,11 +5,16 @@ import json
 import pytest
 
 import neutrino_hub.utils.json_file
+from neutrino_hub.modules.cliproxyapi import config as config_module
 from neutrino_hub.modules.cliproxyapi.config import (
     CliproxyApiClientKey,
     CliproxyApiConfig,
 )
 from neutrino_hub.modules.cliproxyapi.ops import load_config, save_config
+from neutrino_hub.modules.cliproxyapi.plugins import (
+    CliproxyApiPlugin,
+    no_settings,
+)
 from neutrino_hub.exceptions import VaultLockedError
 from neutrino_hub.utils.json_file import write_config
 from tests.conftest import unlock_vault
@@ -114,3 +119,67 @@ def test_the_default_model_is_kept_in_the_file_while_the_gateway_does_not_serve_
     assert stored["default_model"] == "m9"
     assert load_config().default_model == "m9"
     assert load_config().resolved_default_model(["m1"]) == "m1"
+
+
+@pytest.fixture()
+def two_plugins(monkeypatch):
+    """A plugin that is on by default and one that is off."""
+    rows = tuple(
+        CliproxyApiPlugin(
+            key=key,
+            priority=priority,
+            is_enabled_by_default=is_enabled,
+            configure=no_settings,
+        )
+        for key, priority, is_enabled in (("first", 2, True), ("second", 1, False))
+    )
+    monkeypatch.setattr(config_module, "CLIPROXYAPI_PLUGINS", rows)
+    return rows
+
+
+def test_a_file_that_names_no_plugin_gives_each_its_default(box, two_plugins):
+    """An upgrade from a version with no plugin reads such a file."""
+    write_config(CONFIG_RELATIVE, {"listen_port": 8317, "client_keys": []})
+
+    loaded = load_config()
+
+    assert [loaded.is_plugin_enabled(row) for row in two_plugins] == [True, False]
+    assert loaded.to_dict()["plugins"] == {}
+
+
+def test_the_switches_moved_are_all_the_file_holds(box, two_plugins):
+    config = load_config()
+
+    assert config.switch_plugins({"first": True, "second": False}) is False
+    assert config.switch_plugins({"first": False, "second": False}) is True
+    save_config(config)
+
+    stored = json.loads((box / CONFIG_RELATIVE).read_text(encoding="utf-8"))
+    assert stored["plugins"] == {"first": {"is_enabled": False}}
+    assert [load_config().is_plugin_enabled(row) for row in two_plugins] == [
+        False,
+        False,
+    ]
+    assert config.switch_plugins({"first": True}) is True
+    assert config.to_dict()["plugins"] == {"first": {"is_enabled": True}}
+
+
+@pytest.mark.parametrize(
+    "held",
+    [None, [], {"gone": {"is_enabled": False}}, {"first": False}, {"first": {}}],
+)
+def test_a_switch_that_is_not_the_table_s_is_dropped(box, two_plugins, held):
+    write_config(CONFIG_RELATIVE, {"listen_port": 8317, "plugins": held})
+
+    loaded = load_config()
+
+    assert loaded.plugin_switches == {}
+    assert loaded.to_dict()["plugins"] == {}
+
+
+def test_a_key_the_table_does_not_have_moves_nothing(two_plugins):
+    config = CliproxyApiConfig()
+
+    with pytest.raises(KeyError):
+        config.switch_plugins({"first": False, "gone": True})
+    assert config.plugin_switches == {}

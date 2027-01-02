@@ -1,8 +1,10 @@
-package guard
+package schemaguard
 
 import "errors"
 
 var (
+	// ErrConfigInvalid reports a configuration the plugin cannot read.
+	ErrConfigInvalid = errors.New("plugin configuration is invalid")
 	// ErrRuleNoModel reports a rule that names no model.
 	ErrRuleNoModel = errors.New("a rule names its models")
 	// ErrRuleNoLimit reports a rule that limits nothing.

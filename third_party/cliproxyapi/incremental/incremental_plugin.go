@@ -1,4 +1,4 @@
-package gateway
+package incremental
 
 import (
 	"encoding/json"
@@ -6,41 +6,44 @@ import (
 	"net/http"
 	"slices"
 	"strings"
-	"sync/atomic"
 
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"         // scan: allow
 	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2" // scan: allow
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"         // scan: allow
 
-	"github.com/iffiX/neutrino/third_party/cliproxyapi/guard"
-	"github.com/iffiX/neutrino/third_party/cliproxyapi/thread"
+	"github.com/iffiX/neutrino/third_party/cliproxyapi/incremental/thread"
+	"github.com/iffiX/neutrino/third_party/cliproxyapi/registration"
 )
 
-// GatewayPlugin answers every call the gateway makes to the plugin.
-type GatewayPlugin struct {
-	config    atomic.Pointer[pluginConfig]
+// IncrementalPlugin answers every call the gateway makes to the plugin.
+type IncrementalPlugin struct {
 	answers   *thread.AnswerStore
 	pauses    *thread.PauseStore
 	continued *ContinuedRequests
 }
 
-// NewGatewayPlugin returns a plugin with nothing kept and nothing enabled.
-func NewGatewayPlugin() *GatewayPlugin {
-	plugin := &GatewayPlugin{
+// NewIncrementalPlugin returns a plugin with nothing kept.
+func NewIncrementalPlugin() *IncrementalPlugin {
+	return &IncrementalPlugin{
 		answers:   thread.NewAnswerStore(thread.AnswerAgeMax, thread.AnswerCountMax),
 		pauses:    thread.NewPauseStore(thread.PauseCountMax),
 		continued: NewContinuedRequests(continuedRequestsMax),
 	}
-	plugin.config.Store(&pluginConfig{})
-	return plugin
 }
 
 // Handle answers one call. It returns the plugin interface's own error for a
 // method the plugin does not register.
-func (p *GatewayPlugin) Handle(call *wire.Call) (*wire.Result, error) {
+func (p *IncrementalPlugin) Handle(call *wire.Call) (*wire.Result, error) {
 	switch call.Method() {
 	case pluginabi.MethodPluginRegister, pluginabi.MethodPluginReconfigure:
-		return p.register(call)
+		return registration.NewAnswer(PluginName, registration.Capabilities{
+			ModelRouter:           true,
+			Executor:              true,
+			ExecutorModelScope:    "static",
+			ExecutorInputFormats:  []string{formatClaude},
+			ExecutorOutputFormats: []string{formatClaude},
+			ManagementAPI:         true,
+		}), nil
 	case pluginabi.MethodPluginQuiesce:
 		return nil, nil
 	case pluginabi.MethodExecutorIdentifier:
@@ -49,10 +52,6 @@ func (p *GatewayPlugin) Handle(call *wire.Call) (*wire.Result, error) {
 		return p.route(call)
 	case pluginabi.MethodExecutorExecuteStream:
 		return p.executeStream(call)
-	case pluginabi.MethodRequestInterceptBefore:
-		return p.intercept(call)
-	case pluginabi.MethodRequestInterceptAfter:
-		return &wire.Result{Data: pluginapi.RequestInterceptResponse{}}, nil
 	case pluginabi.MethodManagementRegister:
 		return &wire.Result{Data: managementAnswer{Routes: []pluginapi.ManagementRoute{
 			{Method: http.MethodGet, Path: continuedRequestsPath},
@@ -60,42 +59,11 @@ func (p *GatewayPlugin) Handle(call *wire.Call) (*wire.Result, error) {
 	case pluginabi.MethodManagementHandle:
 		return p.listContinued()
 	}
-	return nil, pluginabi.NewError("unknown_method", "unknown method: "+call.Method())
-}
-
-func (p *GatewayPlugin) register(call *wire.Call) (*wire.Result, error) {
-	var request lifecycleCall
-	if err := call.Decode(&request); err != nil {
-		return nil, fmt.Errorf("decode registration: %w", err)
-	}
-	config, err := readPluginConfig(request.ConfigYAML)
-	if err != nil {
-		return nil, err
-	}
-	p.config.Store(&config)
-	return &wire.Result{Data: pluginRegistration{
-		SchemaVersion: schemaVersion,
-		Metadata: pluginapi.Metadata{
-			Name:             PluginName,
-			Version:          Version,
-			Author:           "Neutrino",
-			GitHubRepository: "https://github.com/iffiX/neutrino",
-		},
-		Capabilities: pluginCapabilities{
-			ModelRouter:                     config.Thread.IsEnabled,
-			Executor:                        config.Thread.IsEnabled,
-			ExecutorModelScope:              "static",
-			ExecutorInputFormats:            []string{formatClaude},
-			ExecutorOutputFormats:           []string{formatClaude},
-			RequestInterceptor:              len(config.Guard.Rules) > 0,
-			RequestInterceptorOmitBodyAfter: true,
-			ManagementAPI:                   config.Thread.IsEnabled,
-		},
-	}}, nil
+	return nil, registration.UnknownMethod(call)
 }
 
 // listContinued answers the plugin's one management route.
-func (p *GatewayPlugin) listContinued() (*wire.Result, error) {
+func (p *IncrementalPlugin) listContinued() (*wire.Result, error) {
 	body, err := json.Marshal(continuedRequestsBody{Requests: p.continued.List()})
 	if err != nil {
 		return nil, fmt.Errorf("encode continued requests: %w", err)
@@ -107,32 +75,10 @@ func (p *GatewayPlugin) listContinued() (*wire.Result, error) {
 	}}, nil
 }
 
-// intercept refuses a request that breaks a guard rule of its model.
-func (p *GatewayPlugin) intercept(call *wire.Call) (*wire.Result, error) {
-	var request pluginapi.RequestInterceptRequest
-	if err := call.Borrow(&request); err != nil {
-		return nil, fmt.Errorf("decode request: %w", err)
-	}
-	model := request.RequestedModel
-	if model == "" {
-		model = request.Model
-	}
-	refusal := guard.Inspect(p.config.Load().Guard.Rules, model, request.Body)
-	if refusal == nil {
-		return &wire.Result{Data: pluginapi.RequestInterceptResponse{}}, nil
-	}
-	return &wire.Result{Data: pluginapi.RequestInterceptResponse{
-		Terminate:       true,
-		StatusCode:      refusal.Status(),
-		ResponseHeaders: map[string][]string{"Content-Type": {"application/json"}},
-		ResponseBody:    refusal.Body(request.SourceFormat),
-	}}, nil
-}
-
 // route takes a turn of Claude Code when a thread can carry it, no pause of
 // its model runs, and every account that serves the model is one at Anthropic.
 // The gateway answers every other request as it does without the plugin.
-func (p *GatewayPlugin) route(call *wire.Call) (*wire.Result, error) {
+func (p *IncrementalPlugin) route(call *wire.Call) (*wire.Result, error) {
 	unhandled := &wire.Result{Data: pluginapi.ModelRouteResponse{}}
 	var request routeCall
 	if err := call.Borrow(&request); err != nil {

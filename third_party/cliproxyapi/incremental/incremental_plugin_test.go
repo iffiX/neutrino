@@ -1,4 +1,4 @@
-package gateway
+package incremental
 
 import (
 	"encoding/json"
@@ -12,6 +12,8 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi"         // scan: allow
 	wire "github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2" // scan: allow
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"         // scan: allow
+
+	"github.com/iffiX/neutrino/third_party/cliproxyapi/registration"
 )
 
 const testModel = "claude-opus-5-6"
@@ -22,7 +24,7 @@ const testReview = `[{"type":"dangerous_tool_use","status":{"type":"available","
 // testHost plays the gateway: it answers the plugin's calls and keeps what
 // the plugin sent to the vendor and to the tool.
 type testHost struct {
-	plugin   *GatewayPlugin
+	plugin   *IncrementalPlugin
 	accounts []pluginapi.HostAuthFileEntry
 	models   []pluginapi.HostAuthModels
 	// fault returns the error of the nth request to the vendor, or nil.
@@ -44,18 +46,18 @@ type testHost struct {
 	closed chan string
 }
 
-func newTestHost(t *testing.T, config string) *testHost {
+func newTestHost(t *testing.T) *testHost {
 	t.Helper()
 	host := &testHost{
-		plugin:   NewGatewayPlugin(),
+		plugin:   NewIncrementalPlugin(),
 		accounts: []pluginapi.HostAuthFileEntry{{AuthIndex: "1", Provider: "claude"}, {AuthIndex: "2", Provider: "codex"}},
 		models:   []pluginapi.HostAuthModels{{AuthIndex: "1", Models: []string{testModel}}, {AuthIndex: "2", Models: []string{"gpt"}}},
 		headers:  testHeaders,
 		events:   map[string][]string{},
 		closed:   make(chan string, 1),
 	}
-	var answer pluginRegistration
-	if err := host.call(pluginabi.MethodPluginRegister, lifecycleCall{ConfigYAML: []byte(config)}, &answer); err != nil {
+	var answer registration.Answer
+	if err := host.call(pluginabi.MethodPluginRegister, registration.Call{}, &answer); err != nil {
 		t.Fatal(err)
 	}
 	return host
@@ -219,10 +221,8 @@ func (h *testHost) kinds() string {
 	return strings.Join(out, " ")
 }
 
-const threadConfig = "thread: {is_enabled: true}"
-
 func TestNextTurnContinues(t *testing.T) {
-	host := newTestHost(t, threadConfig)
+	host := newTestHost(t)
 	if _, err := host.turn(t, "a"); err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestNextTurnContinues(t *testing.T) {
 }
 
 func TestAutoModeContinues(t *testing.T) {
-	host := newTestHost(t, threadConfig)
+	host := newTestHost(t)
 	manual, auto := host.headers, host.headers.Clone()
 	auto.Set("Anthropic-Beta", "claude-code-20250219,other,dangerous-tool-use-2026-09-03")
 	host.headers, host.safeguards = auto, `"safeguards":[{"classifier_context":{"live_cwd":"/a"}}],`
@@ -263,7 +263,7 @@ func TestTurnThatIsNotTheKeptOne(t *testing.T) {
 	for name, messages := range map[string][]string{
 		"another answer": {"a", "answer 2", "b"}, "another question": {"A", "answer 1", "b"}, "the same again": {"a"}, "a summary": {"s"},
 	} {
-		host := newTestHost(t, threadConfig)
+		host := newTestHost(t)
 		_, _ = host.turn(t, "a")
 		if _, err := host.turn(t, messages...); err != nil || host.kinds() != "create create" {
 			t.Errorf("%s: continued, %v", name, err)
@@ -272,7 +272,7 @@ func TestTurnThatIsNotTheKeptOne(t *testing.T) {
 }
 
 func TestContinuedRequestsAreListed(t *testing.T) {
-	host := newTestHost(t, threadConfig)
+	host := newTestHost(t)
 	if body := host.continued(t); body != `{"requests":[]}` {
 		t.Fatal(body)
 	}
@@ -300,17 +300,8 @@ func TestContinuedRequestsAreListed(t *testing.T) {
 	}
 }
 
-func TestManagementRouteFollowsThreads(t *testing.T) {
-	for config, isOffered := range map[string]bool{threadConfig: true, "{}": false} {
-		var answer pluginRegistration
-		if err := newTestHost(t, config).call(pluginabi.MethodPluginRegister, lifecycleCall{ConfigYAML: []byte(config)}, &answer); err != nil || answer.Capabilities.ManagementAPI != isOffered {
-			t.Errorf("%s: offered %t, %v", config, answer.Capabilities.ManagementAPI, err)
-		}
-	}
-}
-
 func TestAnswerIsContinuedOnce(t *testing.T) {
-	host := newTestHost(t, threadConfig)
+	host := newTestHost(t)
 	_, _ = host.turn(t, "a")
 	_, _ = host.turn(t, "a", "answer 1", "b")
 	_, _ = host.turn(t, "a", "answer 1", "b")
@@ -326,7 +317,7 @@ func TestRefusedContinuation(t *testing.T) {
 		}
 		return nil
 	}
-	host := newTestHost(t, threadConfig)
+	host := newTestHost(t)
 	host.fault = refusal
 	_, _ = host.turn(t, "a")
 	if _, err := host.turn(t, "a", "answer 1", "b"); err != nil || host.kinds() != "create continue create" {
@@ -341,7 +332,7 @@ func TestRefusedContinuation(t *testing.T) {
 }
 
 func TestRefusedThread(t *testing.T) {
-	host := newTestHost(t, threadConfig)
+	host := newTestHost(t)
 	host.fault = func(n int, body string) error {
 		if strings.Contains(body, `"thread"`) {
 			return pluginabi.NewError("x", "thread_unsupported_request", 400)
@@ -366,7 +357,7 @@ func TestFaultReachesTheTool(t *testing.T) {
 		"bad request":        {[]error{pluginabi.NewError("x", "bad", 400), pluginabi.NewError("x", "bad", 400), pluginabi.NewError("x", "bad", 400)}, "bad", "continue create plain"},
 		"lost, then limited": {[]error{pluginabi.NewError("x", "No thread state", 404), pluginabi.NewError("x", "limit", 429)}, "limit", "continue create"},
 	} {
-		host := newTestHost(t, threadConfig)
+		host := newTestHost(t)
 		_, _ = host.turn(t, "a")
 		host.kinds()
 		host.fault = func(n int, _ string) error { return test.faults[n-1] }
@@ -382,7 +373,7 @@ func TestFaultReachesTheTool(t *testing.T) {
 
 func TestBrokenAnswerIsNotKept(t *testing.T) {
 	for failure, isPaused := range map[string]bool{"connection lost": true, "context canceled": false} {
-		host := newTestHost(t, threadConfig)
+		host := newTestHost(t)
 		host.breaks = failure
 		if _, err := host.turn(t, "a"); err == nil || err.Error() != failure {
 			t.Fatalf("the tool got %v", err)
@@ -417,33 +408,13 @@ func TestRouteLeavesOthersAlone(t *testing.T) {
 		"a body not whole": {routeCall{SourceFormat: "claude", RequestedModel: testModel, Stream: true, Headers: testHeaders, Body: []byte(fine[:30])}, nil, false},
 	}
 	for name, test := range tests {
-		host := newTestHost(t, threadConfig)
+		host := newTestHost(t)
 		if test.change != nil {
 			test.change(host)
 		}
 		var route pluginapi.ModelRouteResponse
 		if err := host.call(pluginabi.MethodModelRoute, test.call, &route); err != nil || route.Handled != test.isHandled {
 			t.Errorf("%s: handled %t, %v", name, route.Handled, err)
-		}
-	}
-}
-
-func TestInterceptRefuses(t *testing.T) {
-	host := newTestHost(t, `guard: {rules: [{models: [qwen], pattern_depth_max: 1}]}`)
-	for model, isRefused := range map[string]bool{"qwen": true, "llama": false} {
-		var answer pluginapi.RequestInterceptResponse
-		request := pluginapi.RequestInterceptRequest{SourceFormat: "openai", RequestedModel: model, Body: []byte(`{"tools":[{"parameters":{"pattern":"((a))"}}]}`)}
-		if err := host.call(pluginabi.MethodRequestInterceptBefore, request, &answer); err != nil || answer.Terminate != isRefused {
-			t.Errorf("%s: %+v, %v", model, answer, err)
-		}
-	}
-}
-
-func TestConfigRefused(t *testing.T) {
-	for _, config := range []string{"thread: 1", "guard: {rules: [{models: [a]}]}", "guard: {rules: [{pattern_depth_max: 3}]}"} {
-		var answer pluginRegistration
-		if err := (&testHost{plugin: NewGatewayPlugin()}).call(pluginabi.MethodPluginRegister, lifecycleCall{ConfigYAML: []byte(config)}, &answer); err == nil || !strings.Contains(err.Error(), ErrConfigInvalid.Error()) {
-			t.Errorf("%s: %v", config, err)
 		}
 	}
 }

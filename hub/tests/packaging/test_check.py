@@ -192,6 +192,7 @@ def test_the_linux_hub_check_reads_the_address_from_nhub_open(
             "\n  Neutrino Hub installed. Set it up in a browser at:\n\n"
             "agent cache: neutrino-agent-0.5.0-1.x86_64.rpm\n"
             f"frpc: {FRP_VERSION}\n"
+            "the gateway runs neutrino-incremental 0.5.0\n"
             "go program: /opt/neutrino/hub/bin/neutrino_transport 0.5.0\n"
             "nhub 0.5.0\nhttp://10.0.0.2:8080/?token=abc\n",
             calls,
@@ -205,7 +206,13 @@ def test_the_linux_hub_check_reads_the_address_from_nhub_open(
     assert check.HUB_AGENT_CACHE_DIR in script
     assert (
         ' && frpc_version=$(/opt/neutrino/hub/bin/frpc --version) && echo "frpc: '
-        '$frpc_version" && echo "go program: /opt/neutrino/hub/bin/neutrino_transport '
+        '$frpc_version" && /opt/neutrino/hub/python/bin/python '
+        "/package_checks/check_gateway_plugins.py installed"
+        " --program /opt/neutrino/hub/bin/cli-proxy-api"
+        " --plugin-dir /opt/neutrino/hub/bin/plugins"
+        " --version $(nhub --version | awk '{print $NF}')"
+        " --id neutrino-incremental"
+        ' && echo "go program: /opt/neutrino/hub/bin/neutrino_transport '
         '$(/opt/neutrino/hub/bin/neutrino_transport --version)" && nhub --version'
         " && nhub open --print"
     ) in script
@@ -367,6 +374,7 @@ def test_the_linux_hub_check_fails_when_the_cache_holds_another_platform(
             "agent cache: neutrino-agent_0.5.0_amd64.deb\n"
             "agent cache: neutrino-agent-0.5.0-1.x86_64.rpm\n"
             f"frpc: {FRP_VERSION}\n"
+            "the gateway runs neutrino-incremental 0.5.0\n"
             "go program: /opt/neutrino/hub/bin/neutrino_transport 0.5.0\n"
             "nhub 0.5.0\nhttp://10.0.0.2:8080/?token=abc\n",
             calls,
@@ -376,6 +384,95 @@ def test_the_linux_hub_check_fails_when_the_cache_holds_another_platform(
     package.write_bytes(b"deb")
     with pytest.raises(SystemExit, match="agent cache holds"):
         check.check_linux(package)
+
+
+class _Panel:
+    """The panel of a hub that was set up: a sign-in, then its gateway answers."""
+
+    def __init__(self, *answers):
+        self.answers = list(answers)
+        self.asked = []
+
+    def open(self, request, timeout):
+        del timeout
+        self.asked.append(request)
+        body = self.answers.pop(0) if isinstance(request, str) else {}
+        return io.BytesIO(json.dumps(body).encode())
+
+
+def _gateway_answer(*, is_active=True, is_enabled=True, fault=None) -> dict:
+    row = {"key": "incremental", "is_enabled": is_enabled, "fault": fault}
+    return {"is_active": is_active, "plugins": [row]}
+
+
+@pytest.fixture()
+def plugin_folder(check, monkeypatch, tmp_path):
+    """The plugins' folder of a hub on a Mac, as its package left it."""
+    monkeypatch.setitem(check.HUB_FRPC_PATHS, "darwin", str(tmp_path / "bin/frpc"))
+    folder = tmp_path / "bin" / "plugins"
+    folder.mkdir(parents=True)
+    for name in (".shadow", "neutrino-incremental.dylib"):
+        (folder / name).write_bytes(b"")
+    return folder
+
+
+def test_the_hub_check_waits_until_the_gateway_runs_every_plugin(
+    check, monkeypatch, capsys, plugin_folder
+):
+    panel = _Panel(_gateway_answer(is_active=False), _gateway_answer())
+    monkeypatch.setattr(check.urllib.request, "build_opener", lambda *handlers: panel)
+    monkeypatch.setattr(check.time, "sleep", lambda seconds: None)
+
+    check.check_hub_plugins("pw-panel", "darwin")
+
+    sign_in, *reads = panel.asked
+    assert sign_in.full_url == "http://127.0.0.1:8080/api/hub/auth/login"
+    assert json.loads(sign_in.data) == {"password": "pw-panel"}
+    assert reads == ["http://127.0.0.1:8080/api/hub/ai/gateway"] * 2
+    said = capsys.readouterr().out
+    assert said == "the gateway runs incremental\n"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        _gateway_answer(fault={"code": "plugin_not_loaded", "params": {}}),
+        _gateway_answer(is_enabled=False),
+        {"is_active": True, "plugins": []},
+        {"is_active": True},
+    ],
+)
+def test_the_hub_check_fails_on_a_plugin_that_does_not_run(check, monkeypatch, answer):
+    monkeypatch.setattr(
+        check.urllib.request, "build_opener", lambda *handlers: _Panel(answer)
+    )
+    monkeypatch.setattr(check, "HUB_PANEL_WAIT_S", 0)
+
+    with pytest.raises(SystemExit) as failed:
+        check.check_hub_plugins("pw-panel", "darwin")
+    assert "pw-panel" not in str(failed.value)
+
+
+@pytest.mark.parametrize("change", ["copies", "other", "gone"])
+def test_the_hub_check_fails_on_a_plugin_folder_that_changed(
+    check, monkeypatch, plugin_folder, change
+):
+    """The gateway's folder of copies in place of the empty file, a file more
+    and a file less."""
+    if change == "other":
+        (plugin_folder / "x").write_bytes(b"")
+    else:
+        (plugin_folder / ".shadow").unlink()
+    if change == "copies":
+        (plugin_folder / ".shadow").mkdir()
+    monkeypatch.setattr(
+        check.urllib.request,
+        "build_opener",
+        lambda *handlers: _Panel(_gateway_answer()),
+    )
+
+    with pytest.raises(SystemExit, match="alone"):
+        check.check_hub_plugins("pw-panel", "darwin")
 
 
 def test_the_linux_hub_check_fails_when_the_install_hid_its_address(
@@ -413,6 +510,7 @@ def test_the_linux_hub_check_reads_dnf_scriptlet_words_from_its_error_stream(
         _fake_container_run(
             "agent cache: neutrino-agent-0.5.0-1.x86_64.rpm\n"
             f"frpc: {FRP_VERSION}\n"
+            "the gateway runs neutrino-incremental 0.5.0\n"
             "go program: /opt/neutrino/hub/bin/neutrino_transport 0.5.0\n"
             "nhub 0.5.0\nhttp://10.0.0.2:8080/?token=abc\n",
             calls,
@@ -994,8 +1092,13 @@ def _macos_hub_check(check, monkeypatch, tmp_path, rm_codes):
     monkeypatch.setattr(check, "_is_job_loaded", lambda job: True)
     monkeypatch.setattr(check, "_check_hub_macos_entry", lambda: None)
     monkeypatch.setattr(check, "_wait_for_wizard", lambda: None)
-    monkeypatch.setattr(check, "_set_up_hub", lambda nhub, **account: None)
+    monkeypatch.setattr(check, "_set_up_hub", lambda nhub, **account: "pw-panel")
     monkeypatch.setattr(check, "_wait_for_panel", lambda: None)
+    monkeypatch.setattr(
+        check,
+        "check_hub_plugins",
+        lambda password, system: ran.append(["plugins", password, system]),
+    )
     monkeypatch.setattr(check, "_wait_for_job_gone", lambda job: True)
     monkeypatch.setattr(
         check, "_run_install_script", lambda package, command: ran.append(command)

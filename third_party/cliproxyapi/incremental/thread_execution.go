@@ -1,4 +1,4 @@
-package gateway
+package incremental
 
 import (
 	"context"
@@ -12,12 +12,12 @@ import (
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginabi/v2/pb"   // scan: allow
 	"github.com/router-for-me/CLIProxyAPI/v8/sdk/pluginapi"         // scan: allow
 
-	"github.com/iffiX/neutrino/third_party/cliproxyapi/thread"
+	"github.com/iffiX/neutrino/third_party/cliproxyapi/incremental/thread"
 )
 
 // threadExecution is one turn of the tool on its way to the vendor.
 type threadExecution struct {
-	plugin *GatewayPlugin
+	plugin *IncrementalPlugin
 	host   wire.HostClient
 	call   executorCall
 	model  string
@@ -32,7 +32,7 @@ type threadExecution struct {
 // continuation is sent whole, and a refused thread without one, each one time.
 // When no attempt succeeds the tool gets the first error that is not about
 // threads.
-func (p *GatewayPlugin) executeStream(call *wire.Call) (*wire.Result, error) {
+func (p *IncrementalPlugin) executeStream(call *wire.Call) (*wire.Result, error) {
 	execution := &threadExecution{plugin: p, host: call.HostClient()}
 	if err := call.Borrow(&execution.call); err != nil {
 		return nil, fmt.Errorf("decode execution: %w", err)

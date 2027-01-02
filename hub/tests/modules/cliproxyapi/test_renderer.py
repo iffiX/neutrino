@@ -6,6 +6,8 @@ import pytest
 import yaml
 
 from neutrino_hub.modules.cliproxyapi.config import CliproxyApiConfig
+from neutrino_hub.modules.cliproxyapi.constants import CLIPROXYAPI_PLUGIN_DIR
+from neutrino_hub.modules.cliproxyapi.plugins import CliproxyApiPlugin, no_settings
 from neutrino_hub.modules.cliproxyapi.renderer import CliproxyApiConfigRenderer
 from neutrino_hub.modules.ai.registry import AiProviderRecord
 
@@ -326,3 +328,75 @@ def test_a_drag_changes_the_tiers():
     assert {
         entry["name"]: entry["priority"] for entry in dragged["openai-compatibility"]
     } == {"b": -1, "a": -2}
+
+
+def _plugin(key, priority, *, is_enabled=True, configure=no_settings):
+    return CliproxyApiPlugin(
+        key=key,
+        priority=priority,
+        is_enabled_by_default=is_enabled,
+        configure=configure,
+    )
+
+
+def _render_plugins(plugins, **renderer) -> dict:
+    fields = dict(
+        config=CliproxyApiConfig(listen_port=8317),
+        providers=[],
+        api_keys={},
+        client_keys=["client-key-1"],
+        management_key="",
+        order=[],
+        plugins=plugins,
+    )
+    return yaml.safe_load(CliproxyApiConfigRenderer(**{**fields, **renderer}).render())
+
+
+def test_each_plugin_that_is_on_has_its_entry_with_its_own_settings():
+    rules = _plugin("schema_guard", 50, configure=lambda state: {"rules": ["r"]})
+
+    document = _render_plugins([_plugin("incremental", 100), rules])
+
+    assert document["plugins"] == {
+        "enabled": True,
+        "dir": str(CLIPROXYAPI_PLUGIN_DIR),
+        "configs": {
+            "neutrino-incremental": {"enabled": True, "priority": 100},
+            "neutrino-schema-guard": {
+                "enabled": True,
+                "priority": 50,
+                "rules": ["r"],
+            },
+        },
+    }
+
+
+def test_no_plugin_that_is_on_leaves_no_block():
+    """The gateway then loads nothing, as one of a checkout with no library."""
+    assert "plugins" not in _render_plugins([])
+    assert "plugins" not in _render_plugins([_plugin("a", 1, is_enabled=False)])
+
+    switched_off = CliproxyApiConfig(
+        listen_port=8317, plugin_switches={"incremental": False}
+    )
+    assert "plugins" not in _render_plugins(
+        [_plugin("incremental", 100)], config=switched_off
+    )
+
+
+def test_a_plugin_reads_the_providers_and_the_engines_and_no_key():
+    seen = []
+    provider = _provider()
+    engine = {"module": "ollama", "device_id": "d1", "address": "a", "models": ["m"]}
+
+    _render_plugins(
+        [_plugin("a", 1, configure=lambda state: seen.append(state) or {})],
+        providers=[provider],
+        api_keys={"p1": "sk-provider"},
+        engines=[{**engine, "key": "sk-engine"}],
+    )
+
+    assert seen[0]["providers"] == [provider]
+    assert seen[0]["engines"] == [engine]
+    assert set(seen[0]) == {"config", "providers", "engines"}
+    assert "sk-" not in str(seen[0])

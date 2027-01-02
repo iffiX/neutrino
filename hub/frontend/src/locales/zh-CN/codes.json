@@ -177,6 +177,8 @@
   "code.permission_denied": "这个客户端没有 {kind} 的权限。",
   "code.permission_kind_unknown": "没有名为 {kind} 的权限。",
   "code.permission_device_unknown": "这台中枢没有 id 为 {device_id} 的系统。",
+  "code.plugin_not_loaded": "网关没有加载这个插件，原因见网关日志。",
+  "code.plugin_unknown": "这台中枢的网关没有插件 {key}。",
   "code.policy_route_missing": "代理的路由没能设置。",
   "code.port_already_in_use": "端口 {value} 在这个系统上已被占用。",
   "code.port_out_of_range": "端口号在 {minimum} 到 {maximum} 之间，{value} 不在其中。",

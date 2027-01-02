@@ -177,6 +177,8 @@
   "code.permission_denied": "Dieser Client hat keine Berechtigung für {kind}.",
   "code.permission_kind_unknown": "Es gibt keine Berechtigung namens {kind}.",
   "code.permission_device_unknown": "Dieser Hub kennt keinen Rechner mit der ID {device_id}.",
+  "code.plugin_not_loaded": "Das Gateway hat dieses Plugin nicht geladen. Der Grund steht im Journal des Gateways.",
+  "code.plugin_unknown": "Das Plugin {key} gibt es im Gateway dieses Hubs nicht.",
   "code.policy_route_missing": "Die Route des Proxys ließ sich nicht setzen.",
   "code.port_already_in_use": "Port {value} ist auf diesem Rechner bereits belegt.",
   "code.port_out_of_range": "Ein Port liegt zwischen {minimum} und {maximum}; {value} nicht.",

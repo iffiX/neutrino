@@ -177,6 +177,8 @@
   "code.permission_denied": "Bu istemcinin şu izni yok: {kind}",
   "code.permission_kind_unknown": "Böyle bir izin yok: {kind}",
   "code.permission_device_unknown": "Bu hub şu kimlikte bir makine tanımıyor: {device_id}",
+  "code.plugin_not_loaded": "Ağ geçidi bu eklentiyi yüklemedi. Nedeni ağ geçidi günlüğünde yazıyor.",
+  "code.plugin_unknown": "Bu hub'ın ağ geçidinde {key} eklentisi yok.",
   "code.policy_route_missing": "Proxy yönlendirmesi ayarlanamadı.",
   "code.port_already_in_use": "{value} portu bu makinede zaten kullanımda.",
   "code.port_out_of_range": "Port {minimum} ile {maximum} arasında olmalıdır; {value} değil.",

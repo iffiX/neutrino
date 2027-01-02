@@ -358,10 +358,15 @@ rows' status, quota and buttons, and the engine rows of the **Providers**
 panel of the AI page
 ([hub_components/ai.md](../hub_components/ai.md), "What each panel surface
 owns"). `ui.ai.endpoint`'s line shows `http://127.0.0.1:<port>`, since the
-gateway listens on the hub's loopback alone.
+gateway listens on the hub's loopback alone. A plugin's two texts are
+`ui.ai.plugin_<key>` and `ui.ai.plugin_<key>_about`, and every key of the
+gateway's plugin table has them in each language.
 
 | Key | English | Chinese |
 | --- | --- | --- |
+| `ui.ai.plugins_apply_hint`, the hint of the **Gateway settings** bar while a switch moved and the port did not | Takes effect at once, with no restart of the gateway. | 立即生效，网关不重启。 |
+| `ui.ai.plugins_apply_warning`, its warning while a plugin is turned off | Turning a plugin off ends the answers it is sending now. | 关闭插件会中断它正在传送的回答。 |
+| `code.plugin_not_loaded`, in red under the plugin's switch | The gateway did not load this plugin. Its journal has the reason. | 网关没有加载这个插件，原因见网关日志。 |
 | `ui.ai.providers_hint`, the Providers panel's line under its title ([hub_components/ai.md](../hub_components/ai.md), "How a request routes") | Accounts serve first, then these providers from the top while the accounts are limited. | 先用账号；账号受限时，从上到下用这些提供方。 |
 | `ui.ai.accounts_hint`, the Accounts panel's line under its title | Accounts serve from the top, the next one while the one above is limited, and all of them before the providers' API keys. | 从上到下使用，一个受限后换下一个；都先于提供方的 API 密钥。 |
 | `ui.ai.kind_anthropic`, `ui.ai.kind_openai`, `ui.ai.kind_gemini`, `ui.ai.kind_vertex`, `ui.ai.kind_xai`, `ui.ai.kind_meta`, `ui.ai.kind_custom`, the provider form's kinds, each with the API it speaks | Anthropic — /v1/messages, OpenAI — /v1/responses, Gemini — generateContent, Vertex AI — generateContent, xAI — /responses, Meta — /responses, OpenAI-compatible — /chat/completions | the same, but OpenAI 兼容 — /chat/completions |

@@ -165,6 +165,8 @@
   "ui.ai.plugin_incremental": "差分送信",
   "ui.ai.plugin_incremental_about": "Claude Code の会話は毎回、新しい内容だけを送信します。",
   "ui.ai.plugins": "プラグイン",
+  "ui.ai.plugins_apply_hint": "すぐに反映され、ゲートウェイは再起動しません。",
+  "ui.ai.plugins_apply_warning": "プラグインをオフにすると、送信中の回答が途切れます。",
   "ui.ai.port": "ポート",
   "ui.ai.port_apply_hint": "新しいポートでゲートウェイを再起動します。",
   "ui.ai.port_apply_warning": "生成したキーで手動設定したツールは、エンドポイントも変更するまでゲートウェイに接続できなくなります。",

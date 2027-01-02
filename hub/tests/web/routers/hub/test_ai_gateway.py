@@ -16,10 +16,13 @@ from fastapi.testclient import TestClient
 
 from neutrino_hub.exceptions import AgentOfflineError, VaultLockedError
 from neutrino_hub.modules.cliproxyapi import accounts as accounts_module
+from neutrino_hub.modules.cliproxyapi import config as config_module
 from neutrino_hub.modules.cliproxyapi import ops as cliproxyapi_ops
 from neutrino_hub.modules.cliproxyapi.accounts import CliproxyApiAccountClient
 from neutrino_hub.modules.cliproxyapi import usage_store as usage_store_module
+from neutrino_hub.modules.cliproxyapi.constants import CLIPROXYAPI_LOGIN_KINDS
 from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiConfigApplier
+from neutrino_hub.modules.cliproxyapi.plugins import CliproxyApiPlugin, no_settings
 from neutrino_hub.modules.cliproxyapi.thread_turns import (
     add_thread_turns,
     read_thread_turns,
@@ -38,7 +41,7 @@ from tests.conftest import unlock_vault
 
 LOGIN_PATH = "/api/hub/ai/gateway/account_login"
 ORDER_PATH = "/api/hub/ai/gateway/account/order/set"
-CONTINUED_PATH = "/v0/management/plugins/neutrino-gateway/continued-requests"
+CONTINUED_PATH = "/v0/management/plugins/neutrino-incremental/continued-requests"
 
 
 # --- the client keys: sealed where they are stored, whole where shown ---
@@ -268,6 +271,117 @@ def test_a_port_change_applies_the_gateway_and_keeps_the_default_model(
     assert _stored(tmp_path)["default_model"] == "m2"
 
 
+@pytest.fixture
+def plugin_client(model_client, monkeypatch):
+    """The gateway routes on a hub whose package has two plugins, the gateway
+    running and each hand-over of the switches counted."""
+    rows = tuple(
+        CliproxyApiPlugin(
+            key=key,
+            priority=priority,
+            is_enabled_by_default=True,
+            configure=no_settings,
+        )
+        for key, priority in (("late", 1), ("early", 2))
+    )
+    monkeypatch.setattr(config_module, "CLIPROXYAPI_PLUGINS", rows)
+    monkeypatch.setattr(cliproxyapi_router, "carried_plugins", lambda: list(rows))
+    monkeypatch.setattr(
+        SystemdServiceController,
+        "status",
+        lambda self, name: type("Service", (), {"is_active": True})(),
+    )
+    monkeypatch.setattr(
+        CliproxyApiConfigApplier, "probe", lambda self, **asked: (True, None, [])
+    )
+    model_client.loaded = {"neutrino-late": True, "neutrino-early": True}
+    monkeypatch.setattr(
+        CliproxyApiAccountClient, "loaded_plugins", lambda self: model_client.loaded
+    )
+    model_client.switched = []
+    monkeypatch.setattr(
+        CliproxyApiConfigApplier,
+        "apply_plugins",
+        lambda self: model_client.switched.append(1),
+    )
+    return model_client
+
+
+def _plugin_view(key, is_enabled=True, fault=None) -> dict:
+    return {"key": key, "is_enabled": is_enabled, "fault": fault}
+
+
+def test_the_plugins_are_listed_in_the_table_s_order(plugin_client):
+    plugins = plugin_client.get("/api/hub/ai/gateway").json()["plugins"]
+
+    assert plugins == [_plugin_view("late"), _plugin_view("early")]
+
+
+def test_a_plugin_that_did_not_load_has_its_fault_while_its_switch_is_on(plugin_client):
+    not_loaded = {"code": "plugin_not_loaded", "params": {}}
+    plugin_client.loaded = {"neutrino-late": False}
+
+    def plugins() -> list:
+        return plugin_client.get("/api/hub/ai/gateway").json()["plugins"]
+
+    assert plugins() == [
+        _plugin_view("late", fault=not_loaded),
+        _plugin_view("early", fault=not_loaded),
+    ]
+    plugin_client.loaded = None
+    assert plugins() == [_plugin_view("late"), _plugin_view("early")]
+    plugin_client.loaded = {"neutrino-early": True}
+    switched = plugin_client.post(
+        "/api/hub/ai/gateway/set",
+        json={"plugins": [{"key": "late", "is_enabled": False}]},
+    )
+    assert switched.json()["plugins"] == [
+        _plugin_view("late", is_enabled=False),
+        _plugin_view("early"),
+    ]
+
+
+def test_the_page_s_whole_form_reaches_the_gateway_only_when_something_moved(
+    plugin_client, tmp_path
+):
+    """The page sends the port and every switch at each Apply."""
+    form = {
+        "listen_port": 8317,
+        "plugins": [
+            {"key": "late", "is_enabled": True},
+            {"key": "early", "is_enabled": True},
+        ],
+    }
+
+    assert plugin_client.post("/api/hub/ai/gateway/set", json=form).status_code == 200
+    assert (plugin_client.applied, plugin_client.switched) == ([], [])
+
+    form["plugins"][1]["is_enabled"] = False
+    plugin_client.post("/api/hub/ai/gateway/set", json=form)
+    assert (plugin_client.applied, plugin_client.switched) == ([], [1])
+    assert _stored(tmp_path)["plugins"] == {"early": {"is_enabled": False}}
+
+    form["listen_port"] = 9317
+    form["plugins"][1]["is_enabled"] = True
+    plugin_client.post("/api/hub/ai/gateway/set", json=form)
+    assert (plugin_client.applied, plugin_client.switched) == ([1], [1])
+
+
+def test_an_unknown_plugin_is_refused_and_nothing_is_written(plugin_client, tmp_path):
+    response = plugin_client.post(
+        "/api/hub/ai/gateway/set",
+        json={"listen_port": 9317, "plugins": [{"key": "gone", "is_enabled": True}]},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == {
+        "code": "plugin_unknown",
+        "params": {"key": "gone"},
+    }
+    assert not (tmp_path / CONFIG_RELATIVE).exists()
+    assert (plugin_client.applied, plugin_client.switched) == ([], [])
+
+
 def test_the_view_says_whether_an_installed_ayakaleaf_follows_the_default_model(
     keys_client, monkeypatch, tmp_path
 ):
@@ -311,7 +425,7 @@ def test_the_view_says_whether_an_installed_ayakaleaf_follows_the_default_model(
 # --- the accounts: listing, signing in, polling, and signing out ---
 
 
-# One signed-in Claude account, as GET /v0/management/auth-files reports it.
+# One signed-in Claude account, as GET /v8/management/credentials reports it.
 ACCOUNT_ROW = {
     "account": "person@example.com",
     "account_type": "oauth",
@@ -339,7 +453,7 @@ ACCOUNT_ROW = {
     "unavailable": False,
     "updated_at": "2026-09-04T17:59:47.075686814+08:00",
 }
-# GET /v0/management/anthropic-auth-url, whose redirect lands on a loopback
+# GET /v8/management/oauth/auth-url?provider=claude, whose redirect lands on a loopback
 # address only the gateway's own box could serve.
 AUTH_URL_ANSWER = {
     # The flow's one-time handle; it authorizes nothing and is long expired.
@@ -370,7 +484,7 @@ DEVIN_QUOTA = {
         "weekly_quota_reset_at": "2027-01-04T00:00:00Z",
     },
 }
-# GET /v0/management/kimi-auth-url: a device flow the gateway finishes itself.
+# GET /v8/management/oauth/auth-url?provider=kimi: a device flow the gateway finishes itself.
 DEVICE_URL_ANSWER = {
     "expires_in": 1800,
     "flow": "device",
@@ -385,7 +499,7 @@ class StubGateway:
     """Stands in for the management API on loopback.
 
     Attributes:
-        files: What the auth-files route lists.
+        files: What the credentials route lists.
         login_status: What a poll reports, in order; the last one repeats.
         calls: Every request made, as method and path.
     """
@@ -394,10 +508,12 @@ class StubGateway:
         self.files = []
         self.login_status = [{"status": "wait"}]
         self.calls = []
+        # The provider each sign-in was started with.
+        self.providers = []
         self.is_down = False
         # What api-call answers: the gateway's own status, and its body.
         self.api_call_answer = (200, {"status_code": 200, "header": {}, "body": "{}"})
-        # The ids the gateway plugin lists; None for a gateway without it.
+        # The ids the incremental plugin lists; None for a gateway without it.
         self.continued = None
         # What a refresh of an account answers, in the same shape.
         self.refresh_answer = (200, {"status": "ok"})
@@ -408,16 +524,16 @@ class StubGateway:
         self.calls.append((method, path, params, kwargs.get("json")))
         if self.is_down:
             raise httpx.ConnectError("connection refused")
-        if path == "/v0/management/auth-files":
+        if path == "/v8/management/credentials":
             return self._auth_files(method, params)
-        if path == "/v0/management/auth-files/status" and method == "PATCH":
+        if path == "/v8/management/credentials/status" and method == "PATCH":
             body = kwargs.get("json") or {}
             for entry in self.files:
                 if entry["name"] == body.get("name"):
                     entry["disabled"] = body.get("disabled")
                     return _response(200, {"status": "ok"})
             return _response(404, {"error": "auth file not found"})
-        if path == "/v0/management/auth-files/fields" and method == "PATCH":
+        if path == "/v8/management/credentials/fields" and method == "PATCH":
             body = kwargs.get("json") or {}
             for entry in self.files:
                 if entry["name"] == body.get("name"):
@@ -425,27 +541,28 @@ class StubGateway:
                     return _response(200, {"status": "ok"})
             return _response(404, {"error": "auth file not found"})
         if path == "/v8/management/oauth/auth-url":
-            assert params["provider"] == "copilot"
-            return _response(200, COPILOT_URL_ANSWER)
+            self.providers.append(params["provider"])
+            if params["provider"] == "copilot":
+                return _response(200, COPILOT_URL_ANSWER)
+            if "kimi" in params["provider"]:
+                return _response(200, DEVICE_URL_ANSWER)
+            return _response(200, AUTH_URL_ANSWER)
         if path == "/v8/management/credentials/refresh" and method == "POST":
             return _response(*self.refresh_answer)
         if path == CONTINUED_PATH and self.continued is not None:
             return _response(200, {"requests": self.continued})
-        if path == "/v0/management/api-call" and method == "POST":
+        if path == "/v8/management/requests/api-call" and method == "POST":
             return _response(*self.api_call_answer)
-        if path.endswith("-auth-url"):
-            answer = DEVICE_URL_ANSWER if "kimi" in path else AUTH_URL_ANSWER
-            return _response(200, answer)
-        if path == "/v0/management/get-auth-status":
+        if path == "/v8/management/oauth/status":
             answer = self.login_status[0]
             if len(self.login_status) > 1:
                 self.login_status.pop(0)
             return _response(200, answer)
-        if path == "/v0/management/oauth-session":
+        if path == "/v8/management/oauth/session":
             if params.get("state") != AUTH_URL_ANSWER["state"]:
                 return _response(404, {"error": "unknown or expired state"})
             return _response(200, {"status": "ok", "cancelled": True})
-        if path == "/v0/management/oauth-callback":
+        if path == "/v8/management/oauth/callback":
             body = kwargs.get("json") or {}
             if body.get("state") != AUTH_URL_ANSWER["state"]:
                 return _response(
@@ -587,7 +704,9 @@ def three_accounts(*priorities) -> list:
 
 
 def _field_writes(gateway) -> list:
-    return [call[3] for call in gateway.calls if call[1].endswith("/auth-files/fields")]
+    return [
+        call[3] for call in gateway.calls if call[1].endswith("/credentials/fields")
+    ]
 
 
 def test_accounts_are_listed_in_serving_order(accounts_client, accounts_gateway):
@@ -755,12 +874,18 @@ def test_copilots_login_starts_on_the_route_the_gateway_has_for_it(accounts_clie
     assert body["state"] == COPILOT_URL_ANSWER["state"]
 
 
-@pytest.mark.parametrize("kind", ["kimi-ai", "meta", "devin"])
-def test_the_other_logins_start_on_their_own_routes(
+@pytest.mark.parametrize("kind", CLIPROXYAPI_LOGIN_KINDS)
+def test_every_login_starts_by_the_gateway_s_own_name_of_it(
     accounts_client, accounts_gateway, kind
 ):
-    accounts_client.post("/api/hub/ai/gateway/account_login/start", json={"kind": kind})
-    assert accounts_gateway.calls[-1][1] == f"/v0/management/{kind}-auth-url"
+    """The panel's ``anthropic`` is the gateway's ``claude``."""
+    started = accounts_client.post(
+        "/api/hub/ai/gateway/account_login/start", json={"kind": kind}
+    ).json()
+
+    assert started["kind"] == kind
+    assert accounts_gateway.calls[-1][1] == "/v8/management/oauth/auth-url"
+    assert accounts_gateway.providers == ["claude" if kind == "anthropic" else kind]
 
 
 def test_an_unknown_kind_is_refused(accounts_client):
@@ -795,7 +920,7 @@ def test_submitting_the_code_reports_the_flow_state(accounts_client, accounts_ga
     )
     assert answer.status_code == 200
     assert answer.json()["status"] == "pending"
-    posted = [c for c in accounts_gateway.calls if c[1].endswith("oauth-callback")]
+    posted = [c for c in accounts_gateway.calls if c[1].endswith("oauth/callback")]
     assert posted[0][3] == {"state": state, "code": "abc123"}
 
 
@@ -811,7 +936,7 @@ def test_a_pasted_redirect_address_is_reduced_to_its_code(
             "code": f"http://localhost:54545/callback?code=xyz789&state={state}",
         },
     )
-    posted = [c for c in accounts_gateway.calls if c[1].endswith("oauth-callback")]
+    posted = [c for c in accounts_gateway.calls if c[1].endswith("oauth/callback")]
     assert posted[0][3]["code"] == "xyz789"
 
 
@@ -856,7 +981,7 @@ def test_cancelling_a_login_drops_it(accounts_client, accounts_gateway):
         f"{LOGIN_PATH}/stop", json={"state": AUTH_URL_ANSWER["state"]}
     )
     assert answer.status_code == 204
-    assert any(c[1].endswith("oauth-session") for c in accounts_gateway.calls)
+    assert any(c[1].endswith("oauth/session") for c in accounts_gateway.calls)
 
 
 def test_a_failed_exchange_reports_the_gateways_own_reason(
@@ -900,7 +1025,11 @@ CLAUDE_USAGE_BODY = (
 
 
 def _api_calls(gateway) -> list:
-    return [call[3] for call in gateway.calls if call[1] == "/v0/management/api-call"]
+    return [
+        call[3]
+        for call in gateway.calls
+        if call[1] == "/v8/management/requests/api-call"
+    ]
 
 
 def test_a_refresh_reads_the_vendor_through_api_call_and_shows_the_read(
@@ -1202,7 +1331,7 @@ class FrozenDatetime(datetime):
         return NOW if tz is None else NOW.astimezone(tz)
 
 
-# One signed-in account, as GET /v0/management/auth-files reports it, trimmed
+# One signed-in account, as GET /v8/management/credentials reports it, trimmed
 # to what the usage answer reads.
 USAGE_ACCOUNT_ROW = {
     "name": "claude-person.json",
@@ -1222,7 +1351,7 @@ class StubAuthFiles:
     """The management API's auth-file list, empty until a test signs one in.
 
     Attributes:
-        files: What the auth-files route lists.
+        files: What the credentials route lists.
     """
 
     def __init__(self):

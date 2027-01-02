@@ -57,7 +57,7 @@ and leave this pointing at it.**
 | [design/agent/modules/](skills/core-code-author/design/agent/modules) | Touching one device module: one page per module (`terminal.md`, `remote_desktop.md`, `file_share.md`, `gitea.md`, `ollama.md`, `comfyui.md`, `containers.md`, `ssh_server.md`, `vscode.md`, `vs_codium.md`, `code_server.md` (no longer supported from 0.7.8), `cloudcli.md`, `codeg.md`, `dsh.md`, `codebuddy_code.md`, `kimi_code.md`, `openidea.md`, `siyuan.md`, `hermes_webui.md`, `ayakaleaf.md`, `astrbot.md`, `codex.md`, `claude_code.md`, `opencode.md`, `grok_build.md`, `minimax_code.md`, `qoder_cli.md`, `copilot_cli.md`, `gemini_cli.md`, `pi.md`, `agy.md`, `grok_build_desktop.md`, `zcode.md`), [design/agent/ai_tools.md](skills/core-code-author/design/agent/ai_tools.md) beside them for the machine's AI tools setting, and [design/agent/accounts.md](skills/core-code-author/design/agent/accounts.md) for a machine's accounts: the default account, the one module table with the accounts each module serves, `several`, `one` or `none`, and what follows each account's AI switch. |
 | [design/third_party/](skills/core-code-author/design/third_party/rule.md) | Adding a folder under `third_party/` or a platform inside one: how the folders, their platform folders and their pages are named. |
 | [design/third_party/cc_switch_headless.md](skills/core-code-author/design/third_party/cc_switch_headless.md) | Touching `third_party/cc_switch_headless/`, its build or its pin: the command the client and the agent run to point AI tools at the gateway, its commands and codes, the changes made to the desktop cc-switch's checkout, each target's build, and taking a new upstream tag. |
-| [design/third_party/cliproxyapi.md](skills/core-code-author/design/third_party/cliproxyapi.md) | Touching `third_party/cliproxyapi/`, the AI gateway's plugin: how a Claude Code turn is sent as its new messages alone, what happens to a refused one, what the hub counts, and the guard on JSON schemas. |
+| [design/third_party/cliproxyapi.md](skills/core-code-author/design/third_party/cliproxyapi.md) | Touching `third_party/cliproxyapi/`, the AI gateway's plugins, or how they are built, carried and checked: how a Claude Code turn is sent as its new messages alone, what happens to a refused one, what the hub counts, and the guard on JSON schemas. How a plugin is declared is in ai.md, "The gateway's plugins". |
 | [design/third_party/netbird.md](skills/core-code-author/design/third_party/netbird.md), [tailscale.md](skills/core-code-author/design/third_party/tailscale.md), [easytier.md](skills/core-code-author/design/third_party/easytier.md) | Touching `third_party/<engine>/android/`, `client/android/engine/`, their build scripts or pins: the program the Android app runs for each virtual network, its build, and what it does; the app's side is in client.md, "The Android app's virtual network". |
 | [design/security/](skills/core-code-author/design/security/model.md) | Touching anything that listens, reads a peer's bytes, runs as root or SYSTEM, keeps a secret, fetches a file, serves a page or contacts a public address: the attackers, the bar of 7.0 and how a finding is judged (`model.md`), the seven reviewers with their checklist, tools, fuzz targets and lab checks (`review.md`), what Neutrino contacts on the public network (`privacy.md`), and the known limitations (`limitation.md`). |
 | [design/general/tests.md](skills/core-code-author/design/general/tests.md) | Writing or moving any test: the eight blocks (agent / client / hub / go / cc_switch_headless / android / ios / integration), the mirror rule, what each area pins, what a change owes. |
@@ -91,7 +91,7 @@ cd agent && pytest -q -n 16 --dist loadgroup           # agent tests
 cd client/desktop && pytest -q -n 16 --dist loadgroup  # desktop client tests
 cd transport && go vet ./... && go test -race ./...   # the transport
 cd agent/sshserver && go vet ./... && go test -race ./...  # the agent's SSH server
-cd third_party/cliproxyapi && go vet ./... && go test -race ./...  # the AI gateway's plugin
+cd third_party/cliproxyapi && go vet ./... && go test -race ./...  # the AI gateway's plugins
 go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -quiet -severity high -confidence medium ./...
 go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...   # both in each Go module
 python3 packaging/ci/fuzz_all.py     # every fuzz target, 5 minutes together, before a release
@@ -159,7 +159,7 @@ third_party/          Third-party code Neutrino changes or builds into,
   cc_switch_headless/ Neutrino's driver of the desktop cc-switch, in Rust,
                       built into the pinned upstream checkout as the
                       quiet command cc-switch-headless.
-  cliproxyapi/        The plugin CLIProxyAPI loads into the hub's AI
+  cliproxyapi/        The plugins CLIProxyAPI loads into the hub's AI
                       gateway, in Go.
   netbird/android/    The Android app's NetBird, Tailscale and EasyTier
   tailscale/android/  programs, each built from its pinned release and

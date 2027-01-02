@@ -2,9 +2,9 @@
 
 Not pure: writes the generated file, restarts the unit, and probes the
 running service. On macOS and Windows the gateway is a child of the hub's one
-service, restarted through the process controller. A change of keys alone is
-written into the served file in place: the gateway watches that file and
-reloads it without a restart, so no request in flight is cut.
+service, restarted through the process controller. A change of the keys or of
+the plugins' switches alone is written into the served file in place. The
+gateway watches that file and reloads it without a restart.
 """
 
 import contextlib
@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 
 import httpx
+import yaml
 
 from neutrino_hub.platforms.detect import is_linux, process_controller
 from neutrino_hub.system.constants import SYSTEM_SYSTEMD_DIR
@@ -30,6 +31,7 @@ from neutrino_hub.utils.json_file import (
 )
 from neutrino_hub.utils.subprocess_run import run
 
+from neutrino_hub.modules.cliproxyapi.accounts import CliproxyApiAccountClient
 from neutrino_hub.modules.cliproxyapi.config import (
     CliproxyApiClientKey,
     CliproxyApiConfig,
@@ -54,6 +56,10 @@ from neutrino_hub.modules.cliproxyapi.constants import (
 from neutrino_hub.modules.cliproxyapi.management_key import (
     read_management_key,
     resolve_management_key,
+)
+from neutrino_hub.modules.cliproxyapi.plugins import (
+    CLIPROXYAPI_PLUGINS,
+    plugin_library_path,
 )
 from neutrino_hub.modules.cliproxyapi.renderer import (
     CliproxyApiConfigRenderer,
@@ -136,6 +142,19 @@ def save_config(config: CliproxyApiConfig) -> None:
         config: The configuration to store.
     """
     write_config(CLIPROXYAPI_CONFIG_PATH, config.to_dict())
+
+
+def carried_plugins() -> list:
+    """The gateway's plugins whose library this hub has.
+
+    Returns:
+        Rows of the plugin table, in its order; none in a checkout.
+    """
+    return [
+        plugin
+        for plugin in CLIPROXYAPI_PLUGINS
+        if plugin_library_path(plugin).is_file()
+    ]
 
 
 def read_served_fingerprint() -> str:
@@ -352,7 +371,7 @@ def _write_served_models(models: list) -> None:
 
 class CliproxyApiConfigApplier:
     """Renders the YAML and hands it to the gateway: a restart for a whole
-    apply, a reload in place for a change of keys."""
+    apply, a reload in place for a change of keys or of plugins."""
 
     def apply(self) -> str:
         """Render from the stored state and restart the gateway.
@@ -397,6 +416,102 @@ class CliproxyApiConfigApplier:
             ValueError: If the stored settings do not validate, or a provider's
                 or a client's sealed key does not open.
         """
+        summary = self._rewrite_served()
+        if summary != "reloaded" or new_key is None:
+            return summary
+        port = load_config().listen_port
+        if self._wait(port, new_key, CLIPROXYAPI_RELOAD_WAIT_S, is_key_awaited=True):
+            return "reloaded"
+        self._restart()
+        self._wait(port, new_key, CLIPROXYAPI_RESTART_WAIT_S, is_key_awaited=False)
+        return "restarted"
+
+    def apply_plugins(self) -> str:
+        """Hand the running gateway the plugins' switches without a restart.
+
+        A plugin that turns on is loaded while every answer goes on. One that
+        turns off ends the answers it is sending at that moment and no other.
+        The call returns once the gateway has read the switches and loaded
+        every library, or after ``CLIPROXYAPI_RELOAD_WAIT_S``. A gateway that
+        has not read them by then is restarted.
+
+        Returns:
+            A one-line summary of what happened.
+
+        Raises:
+            ValueError: If the stored settings do not validate, or a provider's
+                or a client's sealed key does not open.
+        """
+        summary = self._rewrite_served()
+        config = load_config()
+        management_key = read_management_key()
+        if summary != "reloaded" or not management_key:
+            return summary
+        client = CliproxyApiAccountClient(
+            port=config.listen_port, management_key=management_key
+        )
+        wanted = {
+            plugin.id
+            for plugin in carried_plugins()
+            if config.is_plugin_enabled(plugin)
+        }
+        deadline = time.monotonic() + CLIPROXYAPI_RELOAD_WAIT_S
+        while True:
+            loaded = client.loaded_plugins()
+            is_read = loaded is not None and set(loaded) == wanted
+            if is_read and all(loaded.values()):
+                return summary
+            if time.monotonic() >= deadline:
+                break
+            time.sleep(CLIPROXYAPI_RELOAD_POLL_S)
+        if is_read:
+            return summary
+        self._restart()
+        self._wait(
+            config.listen_port,
+            config.probe_key() or "",
+            CLIPROXYAPI_RESTART_WAIT_S,
+            is_key_awaited=False,
+        )
+        return "restarted"
+
+    def settle_plugins(self) -> str:
+        """Apply the plugins when the served file holds other ones than it should.
+
+        A package with another plugin, or the first one with any, changes what
+        the file should hold. On macOS and Windows no installer applies it.
+
+        Returns:
+            A one-line summary of what happened; empty when nothing differed
+            or nothing was served yet.
+
+        Raises:
+            ValueError: If the stored settings do not validate, or a provider's
+                or a client's sealed key does not open.
+        """
+        served_path = UTILS_GENERATED_DIR / CLIPROXYAPI_GENERATED_NAME
+        if not self.is_installed or not served_path.is_file():
+            return ""
+        try:
+            served = yaml.safe_load(served_path.read_text(encoding="utf-8"))
+        except yaml.YAMLError:
+            served = None
+        wanted = yaml.safe_load(self._render()[0])
+        if isinstance(served, dict) and served.get("plugins") == wanted.get("plugins"):
+            return ""
+        return self.apply_plugins()
+
+    def _rewrite_served(self) -> str:
+        """Write a new render into the served file in place, which the gateway reloads.
+
+        Returns:
+            ``reloaded``, ``unchanged`` for a render equal to the one served,
+            or what :meth:`apply` says where nothing was served yet.
+
+        Raises:
+            ValueError: If the stored settings do not validate, or a provider's
+                or a client's sealed key does not open.
+        """
         self._ensure_hub_key()
         rendered, _ = self._render()
         served_path = UTILS_GENERATED_DIR / CLIPROXYAPI_GENERATED_NAME
@@ -406,14 +521,7 @@ class CliproxyApiConfigApplier:
             return "unchanged"
         rewrite_generated(served_path, rendered, mode=0o600)
         write_served_fingerprint(rendered)
-        if new_key is None:
-            return "reloaded"
-        port = load_config().listen_port
-        if self._wait(port, new_key, CLIPROXYAPI_RELOAD_WAIT_S, is_key_awaited=True):
-            return "reloaded"
-        self._restart()
-        self._wait(port, new_key, CLIPROXYAPI_RESTART_WAIT_S, is_key_awaited=False)
-        return "restarted"
+        return "reloaded"
 
     def _wait(
         self, port: int, key: str, timeout_s: float, *, is_key_awaited: bool
@@ -609,6 +717,7 @@ class CliproxyApiConfigApplier:
             engines=[
                 {**engine, "key": _opened_engine_key(engine)} for engine in engines
             ],
+            plugins=carried_plugins(),
         ).render()
         return rendered, sum(1 for key in api_keys.values() if key)
 

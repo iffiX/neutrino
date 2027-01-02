@@ -161,6 +161,7 @@ def create_app() -> FastAPI:
     _drop_legacy_tls()
     _grant_ssh_once()
     _settle_gateway_key()
+    _settle_gateway_plugins()
     _settle_device_keys()
     _retire_update_job()
     _start_samplers()
@@ -249,6 +250,18 @@ def _settle_gateway_key() -> None:
         LOGGER.info("gateway: %s", applier.apply())
     except (VaultLockedError, ValueError, OSError, subprocess.SubprocessError) as error:
         LOGGER.warning("gateway key not minted: %s", error)
+
+
+def _settle_gateway_plugins() -> None:
+    """The gateway's plugins, made true when the panel starts, as an upgrade
+    to a package with another plugin leaves them."""
+    try:
+        summary = CliproxyApiConfigApplier().settle_plugins()
+    except (VaultLockedError, ValueError, OSError, subprocess.SubprocessError) as error:
+        LOGGER.warning("gateway plugins not applied: %s", error)
+        return
+    if summary:
+        LOGGER.info("gateway plugins: %s", summary)
 
 
 def _seal_wifi_passphrases() -> None:

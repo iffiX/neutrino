@@ -1,7 +1,7 @@
 """Each Claude account's Claude Code turns, and how many were continued.
 
 The turns come from the gateway's usage records. Whether a turn was continued
-comes from the ids the gateway plugin lists (third_party/cliproxyapi.md, "What
+comes from the ids the incremental plugin lists (third_party/cliproxyapi.md, "What
 the hub counts"). The store has two counts per account and hour, for 7 days.
 """
 

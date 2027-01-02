@@ -56,6 +56,8 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_BINARY_PATH,
     CLIPROXYAPI_DIR,
     CLIPROXYAPI_GENERATED_NAME,
+    CLIPROXYAPI_TEMPORARY_DIR,
+    CLIPROXYAPI_TEMPORARY_ENV,
 )
 from neutrino_hub.modules.netbird.constants import NETBIRD_HUB_STATE_DIR
 from neutrino_hub.modules.netbird.run_part import (
@@ -283,6 +285,7 @@ def child_start_lines() -> dict:
                 "--config",
                 str(UTILS_GENERATED_DIR / CLIPROXYAPI_GENERATED_NAME),
             ],
+            env=CLIPROXYAPI_TEMPORARY_ENV,
             cwd=str(CLIPROXYAPI_DIR),
         ),
         **netbird_start_lines(),
@@ -352,9 +355,10 @@ def _exec_cliproxyapi() -> int:
     """
     binary = str(CLIPROXYAPI_BINARY_PATH)
     config = str(UTILS_GENERATED_DIR / CLIPROXYAPI_GENERATED_NAME)
-    CLIPROXYAPI_DIR.mkdir(parents=True, exist_ok=True)
+    CLIPROXYAPI_TEMPORARY_DIR.mkdir(parents=True, exist_ok=True)
     os.chdir(CLIPROXYAPI_DIR)
-    os.execv(binary, [binary, "--config", config])
+    environment = {**os.environ, **CLIPROXYAPI_TEMPORARY_ENV}
+    os.execve(binary, [binary, "--config", config], environment)
     return 1
 
 
@@ -815,7 +819,7 @@ def _supervise_service(arguments) -> int:
         UTILS_LOG_ROOT,
         UTILS_RUNTIME_ROOT,
         NETBIRD_HUB_STATE_DIR,
-        CLIPROXYAPI_DIR,
+        CLIPROXYAPI_TEMPORARY_DIR,
     ):
         directory.mkdir(parents=True, exist_ok=True)
     ensure_netbird_socket_folder()

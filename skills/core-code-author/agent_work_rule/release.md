@@ -755,7 +755,12 @@ Every package build takes the Go programs of its own target from
 before it, and refuses to build without them; the Android and iOS builds take
 the transport's library from `build_core_transport.py` as they take every
 core. The Go programs are built once per target and every package of that
-target carries the same file.
+target carries the same file. The hub packages take the AI gateway's plugins
+from `dist/go/<target>/plugins/`, built by `build_gateway_plugin.py`, whose
+macOS targets need a Mac
+([../design/third_party/cliproxyapi.md](../design/third_party/cliproxyapi.md),
+"The build"). The `go_programs` jobs of the two macOS targets run on macOS for
+that reason.
 
 The cores the phone apps carry are cached under
 `~/.cache/neutrino/cores/<core>-<commit>-<abi>-<recipe>/`, the recipe being
@@ -858,8 +863,8 @@ architectures, the apk, the unsigned `.ipa` and the source archive, generates `l
 of it, the two install scripts and the cc-switch-headless archives of its five targets, and opens a draft release of the GitHub site's files. Each job runs one `packaging/build/` script and then
 `packaging/ci/check.py` on what it built, so a broken package fails the build
 rather than the person who downloads it: every Linux package is installed in
-a fresh container of its family and its command answers `--version`; the
-client's Windows job installs its `.msi` over the released 0.4.0 and
+a fresh container of its family and its command answers `--version`, and a hub
+package's AI gateway runs its plugins there; the client's Windows job installs its `.msi` over the released 0.4.0 and
 removes it, then installs it on its own, runs the client from it and
 uninstalls again, and its macOS job installs the `.pkg` and runs `nclient`
 from it; the agent's Windows job installs its `.msi` over the released
@@ -871,7 +876,8 @@ installs the `.pkg`, checks the LaunchDaemon runs, and removes it; the apk is
 installed and launched once in an emulator; the `.ipa` is unpacked and its
 one `Payload/Neutrino.app` must name the release's version and the bundle
 id `io.github.iffix.neutrino` in its `Info.plist`; the hub's macOS and Windows jobs
-set a hub up from the package and from the install script
+set a hub up from the package, whose panel must show the AI gateway's plugins
+running, and from the install script
 ([../design/general/tests.md](../design/general/tests.md)). The hub jobs wait for the agent's,
 and the hub and client jobs for the `cc_switch_headless` jobs, whose archives
 the clients carry and the hubs stamp.

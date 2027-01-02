@@ -1,6 +1,10 @@
 """Fixed values of the cliproxyapi module."""
 
-from neutrino_hub.utils.constants import UTILS_STATE_ROOT, carried_program
+from neutrino_hub.utils.constants import (
+    UTILS_PROGRAM_DIR,
+    UTILS_STATE_ROOT,
+    carried_program,
+)
 
 # What the hub's package carries, what the panel reports and what the
 # provisioner would fetch on a machine running from a checkout. The
@@ -17,6 +21,24 @@ CLIPROXYAPI_DIR = UTILS_STATE_ROOT / "cliproxyapi"
 # box signs in again.
 CLIPROXYAPI_AUTH_RELATIVE = "cliproxyapi/auth"
 CLIPROXYAPI_AUTH_DIR = CLIPROXYAPI_DIR / "auth"
+
+# The gateway's temporary files, in a folder root alone writes. The gateway
+# loads a plugin from a copy here when it can write none beside the library.
+# Windows gives a program of SYSTEM its own folder for them, SystemTemp, and
+# reads none of these variables.
+CLIPROXYAPI_TEMPORARY_DIR = CLIPROXYAPI_DIR / "tmp"
+CLIPROXYAPI_TEMPORARY_ENV = {
+    name: str(CLIPROXYAPI_TEMPORARY_DIR) for name in ("TMPDIR", "TMP", "TEMP")
+}
+
+# The plugins' libraries, alone in a folder beside the programs. The gateway
+# looks at every library of the folder. Each system's suffix follows the name.
+CLIPROXYAPI_PLUGIN_DIR_NAME = "plugins"
+CLIPROXYAPI_PLUGIN_DIR = UTILS_PROGRAM_DIR / CLIPROXYAPI_PLUGIN_DIR_NAME
+# An empty file under the name of the folder the gateway would make there for
+# its copies of the libraries. With it, the copies go into its temporary folder.
+CLIPROXYAPI_PLUGIN_COPIES_NAME = ".shadow"
+CLIPROXYAPI_PLUGIN_SUFFIXES = {"linux": ".so", "darwin": ".dylib", "windows": ".dll"}
 
 CLIPROXYAPI_UNIT = "neutrino_hub_cliproxyapi.service"
 CLIPROXYAPI_DEFAULT_PORT = 8317
@@ -42,43 +64,42 @@ CLIPROXYAPI_MANAGEMENT_SEALED_KEY_RELATIVE = "cliproxyapi/management_key.sealed"
 CLIPROXYAPI_MANAGEMENT_KEY_RELATIVE = "cliproxyapi/management.key"
 CLIPROXYAPI_MANAGEMENT_KEY_AAD = b"cliproxyapi:management_key"
 
-# Subscription accounts: the management API's own routes, on the gateway's
-# port. An account is a token file the gateway writes into the auth directory
-# and reloads without a restart, so nothing here goes through an apply.
-CLIPROXYAPI_MANAGEMENT_PREFIX = "/v0/management"
-CLIPROXYAPI_AUTH_FILES_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files"
-CLIPROXYAPI_OAUTH_CALLBACK_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/oauth-callback"
-CLIPROXYAPI_AUTH_STATUS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/get-auth-status"
-CLIPROXYAPI_OAUTH_SESSION_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/oauth-session"
-CLIPROXYAPI_AUTH_URL_PATH = CLIPROXYAPI_MANAGEMENT_PREFIX + "/{kind}-auth-url"
-# The newer management API, for what the one above has no route for: the
-# Copilot sign-in, and a refresh whose answer holds no token.
-CLIPROXYAPI_MANAGEMENT_V8_PREFIX = "/v8/management"
-CLIPROXYAPI_AUTH_URL_V8_PATH = f"{CLIPROXYAPI_MANAGEMENT_V8_PREFIX}/oauth/auth-url"
-CLIPROXYAPI_AUTH_URL_V8_KINDS = ("copilot",)
-CLIPROXYAPI_ACCOUNT_REFRESH_PATH = (
-    f"{CLIPROXYAPI_MANAGEMENT_V8_PREFIX}/credentials/refresh"
+# The gateway's management API, on the gateway's port. An account is a token
+# file the gateway writes into the auth directory and reloads without a
+# restart, so nothing here goes through an apply.
+CLIPROXYAPI_MANAGEMENT_PREFIX = "/v8/management"
+CLIPROXYAPI_AUTH_FILES_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/credentials"
+CLIPROXYAPI_ACCOUNT_REFRESH_PATH = f"{CLIPROXYAPI_AUTH_FILES_PATH}/refresh"
+CLIPROXYAPI_AUTH_URL_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/oauth/auth-url"
+CLIPROXYAPI_AUTH_STATUS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/oauth/status"
+CLIPROXYAPI_OAUTH_CALLBACK_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/oauth/callback"
+CLIPROXYAPI_OAUTH_SESSION_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/oauth/session"
+# The queue of the requests' usage records; reading it empties it.
+CLIPROXYAPI_USAGE_QUEUE_PATH = (
+    f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/observability/usage/queue"
 )
 # The catalog: each channel's model definitions, and the names the gateway
 # registers for one account's token file.
 CLIPROXYAPI_MODEL_DEFINITIONS_PATH = (
-    CLIPROXYAPI_MANAGEMENT_PREFIX + "/model-definitions/{channel}"
+    CLIPROXYAPI_MANAGEMENT_PREFIX + "/routing/model-definitions/{channel}"
 )
-CLIPROXYAPI_AUTH_FILE_MODELS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files/models"
+CLIPROXYAPI_AUTH_FILE_MODELS_PATH = f"{CLIPROXYAPI_AUTH_FILES_PATH}/models"
 CLIPROXYAPI_ACCOUNT_TIMEOUT_S = 15
 # Fields of an account's token file, its ``priority`` and its ``websockets``
 # among them, and the provider whose accounts the hub gives ``websockets``.
-CLIPROXYAPI_AUTH_FILE_FIELDS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files/fields"
+CLIPROXYAPI_AUTH_FILE_FIELDS_PATH = f"{CLIPROXYAPI_AUTH_FILES_PATH}/fields"
 CLIPROXYAPI_WEBSOCKET_PROVIDER = "codex"
 # Pausing and resuming an account, and a request the gateway sends for the
 # hub with an account's token and through the account's proxy.
-CLIPROXYAPI_AUTH_FILE_STATUS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/auth-files/status"
-CLIPROXYAPI_API_CALL_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/api-call"
-# The gateway plugin's list of the requests it continued. The gateway has the
-# route while the plugin continues conversations.
-CLIPROXYAPI_CONTINUED_REQUESTS_PATH = (
-    f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/plugins/neutrino-gateway/continued-requests"
-)
+CLIPROXYAPI_AUTH_FILE_STATUS_PATH = f"{CLIPROXYAPI_AUTH_FILES_PATH}/status"
+CLIPROXYAPI_API_CALL_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/requests/api-call"
+# The gateway's list of the plugins it loaded.
+CLIPROXYAPI_LOADED_PLUGINS_PATH = f"{CLIPROXYAPI_MANAGEMENT_PREFIX}/plugins"
+# What the address of each plugin's own route starts with. The gateway keeps
+# the routes its plugins add, and no other, under its first prefix.
+CLIPROXYAPI_PLUGINS_PATH = "/v0/management/plugins"
+# The incremental plugin's list of the requests it continued.
+CLIPROXYAPI_CONTINUED_REQUESTS_ROUTE = "continued-requests"
 # How long a quota read through the gateway may take; the gateway's own
 # limit on the vendor's answer is 60 seconds.
 CLIPROXYAPI_API_CALL_TIMEOUT_S = 75
@@ -113,9 +134,9 @@ CLIPROXYAPI_QUOTA_REFRESHED = "devin"
 # Where a window's number came from.
 CLIPROXYAPI_WINDOW_SIGNAL = "signal"
 CLIPROXYAPI_WINDOW_READ = "read"
-# The flows the hub starts, each named after the route that starts it. Gemini
-# is absent because the binary carries no Gemini OAuth flow: a Google model is
-# reached with an API key provider instead.
+# The sign-ins the hub starts. Gemini is absent because the binary carries no
+# Gemini OAuth flow: a Google model is reached with an API key provider
+# instead.
 CLIPROXYAPI_LOGIN_KINDS = (
     "anthropic",
     "codex",
@@ -127,6 +148,8 @@ CLIPROXYAPI_LOGIN_KINDS = (
     "copilot",
     "devin",
 )
+# The gateway's own name of a sign-in, where it is another one.
+CLIPROXYAPI_LOGIN_PROVIDERS = {"anthropic": "claude"}
 
 # Usage metering: the collector pops the gateway's per-request queue and
 # accumulates under the state root. Days are kept forever; hours carry the

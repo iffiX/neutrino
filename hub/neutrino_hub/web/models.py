@@ -931,6 +931,21 @@ class CliproxyApiKeyView(BaseModel):
     created_at: str = ""
 
 
+class CliproxyApiPluginSwitch(BaseModel):
+    """One plugin of the gateway with its switch."""
+
+    key: str
+    is_enabled: bool
+
+
+class CliproxyApiPluginView(CliproxyApiPluginSwitch):
+    """One plugin of the gateway with its switch, and why it does not run."""
+
+    # None while the switch is off, the plugin runs or the gateway does not
+    # answer.
+    fault: ApplyChange | None = None
+
+
 class CliproxyApiStatusView(BaseModel):
     """The AI page payload."""
 
@@ -962,6 +977,8 @@ class CliproxyApiStatusView(BaseModel):
     # Whether an installed Ayakaleaf names no model of its own, so a new
     # default model restarts its app.
     has_ayakaleaf_on_default: bool = False
+    # The plugins whose library this hub has, in the plugin table's order.
+    plugins: list[CliproxyApiPluginView] = Field(default_factory=list)
 
 
 class CliproxyApiUsageRates(BaseModel):
@@ -1086,6 +1103,8 @@ class CliproxyApiSettingsUpdate(BaseModel):
     listen_port: int | None = None
     # The default model; empty takes the first name the gateway serves.
     default_model: str | None = None
+    # Each plugin whose switch is set; one left out keeps its own.
+    plugins: list[CliproxyApiPluginSwitch] | None = None
 
 
 class CliproxyApiQuotaWindowView(BaseModel):
@@ -1131,7 +1150,7 @@ class CliproxyApiAccountView(BaseModel):
     subscription_ends_at: str = ""
     has_quota_read: bool = False
     windows: list[CliproxyApiQuotaWindowView] = Field(default_factory=list)
-    # None for another login, with no turn, and while the gateway plugin is off.
+    # None for another login, with no turn, and while the incremental plugin is off.
     thread_turns: CliproxyApiThreadTurnsView | None = None
     failed_count: int = 0
     success_count: int = 0

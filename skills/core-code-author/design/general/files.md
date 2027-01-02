@@ -103,6 +103,10 @@ and the client with their own three directories.
                     easytier-core, easytier-cli, frpc, cloudflared,
                     tailscaled, tailscale, and on macOS and Windows
                     tun2socks
+            plugins/    the AI gateway's plugins, one shared library each,
+                        and the empty file .shadow, which keeps the gateway
+                        from writing its copies there
+                        (third_party/cliproxyapi.md, "In a package")
     agent/
         python/     the interpreter and the agent
         bin/        neutrino_transport and neutrino_ssh_server, the two Go
@@ -188,7 +192,9 @@ overrides both, which is what makes a second instance testable. Details of the f
                             Claude account's Claude Code turns by the hour,
                             for 7 days; and model_prices.json,
                             the last price list read from models.dev that
-                            passed the hub's checks
+                            passed the hub's checks; and tmp/, the gateway's
+                            temporary folder on Linux and macOS, with its
+                            copies of the plugins
         netbird/            the hub's own NetBird configuration and profile
         tailscale/          the hub's tailscaled state, its node key among
                             it, its log id and log buffer, the tailnet it

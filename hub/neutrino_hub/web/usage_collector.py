@@ -28,6 +28,7 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_COMPATIBLE_PROVIDER_PREFIX,
     CLIPROXYAPI_USAGE_POLL_INTERVAL_S,
     CLIPROXYAPI_USAGE_QUEUE_COUNT,
+    CLIPROXYAPI_USAGE_QUEUE_PATH,
 )
 from neutrino_hub.modules.cliproxyapi.management_key import read_management_key
 from neutrino_hub.modules.cliproxyapi.ops import (
@@ -48,7 +49,6 @@ from neutrino_hub.utils.monotonic_wait import MonotonicEvent
 
 LOGGER = logging.getLogger(__name__)
 
-USAGE_QUEUE_PATH = "/v0/management/usage-queue"
 POLL_TIMEOUT_S = 10
 
 
@@ -129,7 +129,7 @@ class PanelUsageCollector:
             return 0
         try:
             response = httpx.get(
-                f"http://127.0.0.1:{config.listen_port}{USAGE_QUEUE_PATH}",
+                f"http://127.0.0.1:{config.listen_port}{CLIPROXYAPI_USAGE_QUEUE_PATH}",
                 params={"count": CLIPROXYAPI_USAGE_QUEUE_COUNT},
                 headers={"authorization": f"Bearer {management_key}"},
                 timeout=POLL_TIMEOUT_S,
@@ -165,7 +165,7 @@ class PanelUsageCollector:
     def _count_thread_turns(
         self, records: list, *, port: int, management_key: str
     ) -> None:
-        """Count the records' Claude Code turns while the gateway plugin is on."""
+        """Count the records' Claude Code turns while the incremental plugin is on."""
         turns = claude_code_turns(records, self._account_ids)
         if not turns:
             return

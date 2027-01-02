@@ -41,11 +41,11 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_AUTH_FILES_PATH,
     CLIPROXYAPI_AUTH_STATUS_PATH,
     CLIPROXYAPI_AUTH_URL_PATH,
-    CLIPROXYAPI_AUTH_URL_V8_KINDS,
-    CLIPROXYAPI_AUTH_URL_V8_PATH,
     CLIPROXYAPI_CODEX_ACCOUNT_HEADER,
-    CLIPROXYAPI_CONTINUED_REQUESTS_PATH,
+    CLIPROXYAPI_CONTINUED_REQUESTS_ROUTE,
+    CLIPROXYAPI_LOADED_PLUGINS_PATH,
     CLIPROXYAPI_LOGIN_KINDS,
+    CLIPROXYAPI_LOGIN_PROVIDERS,
     CLIPROXYAPI_MODEL_DEFINITIONS_PATH,
     CLIPROXYAPI_OAUTH_CALLBACK_PATH,
     CLIPROXYAPI_OAUTH_SESSION_PATH,
@@ -57,6 +57,7 @@ from neutrino_hub.modules.cliproxyapi.constants import (
     CLIPROXYAPI_WINDOW_SIGNAL,
     CLIPROXYAPI_WEBSOCKET_PROVIDER,
 )
+from neutrino_hub.modules.cliproxyapi.plugins import CLIPROXYAPI_INCREMENTAL
 from neutrino_hub.utils import constants
 from neutrino_hub.utils.json_file import write_generated
 
@@ -299,7 +300,8 @@ class CliproxyApiAccountClient:
                 :data:`AI_PROVIDER_KIND_CHANNELS` name it.
 
         Returns:
-            The catalog's entries, each as the gateway keeps it.
+            The catalog's entries, each as the gateway keeps it, its id
+            without the channel's own prefix.
 
         Raises:
             AiAccountRefusedError: ``gateway_unreachable`` if the gateway
@@ -313,7 +315,11 @@ class CliproxyApiAccountClient:
             raise AiAccountRefusedError(
                 "gateway_unreachable", reason=f"no models for {channel}"
             )
-        return [entry for entry in models if isinstance(entry, dict)]
+        return [
+            {**entry, "id": str(entry.get("id") or "").removeprefix(f"{channel}/")}
+            for entry in models
+            if isinstance(entry, dict)
+        ]
 
     def account_models(self, name: str) -> list:
         """The names the gateway serves through one account.
@@ -365,19 +371,38 @@ class CliproxyApiAccountClient:
         )
 
     def continued_requests(self) -> "frozenset | None":
-        """The requests the gateway plugin sent as their new messages alone.
+        """The requests the incremental plugin sent as their new messages alone.
 
         Returns:
             The gateway's ids of the newest ones; None while the plugin is
             off or the gateway does not answer.
         """
         try:
-            listed = self._call("GET", CLIPROXYAPI_CONTINUED_REQUESTS_PATH).get(
-                "requests"
-            )
+            listed = self._call(
+                "GET",
+                CLIPROXYAPI_INCREMENTAL.route(CLIPROXYAPI_CONTINUED_REQUESTS_ROUTE),
+            ).get("requests")
         except AiAccountRefusedError:
             return None
         return frozenset(map(str, listed)) if isinstance(listed, list) else None
+
+    def loaded_plugins(self) -> "dict | None":
+        """The plugins the gateway's configuration turns on, and whether each runs.
+
+        Returns:
+            Plugin id to whether the gateway loaded it and has not put it
+            aside since; None while the gateway does not answer.
+        """
+        try:
+            listed = self._call("GET", CLIPROXYAPI_LOADED_PLUGINS_PATH).get("plugins")
+        except AiAccountRefusedError:
+            return None
+        return {
+            str(entry.get("id")): bool(entry.get("effective_enabled"))
+            and not entry.get("fused")
+            for entry in (listed if isinstance(listed, list) else [])
+            if isinstance(entry, dict) and entry.get("enabled")
+        }
 
     def set_disabled(self, name: str, *, is_disabled: bool) -> None:
         """Pause an account, or resume it; the token file keeps the state across restarts.
@@ -543,15 +568,10 @@ class CliproxyApiAccountClient:
         """
         if kind not in CLIPROXYAPI_LOGIN_KINDS:
             raise AiAccountRefusedError("unsupported_kind", kind=kind)
-        is_v8 = kind in CLIPROXYAPI_AUTH_URL_V8_KINDS
         payload = self._call(
             "GET",
-            (
-                CLIPROXYAPI_AUTH_URL_V8_PATH
-                if is_v8
-                else CLIPROXYAPI_AUTH_URL_PATH.format(kind=kind)
-            ),
-            params={"provider": kind} if is_v8 else None,
+            CLIPROXYAPI_AUTH_URL_PATH,
+            params={"provider": CLIPROXYAPI_LOGIN_PROVIDERS.get(kind, kind)},
             missing_code="unsupported_kind",
             missing_params={"kind": kind},
         )

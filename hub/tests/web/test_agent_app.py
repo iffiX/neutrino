@@ -99,6 +99,9 @@ class StubGatewayApplier:
         StubGatewayApplier.applied += 1
         return "applied"
 
+    def settle_plugins(self) -> str:
+        return ""
+
 
 class StubGatewayConfig:
     def __init__(self, hub_key):

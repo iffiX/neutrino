@@ -11,6 +11,7 @@ from neutrino_hub.modules.cliproxyapi import ops
 from neutrino_hub.modules.cliproxyapi.config import CliproxyApiClientKey
 from neutrino_hub.modules.cliproxyapi.constants import CLIPROXYAPI_GENERATED_NAME
 from neutrino_hub.modules.cliproxyapi.ops import CliproxyApiConfigApplier
+from neutrino_hub.modules.cliproxyapi.plugins import CLIPROXYAPI_INCREMENTAL
 from neutrino_hub.modules.ai.registry import AiProviderRegistry
 from neutrino_hub.modules.credentials.vault import SecretVault, unseal_bytes
 from neutrino_hub.modules.devices.desired_state import DesiredStateStore
@@ -19,6 +20,7 @@ from neutrino_hub.modules.devices.module_table import module_row
 from tests.conftest import unlock_vault
 
 UNREACHABLE = (False, {"code": "gateway_unreachable", "params": {}}, [])
+INCREMENTAL = CLIPROXYAPI_INCREMENTAL.id
 NO_MODELS = (True, {"code": "gateway_no_models", "params": {}}, [])
 
 
@@ -626,6 +628,115 @@ def test_elsewhere_a_new_key_is_reloaded_with_no_restart(
 
     assert CliproxyApiConfigApplier().apply_keys(new_key=material) == "reloaded"
     assert fake_controller.verbs() == before
+
+
+# --- the plugins' switches are reloaded in place ---
+
+
+class LoadedPlugins:
+    """The gateway's list of its plugins, each answer from a script."""
+
+    def __init__(self, monkeypatch, *answers):
+        self.answers = list(answers)
+        self.count = 0
+        monkeypatch.setattr(
+            ops.CliproxyApiAccountClient, "loaded_plugins", lambda client: self.next()
+        )
+
+    def next(self):
+        self.count += 1
+        return self.answers.pop(0) if len(self.answers) > 1 else self.answers[0]
+
+
+@pytest.fixture()
+def plugin_box(served_box, monkeypatch, tmp_path):
+    """A served box whose package has every plugin of the table."""
+    monkeypatch.setattr(ops, "plugin_library_path", lambda plugin: Path(__file__))
+    Gateway([200]).install(monkeypatch)
+    LoadedPlugins(monkeypatch, {INCREMENTAL: True})
+    CliproxyApiConfigApplier().apply()
+    served_box[1].clear()
+    return served_box
+
+
+def _switch(**switches) -> None:
+    config = ops.load_config()
+    config.switch_plugins(switches)
+    ops.save_config(config)
+
+
+def test_a_library_this_hub_does_not_have_is_left_out(box, monkeypatch, tmp_path):
+    monkeypatch.setattr(ops, "plugin_library_path", lambda plugin: tmp_path / "absent")
+    CliproxyApiConfigApplier().apply()
+
+    assert ops.carried_plugins() == []
+    assert "plugins" not in _rendered(box)
+
+
+def test_a_switch_is_written_in_place_and_awaited_with_no_restart(
+    plugin_box, monkeypatch
+):
+    box, restarts = plugin_box
+    served = box / "generated" / CLIPROXYAPI_GENERATED_NAME
+    inode = served.stat().st_ino
+    _switch(incremental=False)
+    loaded = LoadedPlugins(monkeypatch, None, {INCREMENTAL: True}, {})
+
+    assert CliproxyApiConfigApplier().apply_plugins() == "reloaded"
+
+    assert served.stat().st_ino == inode
+    assert "plugins" not in _rendered(box)
+    assert loaded.count == 3
+    assert restarts == []
+    assert not CliproxyApiConfigApplier().is_serving_stale
+
+
+def test_a_library_that_does_not_load_restarts_nothing(plugin_box, monkeypatch):
+    _box, restarts = plugin_box
+    _switch(incremental=False)
+    LoadedPlugins(monkeypatch, {})
+    CliproxyApiConfigApplier().apply_plugins()
+    monkeypatch.setattr(ops, "CLIPROXYAPI_RELOAD_WAIT_S", 0)
+    _switch(incremental=True)
+    LoadedPlugins(monkeypatch, {INCREMENTAL: False})
+
+    assert CliproxyApiConfigApplier().apply_plugins() == "reloaded"
+    assert restarts == []
+
+
+def test_a_gateway_that_does_not_read_the_switch_is_restarted(plugin_box, monkeypatch):
+    _box, restarts = plugin_box
+    monkeypatch.setattr(ops, "CLIPROXYAPI_RELOAD_WAIT_S", 0)
+    _switch(incremental=False)
+    LoadedPlugins(monkeypatch, {INCREMENTAL: True})
+
+    assert CliproxyApiConfigApplier().apply_plugins() == "restarted"
+    assert restarts == [["systemctl", "restart", "neutrino_hub_cliproxyapi.service"]]
+
+
+def test_a_package_with_another_plugin_is_applied_once_at_the_start(
+    served_box, monkeypatch
+):
+    """The file an earlier version left holds no plugin."""
+    box, restarts = served_box
+    assert CliproxyApiConfigApplier().settle_plugins() == ""
+    monkeypatch.setattr(ops, "plugin_library_path", lambda plugin: Path(__file__))
+    LoadedPlugins(monkeypatch, {INCREMENTAL: True})
+
+    assert CliproxyApiConfigApplier().settle_plugins() == "reloaded"
+    assert list(_rendered(box)["plugins"]["configs"]) == [INCREMENTAL]
+    before = (box / "generated" / CLIPROXYAPI_GENERATED_NAME).stat().st_mtime_ns
+    assert CliproxyApiConfigApplier().settle_plugins() == ""
+    after = (box / "generated" / CLIPROXYAPI_GENERATED_NAME).stat().st_mtime_ns
+    assert after == before
+    assert restarts == []
+
+
+def test_the_start_serves_nothing_where_nothing_was_served(installed_box, monkeypatch):
+    monkeypatch.setattr(ops, "plugin_library_path", lambda plugin: Path(__file__))
+
+    assert CliproxyApiConfigApplier().settle_plugins() == ""
+    assert not (installed_box / "generated" / CLIPROXYAPI_GENERATED_NAME).exists()
 
 
 def test_a_box_that_never_applied_is_applied_whole(installed_box, monkeypatch):

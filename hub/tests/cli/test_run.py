@@ -17,6 +17,7 @@ import pytest
 
 from neutrino_hub import edition
 from neutrino_hub.cli import run
+from neutrino_hub.modules.cliproxyapi.constants import CLIPROXYAPI_TEMPORARY_DIR
 from neutrino_hub.modules.transport import ops as transport_ops
 from neutrino_hub.system.constants import SYSTEM_RESTART_EXIT_STATUS
 from neutrino_hub.web.constants import WEB_DEFAULT_HTTPS_LISTEN_PORT
@@ -263,6 +264,11 @@ def service_roots(monkeypatch, tmp_path):
         tmp_path / "utils_runtime_root",
     )
     monkeypatch.setattr(run, "CLIPROXYAPI_DIR", tmp_path / "state" / "cliproxyapi")
+    monkeypatch.setattr(
+        run,
+        "CLIPROXYAPI_TEMPORARY_DIR",
+        tmp_path / "state" / "cliproxyapi" / "tmp",
+    )
     monkeypatch.setattr(run, "reload_firewall", lambda: None)
     _start_hooks(monkeypatch, lambda: None)
     return tmp_path
@@ -276,6 +282,27 @@ def _start_hooks(monkeypatch, on_start):
         return (on_start,) if point == "service_start" else hooks(point)
 
     monkeypatch.setattr(edition, "hooks", replaced)
+
+
+def test_the_gateway_has_a_temporary_folder_root_alone_writes(
+    monkeypatch, service_roots
+):
+    """A plugin is loaded from a copy there, so nobody else may write in it."""
+    ran = []
+    monkeypatch.setattr(
+        run.os, "execve", lambda program, line, env: ran.append((program, line, env))
+    )
+    monkeypatch.setattr(run.os, "chdir", lambda folder: None)
+
+    run._exec_cliproxyapi()
+
+    environment = ran[0][2]
+    folder = str(CLIPROXYAPI_TEMPORARY_DIR)
+    assert [environment[name] for name in ("TMPDIR", "TMP", "TEMP")] == [folder] * 3
+    assert environment["PATH"] == run.os.environ["PATH"]
+    assert run.CLIPROXYAPI_TEMPORARY_DIR.is_dir()
+    child = run.child_start_lines()["cliproxyapi"]
+    assert child.env["TMPDIR"] == folder
 
 
 @pytest.mark.parametrize("system", ["darwin", "win32"])
