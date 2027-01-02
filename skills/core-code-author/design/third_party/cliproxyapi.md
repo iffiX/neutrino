@@ -172,7 +172,8 @@ the incremental plugin sends, and both carry the same schemas.
 ## The checks
 
 `packaging/ci/check_gateway_plugins.py` loads the built libraries into the pinned
-gateway.
+gateway. `together --program <file>` loads them into another release of it, before
+the hub's pin moves to that release.
 
 | Check | Where it runs | What passes |
 | --- | --- | --- |

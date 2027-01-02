@@ -334,7 +334,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("check", choices=("installed", "together"))
     parser.add_argument("--plugin-dir", type=Path, required=True)
-    parser.add_argument("--program", type=Path, help="the gateway a package carries")
+    parser.add_argument(
+        "--program",
+        type=Path,
+        help="the gateway to run; the pinned one without it for together",
+    )
     parser.add_argument("--version", default="", help="the package's version")
     parser.add_argument("--id", action="append", default=[], help="a plugin's id")
     arguments = parser.parse_args()
@@ -348,7 +352,9 @@ def main() -> int:
                 Path(folder),
             )
         else:
-            check_together(arguments.plugin_dir.resolve(), Path(folder))
+            check_together(
+                arguments.plugin_dir.resolve(), Path(folder), arguments.program
+            )
     return 0
 
 
@@ -411,12 +417,15 @@ def plugin_lines(log: str) -> list:
     return [line for line in log.splitlines() if "pluginhost:" in line]
 
 
-def check_together(plugin_dir: Path, folder: Path) -> None:
+def check_together(
+    plugin_dir: Path, folder: Path, program: "Path | None" = None
+) -> None:
     """Two plugins work in one gateway, and each without the other.
 
     Args:
         plugin_dir: The folder both libraries were built into.
         folder: A folder for the runs.
+        program: The gateway; the pinned release, downloaded, without one.
 
     Raises:
         SystemExit: When one of them does not work as it should.
@@ -424,9 +433,10 @@ def check_together(plugin_dir: Path, folder: Path) -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     from shared import hub_assets
 
-    (program,) = hub_assets.stage_program(
-        folder / "gateway", "cliproxyapi", "linux", go_machine()
-    )
+    if program is None:
+        (program,) = hub_assets.stage_program(
+            folder / "gateway", "cliproxyapi", "linux", go_machine()
+        )
     authority, certificate = make_certificates(folder)
     vendor = StandInVendor(certificate)
     account = {
