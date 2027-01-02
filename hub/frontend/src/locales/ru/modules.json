@@ -835,7 +835,7 @@
   "ui.ai_test.choose_source": "Выберите источник",
   "ui.ai_test.kinds": "Проверки",
   "ui.ai_test.kind_speed": "Скорость",
-  "ui.ai_test.kind_tool_calls": "Вызовы инструментов",
+  "ui.ai_test.kind_tool_calls": "Точность вызова инструментов",
   "ui.ai_test.kind_parallel": "Параллельно",
   "ui.ai_test.tokens": "около {count} токенов",
   "ui.ai_test.tokens_used": "{used} из примерно {count} токенов",

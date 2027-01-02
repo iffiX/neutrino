@@ -833,10 +833,26 @@ reaches that credential alone. The hub gives the tested source the prefix
 | An account gets the prefix through `PATCH /v8/management/credentials/fields`, and a provider or an engine as `prefix` of its rendered entry, written into the served file in place. | Neither restarts the gateway. In the lab the names were there when the route returned, after 46 milliseconds, and 0.2 seconds after the write of the file, and an answer in flight on the same source, and one on another source, went on to their ends, through the prefix's coming and its going. |
 | The source keeps its own names beside the prefixed ones, its level and its cooldown. | The prefix adds names and takes none. In the lab ten of ten requests for a prefixed name reached the credential that had it, whatever its level, and the plain name went on to the highest one. |
 | A prefixed request that fails goes to no other source. | No other credential serves the name, so a failure is the tested source's own. |
+| A test's first request waits until the gateway lists a prefixed name, and the next test waits until it lists none. | The gateway reads a changed file 0.2 seconds later. In the lab a test started within that time found the prefix of the one before, and its source was refused as unknown. |
 | The prefix stands while its test runs, and at no other time. | It adds its names to the gateway's `/v1/models`, which a tool can read. |
 | The served list, an account's names and the usage leave the prefix out. | No reader of the served list follows a test, and a test's use counts under the served name. |
 | The source that has the prefix is recorded in `cliproxyapi/tested_source.json` under the state root, `{id, is_account}`, before the prefix is given, and every render reads it. The record goes once the prefix is taken away. | A render for another reason in the middle of a test, such as a machine that comes online, keeps the prefix. A panel that stopped in the middle of a test finds the record at its next start and takes the prefix away. |
 | A prefix that cannot be taken away is tried again every 5 seconds. | The gateway can be away, or the vault locked, at the end of a test. |
+
+### Which models the page tests
+
+The gateway's `/v1/models` says nothing of what a model answers with, so the
+**Test** panel leaves out the models models.dev lists as ones of pictures or
+video. The gateway, the **Models** panel, the keys and the prices have them as
+before.
+
+| Rule | Reason |
+| --- | --- |
+| A model is left out when its `modalities.output` in models.dev holds `image` or `video`, or holds no `text`. | A test reads words and tool calls, and a request to a picture model spends its quota for none. A model of text and sound answers in words. |
+| A model models.dev does not list, one with no `modalities` and one its providers disagree on stay listed, and so does every engine's model. | A name left out by mistake cannot be tested at all. |
+| The name alone is compared, with no provider in front and without case, over every provider of models.dev. | A price needs the vendor, and this does not. models.dev has Antigravity's `gemini-nano-banana-3` under OpenRouter and not under Google, where its account is priced. |
+| `GET /api/hub/ai/model` says it on each source, `is_media_model`, by the name its upstream serves. The panel leaves out such a source, and a name all of whose sources are such. | An alias can stand for a picture model at one source and a text model at another. |
+| The start route refuses no model for it. | The list is what a person picks from. |
 
 ### What is measured
 
@@ -845,13 +861,13 @@ or a later one, ends the test with its reason and no result.
 
 | Kind | What it sends | What the result shows |
 | --- | --- | --- |
-| Speed, `speed` | three requests one after another, each with a prompt of about 8000 tokens and an answer of at most 256 | the seconds to the first token, the tokens read per second and the tokens written per second, each the middle value of the three |
-| Tool calls, `tool_calls` | ten fixed questions of a coding agent's work, each with the same ten tools and an answer of at most 2048 tokens | how many were answered with the right call |
+| Speed, `speed` | three requests one after another, each with a prompt of about 8000 tokens and an answer of 256 from an engine and about 550 from any other source | the seconds to the first token, the tokens read per second and the tokens written per second, each the middle value of the three |
+| Tool call accuracy, `tool_calls` | ten fixed questions of a coding agent's work, each with the same ten tools and an answer of at most 2048 tokens | how many were answered with the right call |
 | Parallel, `parallel` | three rounds of 1, 2 and 4 requests at once, each with a prompt of about 1000 tokens and an answer of at most 128 | the tokens all requests of a round wrote together per second; the panel shows the largest round, and every round in its title |
 
 | Number | Definition |
 | --- | --- |
-| seconds to the first token | from the sending of the request to the first part of the answer, a thought, a word or a tool call |
+| seconds to the first token | from the sending of the request to the first part of the answer that comes, a thought, a word or a tool call; the time of a thought that is not sent is in it |
 | tokens read per second | the prompt's tokens less those a cache of the source answered, over the seconds to the first token |
 | tokens written per second | the answer's tokens less the first one, over the time from the first part to the last |
 | tokens written together | the same sum over every answer of the round, over the time from the first part of any to the last part of any |
@@ -863,12 +879,14 @@ or a later one, ends the test with its reason and no result.
 | A prompt is made of plain sentences in an order of its own from the first word on. | A prompt the source has seen is read from its cache, in no time. |
 | The times start after the first short request. | That request opens the connections and loads an engine's model. |
 | An engine with a context length gets a prompt of at most three quarters of it, less the answer. | An engine cuts a longer prompt or refuses it, and its tokenizer can count more than the estimate. |
+| A speed request to an engine ends at 256 tokens, and asks for a longer story. One to an account or a provider asks for about 400 words, some 550 tokens, and ends at 2816. | An engine sends its thoughts, so each token up to the limit is timed. Some models of an account think first, do not send it and cannot turn it off. With a limit of 256 the thoughts of such a model took the whole answer, and nothing came to be timed. Gemini sends its answer in parts of about 20 tokens, and over three short paragraphs the same model read 320 to 402 tokens per second where a long answer ran at 222. |
 | A thought counts as written. Thoughts the source counts in `reasoning_tokens` and does not send are left out of the rate. | A thought is written like a word, and the time a hidden one took lies before the first part. |
+| A request whose answer sends nothing gives no number, and the middle value is taken of the other rounds. With none left the result has no number. | One round that only thought says nothing of the two that answered. |
 | An account and a stored provider have no parallel test and no reading speed. | Their time to the first token is mostly the vendor's queue, and several requests at once spend a person's limit. |
 | A tool question is judged by code. An edit is applied to the file the question shows and the whole text compared, a command is split into its words, and every other argument is compared. | Two edits with different words around the change can both be right. |
 | No request names a temperature. | The coding tools leave it to the model. |
 | A request ends after 10 minutes at most. | A source that says nothing ends the test. |
-| The estimate of a test's tokens is made from these same numbers and texts, in `modules/ai_test/prompts.py`. | The panel shows it before the start. |
+| The estimate of a test's tokens is made from these same numbers and texts, in `modules/ai_test/prompts.py`. Thoughts that are not sent are not in it, and the tokens used can pass it. | The panel shows it before the start, when nobody knows how long a model thinks. The prompts are most of it: the three speed requests of a model that thinks for 1500 tokens take a fifth more. |
 
 In the lab the released gateway reached stand-ins that read and write at a
 known speed. The numbers of five of them, from 760 to 3600 tokens read and 38
@@ -1109,8 +1127,9 @@ model's input and output price on the **Models** panel.
 | The hub keeps the models of the providers "Prices from" names ("Vendor presets") and the accounts' providers below, each model's `cost.input`, `cost.output`, `cost.cache_read` and `cost.cache_write`, in USD per million tokens. A model whose cost is missing, or holds a value that is not a number of at least 0, is dropped. | The hub prices nothing else. The file held 326 providers and 10,049 models in 6,835,690 bytes on 2026-11-26, and one bad number must not refuse the rest. |
 | A download is refused, and the copy in force kept, when it is larger than 64 MiB, is not JSON, or its top level is no object; when it keeps fewer than 50 priced models; or when it keeps fewer than half the priced models of the carried snapshot. | LiteLLM refuses a downloaded price map the same way, below 50 models or below half its bundled count (`min_model_count: 50, min_reference_ratio: 0.5` in `litellm/rust/crates/model-catalog/src/catalog.rs`), so a cut, emptied or reshaped file never replaces a good one. On 2026-11-26 the kept providers held 784 priced models, so a download keeping fewer than 392 is refused. The carried snapshot is a fixed reference, so a bad day does not lower the bar for the next. |
 | A refused download writes one line to the panel's log with its reason and its counts. | The copy in force stays as it was, and the log is where a stale price shows why. |
-| A download that passes is written into `cliproxyapi/model_prices.json` under the state root, `{fetched_at, providers: {<provider>: {<model id>: {input, output, cache_read, cache_write}}}}`, a price models.dev does not give left out, as a new file renamed over the old. | The copy is what models.dev last served and no person's decision, so it stays out of `config/`. A panel stopped in the middle of the write leaves the old file whole. |
+| A download that passes is written into `cliproxyapi/model_prices.json` under the state root, `{fetched_at, providers: {<provider>: {<model id>: {input, output, cache_read, cache_write}}}, media_models}`, a price models.dev does not give left out and `media_models` the names of "Which models the page tests", as a new file renamed over the old. | The copy is what models.dev last served and no person's decision, so it stays out of `config/`. A panel stopped in the middle of the write leaves the old file whole. |
 | The hub's package carries a snapshot in the same shape, `data/model_prices.json`, made from models.dev by a developer with each hub release under the same checks. The copy in force is the one of the two with the later `fetched_at`. | A first start with no network has prices, and a hub upgraded after its stored copy went stale takes the newer snapshot. |
+| A stored copy without `media_models` counts as absent. | A hub of 0.7.9 or earlier wrote it. The snapshot of the new version is in force at once, and the start's read replaces it when it is a day old. |
 | Only the four prices are read. models.dev's `tiers` and `context_over_200k`, the prices above a prompt size, and DeepSeek's off-peak price are not, and a request past such a size is priced at the base price. | The hub keeps four prices per model, with no one-hour cache write and no off-peak price. The cost of a prompt past 200000 or 272000 tokens is then low: OpenAI and Google charge up to twice the base price there. |
 | A mainland vendor's models.dev price is USD, converted at models.dev's own rate. A person who pays in CNY sets the CNY price on the Models panel. | models.dev stores every price in USD: its `moonshotai-cn` entry of `kimi-k3.1-pro` names the rate of 6.688225 CNY to the USD of 2026-10-23. The hub converts no price. |
 

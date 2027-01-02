@@ -4,7 +4,7 @@ What these pin: each route the panel calls is one the hub has; the panel names
 every step and every setting the hub sends, in each language; the parallel
 number is the largest round's with every round in its title; a changed
 setting is found by its name; an account has the hub's label for it; a reading
-not taken is a dash; and each column has a set width.
+not taken is a dash; a model of pictures is not offered; and each column has a set width.
 """
 
 import json
@@ -59,6 +59,14 @@ def test_an_account_is_named_by_the_label_the_hub_sends():
     assert 'source.origin === "engine" ? source.name : source.account_label' in words
     assert ".json" not in words
     assert "account_label: source.account_label" in words
+
+
+def test_a_model_of_pictures_is_not_offered_and_an_engine_s_always_is():
+    words = flat(SOURCES_PATH)
+    assert "return !source.is_media_model;" in words
+    assert "row.sources.length === 0 || row.sources.some(isTested)" in words
+    assert "const names = [...cloud, ...view.engine]" in words
+    assert "(stored ?? []).filter(isTested).map(storedSource)" in words
 
 
 def test_a_reading_not_taken_is_a_faint_dash():

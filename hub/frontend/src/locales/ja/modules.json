@@ -835,7 +835,7 @@
   "ui.ai_test.choose_source": "提供元を選択",
   "ui.ai_test.kinds": "テスト項目",
   "ui.ai_test.kind_speed": "速度",
-  "ui.ai_test.kind_tool_calls": "ツール呼び出し",
+  "ui.ai_test.kind_tool_calls": "ツール呼び出し正答率",
   "ui.ai_test.kind_parallel": "並列",
   "ui.ai_test.tokens": "約{count}トークン",
   "ui.ai_test.tokens_used": "{used} / 約{count}トークン",

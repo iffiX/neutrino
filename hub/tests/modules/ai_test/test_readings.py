@@ -68,6 +68,30 @@ def test_an_answer_with_no_part_no_count_or_no_time_has_no_rate(answer):
     assert written_per_s([answer]) is None
 
 
+def test_a_hidden_thought_is_waited_for_and_not_written():
+    """300 tokens of thought, then 251 visible ones in five seconds."""
+    answer = _answer(first=6.0, last=11.0, written=551, thought_tokens=300)
+    assert speed_reading([answer], is_engine=False) == {
+        "first_token_s": 6.0,
+        "read_per_s": None,
+        "write_per_s": 50.0,
+    }
+
+
+def test_a_round_that_shows_nothing_leaves_the_others():
+    blank = TimedAnswer(
+        sent_at=0.0, prompt_tokens=8000, answer_tokens=2304, thought_tokens=2304
+    )
+    shown = _answer(first=5.0, last=15.0)
+    nothing = {"first_token_s": None, "read_per_s": None, "write_per_s": None}
+    assert speed_reading([blank, shown, blank], is_engine=False) == {
+        "first_token_s": 5.0,
+        "read_per_s": None,
+        "write_per_s": 10.0,
+    }
+    assert speed_reading([blank] * 3, is_engine=True) == nothing
+
+
 def test_a_round_with_no_count_leaves_the_others():
     reading = speed_reading(
         [_answer(prompt=0, written=0), _answer(first=5.0, last=15.0)], is_engine=True

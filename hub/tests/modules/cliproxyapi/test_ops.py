@@ -788,17 +788,18 @@ def test_a_tested_provider_has_the_prefix_until_it_is_taken_away(
     provider_id = AiProviderRegistry().list_records()[0].id
     CliproxyApiConfigApplier().apply()
     restarts.clear()
-    names = ListedNames(monkeypatch, ["m"], ["m"], ["m", "neutrino_test/m"])
+    ListedNames(monkeypatch, ["m"], ["m"], ["m", "neutrino_test/m"])
 
     CliproxyApiConfigApplier().mark_tested_source(provider_id, is_account=False)
 
-    assert len(names.answers) == 1
     assert _rendered(box)["openai-compatibility"][0]["prefix"] == "neutrino_test"
     assert not CliproxyApiConfigApplier().is_serving_stale
     assert read_tested_source() == {"id": provider_id, "is_account": False}
 
+    gone = ListedNames(monkeypatch, ["neutrino_test/m"], ["neutrino_test/m"], ["m"])
     CliproxyApiConfigApplier().unmark_tested_source()
 
+    assert gone.answers == [["m"]]
     assert "prefix" not in _rendered(box)["openai-compatibility"][0]
     assert not CliproxyApiConfigApplier().is_serving_stale
     assert read_tested_source() is None
@@ -820,6 +821,7 @@ def test_a_prefix_that_cannot_be_rendered_away_is_kept_for_a_later_try(
         with pytest.raises(VaultLockedError):
             applier.unmark_tested_source()
     assert read_tested_source() == {"id": "p1", "is_account": False}
+    ListedNames(monkeypatch, ["m"])
     applier.unmark_tested_source()
     assert read_tested_source() is None
 
@@ -849,6 +851,7 @@ def test_a_tested_account_gets_its_prefix_from_the_gateway(served_box, monkeypat
     assert read_tested_source() == {"id": "claude-a.json", "is_account": True}
 
     refusal[0] = "unknown_account"
+    ListedNames(monkeypatch, ["m"])
     applier.unmark_tested_source()
     assert written[-1] == ("claude-a.json", "")
     assert read_tested_source() is None

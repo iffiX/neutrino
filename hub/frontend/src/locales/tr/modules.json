@@ -835,7 +835,7 @@
   "ui.ai_test.choose_source": "Kaynak seçin",
   "ui.ai_test.kinds": "Testler",
   "ui.ai_test.kind_speed": "Hız",
-  "ui.ai_test.kind_tool_calls": "Araç çağrıları",
+  "ui.ai_test.kind_tool_calls": "Araç çağrısı doğruluğu",
   "ui.ai_test.kind_parallel": "Paralel",
   "ui.ai_test.tokens": "yaklaşık {count} token",
   "ui.ai_test.tokens_used": "{used} / yaklaşık {count} token",
