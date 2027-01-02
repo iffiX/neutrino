@@ -162,7 +162,7 @@ reads from the vendor through it.
 | each window as the vendor reads it now | the vendor's usage endpoint, read through `POST /v0/management/api-call` at a press of **Refresh** | Claude, Codex, Kimi.com and Antigravity |
 | the same | `quota.signals` of the answer to `POST /v8/management/credentials/refresh` at a press of **Refresh**, at which the gateway reads the vendor itself | Devin |
 | paused | the entry's `disabled`, written by **Pause** and **Resume** | every login |
-| the Claude Code turns of the last 7 days, and how many of them went as new messages alone | the usage records and the gateway plugin's list ([cliproxyapi.md](../third_party/cliproxyapi.md), "What the hub counts") | Claude, while the plugin is on |
+| the Claude Code turns of the last 7 days, and how many of them went as new messages alone | the usage records and the incremental plugin's list ([cliproxyapi.md](../third_party/cliproxyapi.md), "What the hub counts") | Claude, while that plugin is on |
 
 A window has a name, a used share from 0 to 1, a reset time and the time it
 was seen. A row shows the windows the vendor names for the account, and no
@@ -666,7 +666,8 @@ The lab, with two accounts:
 
 ## The gateway's plugins
 
-A plugin is a shared library CLIProxyAPI loads at its start. Every change
+A plugin is a shared library CLIProxyAPI loads at its start, or when its switch
+turns on while the gateway runs. Every change
 Neutrino makes to how the gateway works is a plugin of its own, beside the
 others, and the gateway's source stays as its release holds it. What each plugin
 does inside is in
@@ -709,7 +710,11 @@ the next write:
 "plugins": {"incremental": {"is_enabled": false}}
 ```
 
-`cliproxyapi.yaml` gets the block below, with one entry per row that is on. With no such row the whole block is left out. `enabled` and `priority` are
+`cliproxyapi.yaml` gets the block below, with one entry per row that is on and
+whose library the hub has. A hub run from a checkout can have none. With no such
+row the whole block is left out. The gateway reads a changed block with no restart
+([third_party/cliproxyapi.md](../third_party/cliproxyapi.md), "Turning a plugin
+on or off"). `enabled` and `priority` are
 the gateway's own names. Every other name in an entry is one `configure`
 returned, in `under_score`:
 
@@ -723,7 +728,8 @@ plugins:
       priority: 100
 ```
 
-The gateway's status answers one entry per row, in the table's order, and `POST /api/hub/ai/gateway/set` takes the same list without
+The gateway's status answers one entry per row whose library the hub has, in the
+table's order, and `POST /api/hub/ai/gateway/set` takes the same list without
 `fault`. A key the table does not have is refused with `plugin_unknown {key}`:
 
 ```json
@@ -737,9 +743,10 @@ the library.
 
 | Rule | Reason |
 | --- | --- |
-| Any number of plugins may check, refuse or change a request. They run one after another, the highest `priority` first, and each gets what the one before it left. | The gateway runs every plugin's interceptor. |
-| One plugin sends a request. Of the plugins that route, the first that takes the request has it. A plugin takes only the requests it sends differently and leaves every other one. | The gateway stops at the first router that handles a request. |
+| Any number of plugins may check, refuse or change a request. They run one after another, the highest `priority` first, and each gets what the one before it left. | The gateway runs every plugin's interceptor. A refusal ends the row: no plugin after it gets the request. |
+| One plugin sends a request. Of the plugins that route, the first that takes the request has it. A plugin takes only the requests it sends differently and leaves every other one. | The gateway stops at the first router that handles a request. It asks the routers before it runs any interceptor, so a router reads the request as the tool sent it, without another plugin's change. |
 | A plugin that sends does so through the gateway's own execution, `host.model.execute_stream`. | The gateway then runs every other plugin's interceptors on that request too, and keeps its accounts, retries and usage records. |
+| A plugin that changes requests gives the same result on its own output, and expects a request with part of the conversation. | On a request another plugin sends, its interceptor runs twice: on the tool's request, and on the one the other plugin made from it. |
 | A plugin works with every other plugin on, off or missing, and reads no other plugin's settings or state. | Each has its own switch. |
 | A library that does not load stops neither the gateway nor another plugin. | The gateway serves as it does without it. |
 
