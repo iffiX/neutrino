@@ -3,6 +3,7 @@ package thread
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/binary"
 	"hash"
 	"strconv"
 	"unicode/utf16"
@@ -177,7 +178,7 @@ func (d *contentDigester) text8(raw []byte, isEscaped bool) error {
 					}
 				}
 				if character == utf8.RuneError {
-					d.write([]byte{markSurrogate, byte(unit >> 8), byte(unit), markSurrogate})
+					d.write(append(binary.BigEndian.AppendUint16([]byte{markSurrogate}, unit), markSurrogate))
 					continue
 				}
 				raw = raw[6:]

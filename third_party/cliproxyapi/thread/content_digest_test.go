@@ -3,6 +3,8 @@ package thread
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
+	"strings"
 	"testing"
 )
 
@@ -50,6 +52,26 @@ func TestOtherMessageHasOtherDigest(t *testing.T) {
 		if digestOf(t, pair[0]) == digestOf(t, pair[1]) {
 			t.Errorf("%s: one digest", name)
 		}
+	}
+}
+
+// The digester hashes through a 4096-byte buffer. The lengths sit on both
+// sides of it.
+func TestLongTextHasItsOwnDigest(t *testing.T) {
+	seen := map[Digest]int{}
+	for _, length := range []int{4000, 4090, 4094, 4095, 4096, 4097, 8192, 70000} {
+		text := strings.Repeat("a", length)
+		digest := digestOf(t, fmt.Sprintf(`{"role":"user","content":"%s"}`, text))
+		if escaped := digestOf(t, fmt.Sprintf(`{"role":"user","content":"\u0061%s"}`, text[1:])); escaped != digest {
+			t.Errorf("%d characters: an escape gives another digest", length)
+		}
+		if changed := digestOf(t, fmt.Sprintf(`{"role":"user","content":"%sb"}`, text[1:])); changed == digest {
+			t.Errorf("%d characters: another last character gives the same digest", length)
+		}
+		if other, isSeen := seen[digest]; isSeen {
+			t.Errorf("%d and %d characters have one digest", length, other)
+		}
+		seen[digest] = length
 	}
 }
 
