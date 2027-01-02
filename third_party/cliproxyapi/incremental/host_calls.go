@@ -1,4 +1,4 @@
-package gateway
+package incremental
 
 import (
 	"net/http"
@@ -8,27 +8,6 @@ import (
 
 // The records below are the parts of the plugin interface's requests and
 // answers this plugin reads and writes.
-
-type lifecycleCall struct {
-	ConfigYAML []byte `json:"config_yaml"`
-}
-
-type pluginRegistration struct {
-	SchemaVersion uint32             `json:"schema_version"`
-	Metadata      pluginapi.Metadata `json:"metadata"`
-	Capabilities  pluginCapabilities `json:"capabilities"`
-}
-
-type pluginCapabilities struct {
-	ModelRouter                     bool     `json:"model_router"`
-	Executor                        bool     `json:"executor"`
-	ExecutorModelScope              string   `json:"executor_model_scope"`
-	ExecutorInputFormats            []string `json:"executor_input_formats"`
-	ExecutorOutputFormats           []string `json:"executor_output_formats"`
-	RequestInterceptor              bool     `json:"request_interceptor"`
-	RequestInterceptorOmitBodyAfter bool     `json:"request_interceptor_omit_body_after"`
-	ManagementAPI                   bool     `json:"management_api"`
-}
 
 type managementAnswer struct {
 	Routes []pluginapi.ManagementRoute `json:"routes"`

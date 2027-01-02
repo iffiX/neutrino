@@ -1,11 +1,8 @@
-package gateway
+package incremental
 
 const (
 	// PluginName is the plugin's id and the name of its provider.
-	PluginName = "neutrino-gateway"
-
-	// schemaVersion is the plugin contract the calls below follow.
-	schemaVersion = 16
+	PluginName = "neutrino-incremental"
 
 	// continuedRequestsPath is the plugin's route of the gateway's management
 	// API.
@@ -28,6 +25,3 @@ const (
 	headerAgent         = "User-Agent"
 	headerClaudeSession = "X-Claude-Code-Session-Id"
 )
-
-// Version is the plugin's version, set by the build.
-var Version = "0.0.0"

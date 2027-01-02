@@ -1,4 +1,4 @@
-package guard
+package schemaguard
 
 import (
 	"encoding/json"
