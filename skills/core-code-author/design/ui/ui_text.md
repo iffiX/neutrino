@@ -373,8 +373,8 @@ gateway's plugin table has them in each language.
 | `ui.ai.sources_apply`, its apply bar | Apply sources | 应用来源 |
 | `ui.ai.sources_apply_warning`, the bar's warning while a provider's level or switch changed | The gateway restarts, and requests in flight fail. | 网关会重启，进行中的请求会失败。 |
 | `ui.ai.kind_anthropic`, `ui.ai.kind_openai`, `ui.ai.kind_gemini`, `ui.ai.kind_vertex`, `ui.ai.kind_xai`, `ui.ai.kind_meta`, `ui.ai.kind_custom`, the provider form's kinds, each with the API it speaks | Anthropic — /v1/messages, OpenAI — /v1/responses, Gemini — generateContent, Vertex AI — generateContent, xAI — /responses, Meta — /responses, OpenAI-compatible — /chat/completions | the same, but OpenAI 兼容 — /chat/completions |
-| `code.account_level_mismatch`, in the bar when the accounts changed elsewhere | The account list changed; reload. | 账号列表已经变了，请重新加载。 |
-| `code.provider_level_mismatch`, when the providers or the engines did | The provider list changed; reload. | 提供方列表已经变了，请重新加载。 |
+| `code.account_level_mismatch`, in the bar when the accounts changed elsewhere | The account list changed; check it and apply again. | 账号列表已经变了，请检查后再应用。 |
+| `code.provider_level_mismatch`, when the providers or the engines did | The provider list changed; check it and apply again. | 提供方列表已经变了，请检查后再应用。 |
 | `ui.ai.cost_today`, `ui.ai.equivalent_cost_today`, today's line on Activity ([ui_behavior.md](ui_behavior.md), "The Activity panel of the AI page") | actual cost today, equivalent cost today | 今日实际费用、今日等效费用 |
 | `ui.ai.view_models`, the view chip of the Models table | Models | 模型 |
 | `ui.usage.header_cost`, `ui.usage.header_equivalent_cost`, the tables' two cost columns, the **Models** panel's and the **Details** figures' ([hub_components/ai.md](../hub_components/ai.md), "Cost") | Actual cost, Equivalent cost | 实际费用、等效费用 |
