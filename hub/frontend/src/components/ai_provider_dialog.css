@@ -1,0 +1,17 @@
+/* Two fields side by side at one width, a field alone over both. */
+.ai_provider_fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.ai_provider_fields > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* Portrait: the fields stack. */
+@media (max-width: 640px) {
+  .ai_provider_fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

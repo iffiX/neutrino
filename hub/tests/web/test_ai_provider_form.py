@@ -1,4 +1,4 @@
-"""The AI page's provider form, held against ui_behavior.md and ui_text.md.
+"""The AI page's provider dialog, held against ui_behavior.md and ui_text.md.
 
 What these pin: **Vendor** is the form's first field, with **Custom** after
 the presets; **Plan and region** shows for a vendor of more than one
@@ -6,8 +6,9 @@ endpoint; **Kind** shows for **Custom** alone; the pickers follow the base
 URL, compared without a trailing slash and with the host in any case; a pick
 fills the endpoint's kind, the base URL and the model names, and the name
 while it is empty or still the shown vendor's; every vendor and endpoint of
-ai.md's preset table has its words; and the words say what ui_text.md writes
-in both languages.
+ai.md's preset table has its words; the words say what ui_text.md writes in
+both languages; and the dialog draws the shared frame, lit once a field
+differs from what it opened on, with the focus on **Vendor**.
 """
 
 import json
@@ -19,7 +20,7 @@ import pytest
 HUB_DIR = Path(__file__).resolve().parents[2]
 FRONTEND_SRC_DIR = HUB_DIR / "frontend/src"
 LOCALES_DIR = FRONTEND_SRC_DIR / "locales"
-SECTION_PATH = FRONTEND_SRC_DIR / "components/ai_providers_section.tsx"
+SECTION_PATH = FRONTEND_SRC_DIR / "components/ai_provider_dialog.tsx"
 DESIGN_DIR = HUB_DIR.parent / "skills/core-code-author/design"
 UI_TEXT = DESIGN_DIR / "ui/ui_text.md"
 AI_MD = DESIGN_DIR / "hub_components/ai.md"
@@ -34,8 +35,8 @@ def flat(text: str) -> str:
 
 def form_source() -> str:
     source = SECTION_PATH.read_text(encoding="utf-8")
-    start = source.index("function ProviderForm(")
-    return flat(source[start : source.index("interface ProviderRowProps", start)])
+    start = source.index("function AiProviderDialog(")
+    return flat(source[start : source.index("/** A base URL compared", start)])
 
 
 def ui_text_words() -> dict:
@@ -159,3 +160,13 @@ def test_a_new_form_starts_on_custom_with_the_kind_anthropic():
 
     assert 'useState(initial?.base_url ?? "")' in source
     assert 'initial?.kind ?? "anthropic",' in source
+
+
+def test_the_form_is_a_dialog_in_the_shared_frame():
+    source = form_source()
+
+    assert "<DialogFrame title={" in source
+    assert "inline_form" not in source
+    assert "hasHeadClose={false} isDirty={isChanged} onClose={onCancel}" in source
+    assert 'label={t("ui.ai.field_vendor")} isFocused' in source
+    assert "disabled={!isReady || !isChanged || isSaving}" in source

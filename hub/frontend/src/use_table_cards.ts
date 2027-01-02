@@ -7,6 +7,14 @@ import type { RefObject } from "react";
  * narrower box.
  */
 
+/** The columns of a list with no colgroup, the actions' left out. */
+export interface ListColumns {
+  /** The width of the columns of a set width, together. */
+  fixedPx: number;
+  /** The cells of the column as wide as its widest line. */
+  linesSelector: string;
+}
+
 /**
  * Pick a table's layout by the width of its box.
  *
@@ -15,6 +23,7 @@ import type { RefObject } from "react";
  *   actionsSelector: The rows' action groups inside the box. A row whose
  *     group the selector leaves out does not count, and with no group to
  *     measure the layout stays as it was.
+ *   columns: The other columns of a list with no colgroup.
  *
  * Returns:
  *   Whether each row lays out as a card.
@@ -22,6 +31,7 @@ import type { RefObject } from "react";
 export function useTableCards(
   boxRef: RefObject<HTMLElement | null>,
   actionsSelector: string,
+  columns: ListColumns | null = null,
 ): boolean {
   const [isCards, setIsCards] = useState(false);
 
@@ -34,7 +44,7 @@ export function useTableCards(
     const measure = () => {
       const width = tableWidth(box, actionsSelector);
       if (isActive && width !== null) {
-        setIsCards(box.clientWidth < width);
+        setIsCards(box.clientWidth < width + otherWidth(box, columns));
       }
     };
     measure();
@@ -71,6 +81,20 @@ function tableWidth(box: HTMLElement, actionsSelector: string): number | null {
       : pixels(getComputedStyle(header).paddingLeft) +
         pixels(getComputedStyle(header).paddingRight);
   return columnsWidth + Math.max(...groups.map(oneLineWidth)) + padding;
+}
+
+/** The width of a list's columns but its actions, 0 for a table. */
+function otherWidth(box: HTMLElement, columns: ListColumns | null): number {
+  if (columns === null) {
+    return 0;
+  }
+  const lines = [
+    ...box.querySelectorAll<HTMLElement>(`${columns.linesSelector} > *`),
+  ];
+  return (
+    columns.fixedPx +
+    Math.max(0, ...lines.map((line) => line.getBoundingClientRect().width))
+  );
 }
 
 /** The width of a group's items side by side, its gaps between them. */

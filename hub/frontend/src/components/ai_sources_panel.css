@@ -1,0 +1,494 @@
+/* --- The head --- */
+
+.ai_sources_buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* --- The list --- */
+
+/* The box the list lays itself out by, as the Agents table's is. */
+.ai_sources_box {
+  container: ai_sources / inline-size;
+}
+
+/* One grid for every level: the grip or the ticks, the number, then the row's
+   tag and name, its kind's part, its status and its actions. The fixed
+   widths add up to the panel's TABLE_COLUMNS. */
+.ai_sources_list {
+  display: grid;
+  grid-template-columns:
+    32px 26px minmax(250px, 1fr) 328px
+    max-content max-content;
+  gap: var(--space-2) 0;
+}
+
+.ai_source_level {
+  position: relative;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+
+/* The rows a drag passes slide, and nothing slides after the drop. */
+.ai_sources_list--sorting > .ai_source_level,
+.ai_source_level--sorting > .ai_source_slot {
+  transition: transform var(--transition-fast);
+}
+
+/* The dragged one follows the pointer, and wears the selection ring rather
+   than a glow. */
+.ai_sources_list > .ai_source_level--dragging {
+  z-index: 2;
+  border-color: var(--color-accent);
+  background: var(--color-elevated);
+  box-shadow: 0 0 0 1px var(--color-accent);
+  transition: none;
+}
+
+.ai_source_tick {
+  grid-column: 1;
+  display: grid;
+  place-items: center end;
+  align-self: stretch;
+  padding-right: 1px;
+  cursor: pointer;
+}
+
+.ai_source_tick input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--color-accent);
+  cursor: inherit;
+}
+
+.ai_source_tick:has(input:disabled) {
+  cursor: default;
+}
+
+.ai_source_level_grip {
+  display: grid;
+  grid-column: 1;
+  place-items: center end;
+}
+
+.ai_source_level_number {
+  grid-column: 2;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.ai_source_level--ticking .ai_source_lead .row_grip {
+  visibility: hidden;
+}
+
+/* The bracket round a level's rows, its button on the middle of its line. */
+.ai_source_bracket {
+  position: relative;
+  z-index: 1;
+  grid-column: 3;
+  place-self: stretch start;
+  width: 9px;
+  margin: 10px 0 10px 10px;
+  border: 1.5px solid var(--color-text-faint);
+  border-right: none;
+  border-radius: 4px 0 0 4px;
+}
+
+.ai_source_split {
+  position: absolute;
+  top: 50%;
+  left: -0.75px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  background: var(--color-elevated);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transform: translate(-50%, -50%);
+}
+
+.ai_source_split:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.ai_source_split:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 1px var(--color-accent);
+}
+
+.ai_source_split:disabled {
+  color: var(--color-text-faint);
+  cursor: default;
+}
+
+/* --- A row --- */
+
+.ai_source_slot {
+  position: relative;
+  display: grid;
+  grid-column: 3 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-height: 52px;
+  padding: 10px 0;
+}
+
+/* The line between two rows of a level, from the bracket on. */
+.ai_source_slot + .ai_source_slot::before {
+  position: absolute;
+  top: 0;
+  right: var(--space-3);
+  left: 24px;
+  border-top: 1px solid var(--color-border);
+  content: "";
+}
+
+.ai_source_level--sorting > .ai_source_slot::before {
+  border-color: transparent;
+}
+
+.ai_source_level > .ai_source_slot--dragging {
+  z-index: 2;
+  transition: none;
+}
+
+/* The dragged row's ring leaves the bracket outside. */
+.ai_source_level > .ai_source_slot--dragging::before {
+  position: absolute;
+  inset: 0 var(--space-1) 0 21px;
+  z-index: -1;
+  border: 2px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-elevated);
+  content: "";
+}
+
+.ai_source_lead {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  padding-right: var(--space-4);
+}
+
+.ai_source_level--merged .ai_source_lead {
+  padding-left: 22px;
+}
+
+.ai_source_tag {
+  display: flex;
+  flex: none;
+  width: 94px;
+}
+
+.ai_source_level--merged .ai_source_lead .row_grip {
+  margin-right: 2px;
+}
+
+.ai_source_identity {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ai_source_name,
+.ai_source_detail,
+.ai_source_address,
+.ai_source_models {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai_source_name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai_source_detail {
+  font-size: 11.5px;
+}
+
+.ai_source_middle {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-right: var(--space-4);
+  font-size: 11px;
+}
+
+.ai_source_address {
+  color: var(--color-text-muted);
+}
+
+.ai_source_models {
+  color: var(--color-text-faint);
+}
+
+/* The windows: one cell of one width each, the ring centred, its word and
+   its reset time under it. */
+.ai_source_windows {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2) 2px;
+}
+
+.ai_source_window {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  min-width: 0;
+}
+
+.ai_source_window .device_gauge {
+  max-width: 100%;
+}
+
+.ai_source_window .device_gauge_label {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai_source_resets {
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.ai_source_status {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: flex-start;
+  min-width: 0;
+  padding-right: var(--space-3);
+  white-space: nowrap;
+}
+
+.ai_source_counts {
+  display: inline-flex;
+  gap: var(--space-1);
+  color: var(--color-text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai_source_counts--failed {
+  color: var(--color-error);
+}
+
+.ai_source_updated {
+  font-size: 11px;
+}
+
+.ai_source_actions {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: var(--space-2);
+}
+
+.ai_source_switch {
+  display: inline-flex;
+  margin-right: var(--space-1);
+}
+
+/* Pause and Resume stacked in one cell, the one not in force hidden, so the
+   button keeps one width in either state. */
+.ai_source_pause_words {
+  display: inline-grid;
+}
+
+.ai_source_pause_words > span {
+  grid-area: 1 / 1;
+}
+
+.ai_source_pause_words > [aria-hidden="true"] {
+  visibility: hidden;
+}
+
+.ai_source_error {
+  grid-column: 1 / -1;
+  padding: var(--space-1) var(--space-3) 0 0;
+}
+
+.ai_source_level--merged .ai_source_error {
+  padding-left: 22px;
+}
+
+/* --- A box too narrow for the table --- */
+
+/* Each level a card on one grid every card shares: the tag and the name with
+   the kind's part under them, and at the right the status over the
+   actions. */
+.ai_sources_box--cards .ai_sources_list {
+  grid-template-columns: 30px 26px minmax(0, 1fr) max-content;
+}
+
+.ai_sources_box--cards .ai_source_slot {
+  grid-template-areas:
+    "lead status"
+    "middle actions"
+    "error error";
+  gap: 6px var(--space-3);
+  align-items: center;
+  padding: 10px var(--space-3) 10px 4px;
+}
+
+.ai_sources_box--cards .ai_source_level--merged .ai_source_slot {
+  padding-left: 28px;
+}
+
+.ai_sources_box--cards .ai_source_lead {
+  grid-area: lead;
+  padding: 0;
+}
+
+.ai_sources_box--cards .ai_source_middle {
+  grid-area: middle;
+  max-width: 340px;
+  padding: 0;
+}
+
+.ai_sources_box--cards .ai_source_status {
+  grid-area: status;
+  align-items: flex-end;
+  padding: 0;
+}
+
+/* The last button's words end where the status does. */
+.ai_sources_box--cards .ai_source_actions {
+  grid-area: actions;
+  padding: 0;
+  margin-right: -10px;
+}
+
+.ai_sources_box--cards .ai_source_error {
+  grid-area: error;
+  padding: 0;
+}
+
+/* Room for the kind's part between the name and the status. */
+@container ai_sources (min-width: 860px) {
+  .ai_sources_box--cards .ai_sources_list {
+    grid-template-columns:
+      30px 26px minmax(0, 1fr) 328px
+      max-content;
+  }
+
+  .ai_sources_box--cards .ai_source_slot {
+    grid-template-areas:
+      "lead middle status"
+      "lead middle actions"
+      "error error error";
+    row-gap: 2px;
+  }
+}
+
+/* No room for the actions beside the kind's part: both stand under it, on
+   one line where they fit. */
+@container ai_sources (max-width: 640px) {
+  .ai_sources_box--cards .ai_sources_list {
+    grid-template-columns: 24px 22px minmax(0, 1fr);
+  }
+
+  .ai_sources_box--cards .ai_source_slot {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .ai_sources_box--cards .ai_source_lead,
+  .ai_sources_box--cards .ai_source_middle,
+  .ai_sources_box--cards .ai_source_error {
+    flex: none;
+    width: 100%;
+    max-width: none;
+  }
+
+  .ai_source_windows {
+    max-width: 340px;
+  }
+
+  .ai_sources_box--cards .ai_source_status:has(.ai_source_counts) {
+    width: 100%;
+  }
+
+  .ai_sources_box--cards .ai_source_status {
+    flex-flow: row wrap;
+    gap: 2px var(--space-3);
+    align-items: baseline;
+  }
+
+  .ai_sources_box--cards .ai_source_actions {
+    margin-left: auto;
+  }
+}
+
+/* A phone: the words alone on the buttons, the tag as wide as its word. */
+@container ai_sources (max-width: 420px) {
+  .ai_source_tag {
+    width: auto;
+    margin-right: 10px;
+  }
+
+  .ai_source_address,
+  .ai_source_models {
+    font-size: 10px;
+  }
+
+  .ai_source_resets {
+    font-size: 9px;
+  }
+
+  .ai_source_actions .button {
+    padding-right: 7px;
+    padding-left: 7px;
+  }
+
+  .ai_source_actions .button > svg {
+    display: none;
+  }
+
+  .ai_sources_box--cards .ai_source_actions {
+    margin-right: -7px;
+  }
+}
+
+/* A phone's head: the title, then the buttons filling their lines. */
+@media (max-width: 640px) {
+  .ai_sources_buttons {
+    width: 100%;
+  }
+
+  .ai_sources_buttons--merging {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ai_sources_buttons .button {
+    flex: 1 1 auto;
+    padding-right: 10px;
+    padding-left: 10px;
+  }
+}

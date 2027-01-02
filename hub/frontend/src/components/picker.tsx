@@ -79,6 +79,8 @@ interface PickerProps {
   emptyText?: string;
   isDisabled?: boolean;
   isInvalid?: boolean;
+  /** Whether the control takes the focus as it first draws. */
+  isFocused?: boolean;
   onBlur?: () => void;
   className?: string;
 }
@@ -97,6 +99,7 @@ export function Picker({
   emptyText,
   isDisabled = false,
   isInvalid = false,
+  isFocused = false,
   onBlur,
   className,
 }: PickerProps) {
@@ -342,6 +345,7 @@ export function Picker({
         <button
           type="button"
           ref={buttonRef}
+          autoFocus={isFocused}
           className={`select picker_control ${
             isInvalid ? "input--invalid" : ""
           }`}

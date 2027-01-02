@@ -485,6 +485,8 @@ export const DEMO_AI_VENDORS: AiVendorView[] = [
 
 export const DEMO_AI_PROVIDERS: AiProvidersResponse = {
   order: [
+    "ollama:dev_desktop",
+    "ollama:dev_laptop",
     "provider_deepseek",
     "provider_kimi",
     "provider_zhipu",
@@ -650,6 +652,10 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
       updated_at: secondsAgo(3 * 3600),
     },
   ],
+  // The two Claude accounts share one level.
+  merged_levels: [
+    ["claude-xiaoming@example.com.json", "claude-studio@example.com.json"],
+  ],
   login_kinds: [
     "anthropic",
     "codex",
@@ -661,6 +667,21 @@ export const DEMO_AI_ACCOUNTS: CliproxyApiAccountsResponse = {
     "copilot",
     "devin",
   ],
+};
+
+/** How each sign-in of the sample gateway runs: a redirect, or a code for
+ * the ones listed here. */
+export const DEMO_AI_DEVICE_LOGINS = ["kimi", "kimi-ai", "xai", "copilot"];
+
+/** The provider an account of a login kind is written with, where the two
+ * differ, and the sample name such an account serves. */
+export const DEMO_AI_LOGIN_PROVIDERS: Record<string, string> = {
+  anthropic: "claude",
+};
+export const DEMO_AI_LOGIN_MODELS: Record<string, string> = {
+  anthropic: "claude-fable-5-2",
+  codex: "gpt-6.2-astra",
+  kimi: "kimi-k3.1-pro",
 };
 
 /** The names each sample account serves, by its token file. */

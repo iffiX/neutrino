@@ -11,7 +11,10 @@ import type { DemoWordKey } from "./demo_words";
 import {
   DEMO_AI_ACCOUNT_MODELS,
   DEMO_AI_ACCOUNTS,
+  DEMO_AI_DEVICE_LOGINS,
   DEMO_AI_JOURNAL_LINES,
+  DEMO_AI_LOGIN_MODELS,
+  DEMO_AI_LOGIN_PROVIDERS,
   DEMO_AI_PROVIDERS,
   DEMO_AI_STATUS,
   DEMO_CONTEXT_DEFAULTS,
@@ -73,12 +76,16 @@ import type {
   AiModelPrice,
   AiModelResponse,
   AiModelSourceView,
+  AiProviderView,
+  AiProvidersResponse,
   AiEngineModelView,
   AiEngineProvidersResponse,
   AiUsageRange,
   AppEntryView,
   ApplyResult,
   CliproxyApiAccountsResponse,
+  CliproxyApiLoginStartView,
+  CliproxyApiLoginStateView,
   CliproxyApiStatusView,
   AppView,
   AuthState,
@@ -215,6 +222,14 @@ interface DemoDevice {
   podmanMachine: PodmanMachine | null;
 }
 
+/** A sign-in to an AI account, as a visitor runs it. */
+interface DemoAiLogin {
+  state: string;
+  kind: string;
+  endsAt: number;
+  isComplete: boolean;
+}
+
 /** An app declared on the Services page. */
 interface DemoDeclaredApp {
   id: string;
@@ -283,6 +298,11 @@ const METRICS_BACKLOG = 40;
 const METRICS_BACKLOG_PAUSE_S = 30;
 const JOIN_DELAY_MS = 9000;
 const SHARE_PREPARE_MS = 1800;
+/** How long a sign-in to a sample AI account waits for the person. */
+const AI_LOGIN_MS = 9000;
+const AI_LOGIN_CODE_S = 600;
+/** The providers whose accounts' quota a **Refresh** reads. */
+const AI_QUOTA_PROVIDERS = ["claude", "codex", "antigravity", "kimi", "devin"];
 const LINK_LIFE_S = 1800;
 const JOURNAL_NOW_LINE = "module is healthy";
 const CLIENT_SELF_ID = "client_phone";
@@ -647,6 +667,15 @@ export class DemoHub {
   /** The signed-in accounts, paused and resumed by a visitor. */
   private readonly aiAccounts: CliproxyApiAccountsResponse =
     structuredClone(DEMO_AI_ACCOUNTS);
+  /** The names each account serves, by its token file. */
+  private readonly aiAccountModels = structuredClone(DEMO_AI_ACCOUNT_MODELS);
+  /** The stored providers and the order of them and the engines. */
+  private readonly aiProviders: AiProvidersResponse =
+    structuredClone(DEMO_AI_PROVIDERS);
+  /** The sign-in a visitor started, null while none runs. */
+  private aiLogin: DemoAiLogin | null = null;
+  /** How many accounts and providers a visitor added. */
+  private aiAddCount = 0;
   private currentEdition: DemoEdition = "cn";
   private defaultPermission = [...DEFAULT_PERMISSION];
   private defaultPermissionDevices: Record<string, string[]> = {};
@@ -1021,7 +1050,7 @@ export class DemoHub {
       }),
       "/hub/dashboard/history": (query) =>
         demoHistory((query.get("range") ?? "month") as TrafficHistoryRange),
-      "/hub/ai": () => DEMO_AI_PROVIDERS,
+      "/hub/ai": () => this.aiProviders,
       "/hub/ai/gateway": () => this.aiStatus(),
       "/hub/ai/gateway/usage": (query) =>
         demoAiUsage(
@@ -1029,6 +1058,7 @@ export class DemoHub {
           query.get("key_id") ?? "",
         ),
       "/hub/ai/gateway/account": () => this.shownAccounts(),
+      "/hub/ai/gateway/account_login": () => this.aiLoginState(),
       "/hub/ai/gateway/journal": () => ({ lines: DEMO_AI_JOURNAL_LINES }),
       "/hub/ai/engine": () => this.engineProviders(),
       "/hub/ai/model": () => this.aiModel(),
@@ -1160,14 +1190,40 @@ export class DemoHub {
       "/hub/ai/model/set": (_query, body) => this.setAiModel(body),
       "/hub/ai/gateway/account/quota/scan": (_query, body) =>
         this.scanAccountQuota(textField(body, "name")),
+      "/hub/ai/provider/add": (_query, body) => this.addAiProvider(body),
+      "/hub/ai/provider/set": (_query, body) => this.setAiProvider(body),
+      "/hub/ai/provider/remove": (_query, body) =>
+        this.removeAiProvider(textField(body, "provider_id")),
       "/hub/ai/provider/order/set": (_query, body) => {
-        DEMO_AI_PROVIDERS.order = (
-          body as { provider_ids: string[] }
-        ).provider_ids;
-        return DEMO_AI_PROVIDERS;
+        const update = body as {
+          provider_ids: string[];
+          merged_levels?: string[][];
+        };
+        this.aiProviders.order = update.provider_ids;
+        this.aiProviders.merged_levels = update.merged_levels ?? [];
+        return this.aiProviders;
       },
-      "/hub/ai/gateway/account/order/set": (_query, body) =>
-        this.orderAccounts((body as { names: string[] }).names),
+      "/hub/ai/gateway/apply": async () => {
+        await delay(APPLY_MS);
+        return { is_applied: true, changes: [], failures: [] };
+      },
+      "/hub/ai/gateway/account_login/start": (_query, body) =>
+        this.startAiLogin(textField(body, "kind")),
+      "/hub/ai/gateway/account_login/code/set": () => {
+        this.finishAiLogin();
+        return this.aiLoginState();
+      },
+      "/hub/ai/gateway/account_login/stop": () => {
+        this.aiLogin = null;
+        return {};
+      },
+      "/hub/ai/gateway/account/remove": (_query, body) =>
+        this.removeAiAccount(textField(body, "name")),
+      "/hub/ai/gateway/account/order/set": (_query, body) => {
+        const update = body as { names: string[]; merged_levels?: string[][] };
+        this.aiAccounts.merged_levels = update.merged_levels ?? [];
+        return this.orderAccounts(update.names);
+      },
       "/hub/ai/gateway/account/disable": (_query, body) =>
         this.pauseAccount(textField(body, "name"), true),
       "/hub/ai/gateway/account/enable": (_query, body) =>
@@ -1407,7 +1463,22 @@ export class DemoHub {
     const local = new Set(
       this.engineProviders().providers.flatMap((provider) => provider.models),
     );
-    return [...(DEMO_AI_STATUS.served_models ?? []), ...[...local].sort()];
+    return [...this.cloudModels(), ...[...local].sort()];
+  }
+
+  /** The names the accounts and the stored providers serve now, by name. */
+  private cloudModels(): string[] {
+    const names = [
+      ...this.aiAccounts.accounts
+        .filter((account) => !account.is_disabled)
+        .flatMap((account) => this.aiAccountModels[account.name] ?? []),
+      ...this.aiProviders.providers
+        .filter((provider) => provider.is_enabled && provider.secret_id)
+        .flatMap((provider) =>
+          provider.models.map((entry) => entry.alias || entry.name),
+        ),
+    ];
+    return [...new Set(names)].sort((a, b) => a.localeCompare(b));
   }
 
   /** Every served name's context length and each cloud name's price: each
@@ -1415,17 +1486,15 @@ export class DemoHub {
    * and each engine name with the smallest of each machine's setting and the
    * model's trained length. */
   private aiModel(): AiModelResponse {
-    const cloud: AiCloudModelView[] = [...(DEMO_AI_STATUS.served_models ?? [])]
-      .sort((a, b) => a.localeCompare(b))
-      .map((model) => ({
-        model,
-        sources: this.modelSources(model),
-        context_length: this.contextLengths[model] ?? null,
-        default_context_length:
-          DEMO_CONTEXT_DEFAULTS[model] ?? DEMO_CONTEXT_FALLBACK,
-        price: this.modelPrices[model] ?? null,
-        default_price: DEMO_MODEL_PRICES[model] ?? null,
-      }));
+    const cloud: AiCloudModelView[] = this.cloudModels().map((model) => ({
+      model,
+      sources: this.modelSources(model),
+      context_length: this.contextLengths[model] ?? null,
+      default_context_length:
+        DEMO_CONTEXT_DEFAULTS[model] ?? DEMO_CONTEXT_FALLBACK,
+      price: this.modelPrices[model] ?? null,
+      default_price: DEMO_MODEL_PRICES[model] ?? null,
+    }));
     const names = new Set(
       this.engineProviders().providers.flatMap((provider) => provider.models),
     );
@@ -1466,7 +1535,7 @@ export class DemoHub {
   private modelSources(model: string): AiModelSourceView[] {
     const accounts = this.aiAccounts.accounts
       .filter((account) =>
-        (DEMO_AI_ACCOUNT_MODELS[account.name] ?? []).includes(model),
+        (this.aiAccountModels[account.name] ?? []).includes(model),
       )
       .map((account) => ({
         origin: "account" as const,
@@ -1474,7 +1543,7 @@ export class DemoHub {
         name: account.provider,
         price: this.sourcePrice(account.name, model),
       }));
-    const providers = DEMO_AI_PROVIDERS.providers
+    const providers = this.aiProviders.providers
       .filter((provider) =>
         provider.models.some((entry) => (entry.alias || entry.name) === model),
       )
@@ -1555,7 +1624,159 @@ export class DemoHub {
     const account = this.aiAccountOf(name);
     account.is_disabled = isPaused;
     account.status = isPaused ? "disabled" : "active";
+    this.publish("ai_usage", "");
     return this.aiAccounts;
+  }
+
+  private removeAiAccount(name: string): CliproxyApiAccountsResponse {
+    this.aiAccountOf(name);
+    this.aiAccounts.accounts = this.aiAccounts.accounts.filter(
+      (account) => account.name !== name,
+    );
+    this.publish("ai_usage", "");
+    return this.aiAccounts;
+  }
+
+  /** Starts a sign-in, which ends by itself after a few seconds. */
+  private startAiLogin(kind: string): CliproxyApiLoginStartView {
+    const isDevice = DEMO_AI_DEVICE_LOGINS.includes(kind);
+    const state = `demo_login_${Date.now()}`;
+    this.aiLogin = {
+      state,
+      kind,
+      endsAt: Date.now() + AI_LOGIN_MS,
+      isComplete: false,
+    };
+    return {
+      state,
+      kind,
+      url: `https://login.example.com/${kind}${isDevice ? "/device" : "?state=demo"}`,
+      flow: isDevice ? "device" : "redirect",
+      user_code: isDevice ? "DEMO-CODE" : "",
+      expires_in: isDevice ? AI_LOGIN_CODE_S : 0,
+    };
+  }
+
+  private aiLoginState(): CliproxyApiLoginStateView {
+    const login = this.aiLogin;
+    if (login === null) {
+      throw new DemoRefusal("login_expired");
+    }
+    if (!login.isComplete && Date.now() >= login.endsAt) {
+      this.finishAiLogin();
+    }
+    return {
+      state: login.state,
+      status: login.isComplete ? "complete" : "pending",
+      message: "",
+    };
+  }
+
+  /** Ends the sign-in with a sample account at the end of the list. */
+  private finishAiLogin(): void {
+    const login = this.aiLogin;
+    if (login === null || login.isComplete) {
+      return;
+    }
+    login.isComplete = true;
+    this.aiAddCount += 1;
+    const provider = DEMO_AI_LOGIN_PROVIDERS[login.kind] ?? login.kind;
+    const email = `demo${this.aiAddCount}@example.com`;
+    const name = `${provider}-${email}.json`;
+    const now = secondsAgo(0);
+    const hasQuotaRead = AI_QUOTA_PROVIDERS.includes(provider);
+    this.aiAccounts.accounts.push({
+      name,
+      provider,
+      label: "",
+      email,
+      account_type: "oauth",
+      status: "active",
+      status_message: "",
+      is_disabled: false,
+      is_unavailable: false,
+      next_retry_after: "",
+      plan: "",
+      subscription_ends_at: "",
+      has_quota_read: hasQuotaRead,
+      windows: (hasQuotaRead ? ["5h", "7d"] : []).map((window) => ({
+        name: window,
+        used_share: 0,
+        resets_at: "",
+        seen_at: now,
+        origin: "read",
+      })),
+      thread_turns: null,
+      failed_count: 0,
+      success_count: 0,
+      created_at: now,
+      updated_at: now,
+    });
+    const model = DEMO_AI_LOGIN_MODELS[login.kind];
+    this.aiAccountModels[name] = model === undefined ? [] : [model];
+    this.publish("ai_usage", "");
+  }
+
+  private addAiProvider(body: DemoBody): AiProviderView {
+    this.aiAddCount += 1;
+    const provider: AiProviderView = {
+      id: `provider_demo${this.aiAddCount}`,
+      name: "",
+      kind: "anthropic",
+      base_url: "",
+      secret_id: null,
+      is_enabled: true,
+      models: [],
+      created_at: secondsAgo(0),
+      vendor: "",
+      endpoint: "",
+    };
+    this.aiProviders.providers.push(provider);
+    this.aiProviders.order.push(provider.id);
+    return this.writeAiProvider(provider, body);
+  }
+
+  private setAiProvider(body: DemoBody): AiProviderView {
+    const provider = this.aiProviders.providers.find(
+      (entry) => entry.id === textField(body, "provider_id"),
+    );
+    if (provider === undefined) {
+      throw new DemoRefusal("unknown_provider");
+    }
+    return this.writeAiProvider(provider, body);
+  }
+
+  /** Writes the fields a body names, and the vendor its base URL names. */
+  private writeAiProvider(
+    provider: AiProviderView,
+    body: DemoBody,
+  ): AiProviderView {
+    const { provider_id: _id, ...fields } = body;
+    Object.assign(provider, fields);
+    provider.vendor = "";
+    provider.endpoint = "";
+    for (const vendor of this.aiProviders.vendors) {
+      const endpoint = vendor.endpoints.find(
+        (entry) => entry.base_url === provider.base_url,
+      );
+      if (endpoint !== undefined) {
+        provider.vendor = vendor.id;
+        provider.endpoint = endpoint.id;
+      }
+    }
+    this.publish("ai_usage", "");
+    return provider;
+  }
+
+  private removeAiProvider(providerId: string): AiProvidersResponse {
+    this.aiProviders.providers = this.aiProviders.providers.filter(
+      (provider) => provider.id !== providerId,
+    );
+    this.aiProviders.order = this.aiProviders.order.filter(
+      (id) => id !== providerId,
+    );
+    this.publish("ai_usage", "");
+    return this.aiProviders;
   }
 
   /** Puts the accounts in the order they are used in. */

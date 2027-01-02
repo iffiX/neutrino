@@ -50,6 +50,7 @@ export type IconName =
   | "memory"
   | "clock"
   | "link"
+  | "unlink"
   | "key"
   | "edit"
   | "laptop"
@@ -286,6 +287,13 @@ const ICON_SHAPES: Record<IconName, ReactNode> = {
     <>
       <path d="M10 13a5 5 0 0 0 7 0l2-2a5 5 0 0 0-7-7l-1 1" />
       <path d="M14 11a5 5 0 0 0-7 0l-2 2a5 5 0 0 0 7 7l1-1" />
+    </>
+  ),
+  unlink: (
+    <>
+      <path d="m18.5 12.5 1.5-1.5a5 5 0 0 0-7-7l-1.5 1.5" />
+      <path d="M5.5 11.5 4 13a5 5 0 0 0 7 7l1.5-1.5" />
+      <path d="M8 3v3M3 8h3M16 18v3M18 16h3" />
     </>
   ),
   key: (

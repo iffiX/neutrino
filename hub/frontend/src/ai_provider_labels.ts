@@ -1,3 +1,5 @@
+import { hasWord, t } from "./i18n";
+
 /**
  * What each AI service is called on the AI page.
  *
@@ -21,4 +23,16 @@ const PROVIDER_LABELS: Record<string, string> = {
 /** The name one service goes by, or the gateway's own where none is worded. */
 export function providerLabel(name: string): string {
   return PROVIDER_LABELS[name] ?? name;
+}
+
+/** The name of a preset vendor, or its id where none is worded. */
+export function vendorName(id: string): string {
+  const key = `ui.ai.vendor_${id}`;
+  return hasWord(key) ? t(key) : id;
+}
+
+/** The name of a vendor's endpoint, or its id where none is worded. */
+export function endpointName(id: string): string {
+  const key = `ui.ai.endpoint_${id}`;
+  return hasWord(key) ? t(key) : id;
 }

@@ -783,6 +783,8 @@ export interface CliproxyApiQuotaWindowView {
 /** Every account, and the sign-ins this gateway build actually offers. */
 export interface CliproxyApiAccountsResponse {
   accounts: CliproxyApiAccountView[];
+  /** The names of each level of two or more; absent reads as none. */
+  merged_levels?: string[][];
   login_kinds: string[];
 }
 
@@ -820,6 +822,8 @@ export interface AiProvidersResponse {
   /** The ids of the stored providers and, as `<module>:<device id>`, of the
    * machines' engines, one not running now among them. */
   order: string[];
+  /** The ids of each level of two or more; absent reads as none. */
+  merged_levels?: string[][];
   vendors: AiVendorView[];
 }
 

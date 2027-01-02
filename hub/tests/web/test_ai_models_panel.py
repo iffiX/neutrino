@@ -2,7 +2,8 @@
 
 What these pin: every word of the panel says what ui_text.md writes in both
 languages; the panel reads ``/hub/ai/model`` again at each ``ai_usage`` and
-each ``config`` event; a cloud row holds the name, the sources, the
+each ``config`` event; the rows are sorted by tokens and five to a page at
+first, with pages of 5, 10 and 20; a cloud row holds the name, the sources, the
 read-only length and **Configure**, and the panel has no apply bar; the
 dialog holds the length and the prices, and its **Save** writes
 ``model/set`` for its one name, a length or a price equal to the default
@@ -12,8 +13,8 @@ a price number out of range or a pair half empty shows ``code.price_invalid``;
 an engine's row has no **Configure**, and its machines link to the machine
 page's tab of that engine with its panels open; every row shows its requests,
 tokens, actual cost and equivalent cost from the page's usage read, which
-**Details** takes too; and the panel stands after Accounts and before
-Access.
+**Details** takes too; and the panel stands after the Activity panel and
+before Sources.
 """
 
 import json
@@ -123,19 +124,39 @@ def test_the_panel_reads_the_models_again_at_each_ai_usage_and_config_event():
     ) in source
 
 
-def test_a_cloud_row_holds_the_name_the_sources_the_length_and_configure():
-    row = part("{cloud.map((row) => (", "{engine.map(")
+def test_a_row_holds_the_name_the_sources_the_length_and_configure():
+    row = part("{rows.map((row) => (", "<UsageTableFoot")
 
     assert '<span className="ai_models_model mono" title={row.model}>' in row
-    assert "<SourceChips sources={row.sources} />" in row
+    assert "<SourceChips sources={row.sources} engines={row.engines} />" in row
     assert (
         '<ModelField kind="context" word={t("ui.ai.context_col_tokens")}> '
-        "{lengthOf(row)} </ModelField>"
+        "{row.contextLength} </ModelField>"
     ) in row
+    assert "contextLength: lengthOf(row)," in panel_source()
+    assert "contextLength: row.context_length," in panel_source()
     assert 't("ui.ai.model_configure")' in row
     assert "setConfiguring(row.model);" in row
     assert "{detailsButton(row.model)}" in row
     assert "<input" not in row
+
+
+def test_the_rows_are_sorted_by_tokens_and_five_to_a_page_at_first():
+    source = panel_source()
+    sort = " ".join(
+        (FRONTEND_SRC_DIR / "ai_usage_sort.ts").read_text(encoding="utf-8").split()
+    )
+
+    assert (
+        'const SORT_KEYS: AiUsageSortKey[] = [ "requests", "tokens", "actual_cost", '
+        '"equivalent_cost", "name", ];'
+    ) in source
+    assert 'const SORT_START: AiUsageSortKey = "tokens";' in source
+    assert "const PAGE_SIZES = [5, 10, 20];" in source
+    assert "const PAGE_SIZE_START = 5;" in source
+    assert "counters: usageOf(row.model)" in source
+    assert 'actual_cost: "ui.usage.header_cost",' in sort
+    assert 'equivalent_cost: "ui.usage.header_equivalent_cost",' in sort
 
 
 def test_the_panel_has_no_apply_bar_and_no_draft():
@@ -205,12 +226,12 @@ def test_a_price_out_of_range_or_half_empty_shows_the_refusal():
 
 
 def test_an_engine_row_has_details_and_no_configure():
-    engine_row = part("{engine.map((row) => (", "{configured !== null")
+    row = part("{rows.map((row) => (", "<UsageTableFoot")
+    configure = row[row.index("{row.isCloud && (") : row.index("{detailsButton(")]
 
-    assert "{detailsButton(row.model)}" in engine_row
-    assert "model_configure" not in engine_row
-    assert "<input" not in engine_row
-    assert "price" not in engine_row
+    assert "model_configure" in configure
+    assert row.count("ui.ai.model_configure") == 1
+    assert "isCloud: false," in part("function engineRow(", "interface AiModels")
 
 
 def test_details_stands_in_one_column_on_every_row():
@@ -224,10 +245,10 @@ def test_details_stands_in_one_column_on_every_row():
     assert ".ai_models_details { grid-column: 9; }" in style
     # The name as wide as the longest, the five numbers sharing the room.
     assert (
-        "grid-template-columns: minmax(12ch, max-content) "
+        "grid-template-columns: minmax(17ch, max-content) "
         "minmax(min-content, max-content) "
         "repeat(5, minmax(96px, 1fr)) max-content max-content; "
-        "gap: var(--space-2) var(--space-5);"
+        "gap: var(--space-2) var(--space-4);"
     ) in style
     assert ".ai_models_use, .ai_models_actions { display: contents; }" in style
     assert ".ai_models_panel { container: ai_models / inline-size; }" in style
@@ -295,7 +316,7 @@ def test_every_row_shows_its_use_over_the_activity_range():
         "const usageOf = (model: string) => "
         "usage?.models.find((entry) => entry.model === model);"
     ) in panel
-    assert panel.count("<ModelUse counters={usageOf(row.model)} />") == 2
+    assert panel.count("<ModelUse counters={usageOf(row.model)} />") == 1
     for key in (
         "ui.ai.context_col_tokens",
         "ui.usage.header_requests",
@@ -318,10 +339,8 @@ def test_an_engine_machine_links_to_its_engine_s_tab_with_its_panels_open():
     )
 
 
-def test_the_panel_stands_after_accounts_and_before_access():
+def test_the_panel_stands_right_above_sources_and_both_before_access():
     page = " ".join(PAGE_PATH.read_text(encoding="utf-8").split())
 
-    accounts = page.index("<AiAccountsPanel />")
-    models = page.index("<AiModelsPanel")
-    access = page.index("<AiAccessPanel")
-    assert accounts < models < access
+    assert "<AiModelsPanel range={range} usage={usage.data} /> <AiSourcesPanel" in page
+    assert page.index("<AiSourcesPanel") < page.index("<AiAccessPanel")

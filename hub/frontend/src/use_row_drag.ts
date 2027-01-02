@@ -23,6 +23,9 @@ interface RowDragState {
   stepY: number;
   /** Every row's centre before the drag, in viewport coordinates. */
   centersY: number[];
+  /** The dragged row's edges before the drag. */
+  topY: number;
+  bottomY: number;
   minDeltaY: number;
   maxDeltaY: number;
 }
@@ -39,6 +42,8 @@ export interface RowDrag {
   /** Hands the hook a row's element, or null as it goes. */
   register: (rowKey: string, node: HTMLElement | null) => void;
   isDragging: (rowKey: string) => boolean;
+  /** Whether any row is being dragged. */
+  isActive: boolean;
   /** How far down a row is drawn from its place, in pixels. */
   shiftOf: (index: number) => number;
   gripOf: (rowKey: string) => RowGripHandlers;
@@ -94,6 +99,8 @@ export function useRowDrag(
       deltaY: 0,
       stepY: dragged.height + gap,
       centersY: rects.map((rect) => rect.top + rect.height / 2),
+      topY: dragged.top,
+      bottomY: dragged.bottom,
       minDeltaY: first.top - dragged.top,
       maxDeltaY: last.bottom - dragged.bottom,
     });
@@ -107,8 +114,7 @@ export function useRowDrag(
       Math.max(event.clientY - drag.startY, drag.minDeltaY),
       drag.maxDeltaY,
     );
-    const centerY = (drag.centersY[drag.fromIndex] ?? 0) + deltaY;
-    setDrag({ ...drag, deltaY, toIndex: nearestIndex(drag.centersY, centerY) });
+    setDrag({ ...drag, deltaY, toIndex: reachedIndex(drag, deltaY) });
   };
 
   const handleUp = (event: ReactPointerEvent<HTMLSpanElement>) => {
@@ -136,6 +142,7 @@ export function useRowDrag(
       }
     },
     isDragging: (rowKey) => drag?.rowKey === rowKey,
+    isActive: drag !== null,
     shiftOf: (index) => rowShiftY(drag, index),
     gripOf: (rowKey) => ({
       onPointerDown: (event) => {
@@ -151,33 +158,20 @@ export function useRowDrag(
   };
 }
 
-/** A list with one of its rows moved to another place. */
-export function movedRow<Row>(
-  list: Row[],
-  fromIndex: number,
-  toIndex: number,
-): Row[] {
-  const reordered = [...list];
-  const moved = reordered.splice(fromIndex, 1);
-  reordered.splice(toIndex, 0, ...moved);
-  return reordered;
-}
-
 /**
- * The slot the dragged row has reached: the one whose centre it is nearest,
- * so a row trades places once it is more than half way over its neighbour.
+ * The place the dragged row has reached: past each row whose centre its
+ * leading edge has crossed, so a tall row passes a short one as well.
  */
-function nearestIndex(centersY: number[], centerY: number): number {
-  let nearest = 0;
-  let shortest = Number.POSITIVE_INFINITY;
-  centersY.forEach((slotCenterY, index) => {
-    const distance = Math.abs(centerY - slotCenterY);
-    if (distance < shortest) {
-      shortest = distance;
-      nearest = index;
-    }
-  });
-  return nearest;
+function reachedIndex(drag: RowDragState, deltaY: number): number {
+  const top = drag.topY + deltaY;
+  const bottom = drag.bottomY + deltaY;
+  const passedAbove = drag.centersY.filter(
+    (centerY, index) => index < drag.fromIndex && top < centerY,
+  ).length;
+  const passedBelow = drag.centersY.filter(
+    (centerY, index) => index > drag.fromIndex && bottom > centerY,
+  ).length;
+  return drag.fromIndex - passedAbove + passedBelow;
 }
 
 /** Where one row sits while a drag is in flight. */

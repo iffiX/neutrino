@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 
 import { AiAccessPanel } from "../components/ai_access_panel";
-import { AiAccountsPanel } from "../components/ai_accounts_panel";
 import { AiJournalPanel } from "../components/ai_journal_panel";
 import { AiModelsPanel } from "../components/ai_models_panel";
-import { AiProvidersSection } from "../components/ai_providers_section";
+import { AiSourcesPanel } from "../components/ai_sources_panel";
 import { AiUsageKeys } from "../components/ai_usage_keys";
 import { AiUsageModels } from "../components/ai_usage_models";
 import { AiUsageProviders } from "../components/ai_usage_providers";
@@ -33,11 +32,11 @@ import "./ai_page.css";
  * The AI gateway: one endpoint every machine's AI tools point at, forever.
  *
  * CLIProxyAPI does the actual serving; this page manages what the panel owns
- * around it — what the gateway is doing right now, which providers it forwards
- * to, the keys machines reach it with, and the port it answers on. Each of
- * those is its own panel, and the ones that change something carry their own
- * apply. The activity tables read the same usage feed the dashboard
- * summarises.
+ * around it — what the gateway is doing right now, the models it serves, the
+ * accounts and providers it serves them from, the keys machines reach it with,
+ * and the port it answers on. Each of those is its own panel, and the ones
+ * that change something carry their own apply. The activity tables read the
+ * same usage feed the dashboard summarises.
  */
 
 const PORT_MIN = 1;
@@ -406,14 +405,12 @@ export function AiPage() {
         <AiJournalPanel isOpen={isJournalOpen} />
       </section>
 
-      <AiAccountsPanel />
+      <AiModelsPanel range={range} usage={usage.data} />
 
-      <AiProvidersSection
+      <AiSourcesPanel
         isServingStale={view.is_serving_stale ?? false}
         onApplied={status.reload}
       />
-
-      <AiModelsPanel range={range} usage={usage.data} />
 
       <AiAccessPanel
         endpoint={endpoint}
